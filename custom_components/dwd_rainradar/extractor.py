@@ -1,37 +1,24 @@
-"""Extractor for DWD TAR archives."""
+"""Extract radar frames from DWD TAR archives."""
 
-from __future__ import annotations
-
-import tarfile
-
+from collections.abc import Iterator
 from io import BytesIO
+import tarfile
 
 
 class Extractor:
-    """Extract files from DWD TAR archives."""
+    """Read one radar frame at a time from an in-memory DWD product."""
 
-    def extract(
-        self,
-        data: bytes,
-    ) -> dict[str, bytes]:
-        """Extract all files from a TAR archive."""
-
-        extracted: dict[str, bytes] = {}
-
-        with tarfile.open(
-            fileobj=BytesIO(data),
-        ) as archive:
-
-            for member in archive.getmembers():
-
+    def iter_frames(self, data: bytes) -> Iterator[bytes]:
+        """Yield each regular member once, retaining only its name."""
+        names: set[str] = set()
+        with tarfile.open(fileobj=BytesIO(data)) as archive:
+            for member in archive:
                 if not member.isfile():
                     continue
-
+                if member.name in names:
+                    raise ValueError(f"Duplicate DWD archive member: {member.name}")
+                names.add(member.name)
                 file = archive.extractfile(member)
-
-                if file is None:
-                    continue
-
-                extracted[member.name] = file.read()
-
-        return extracted
+                if file is not None:
+                    with file:
+                        yield file.read()

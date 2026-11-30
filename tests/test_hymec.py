@@ -10,13 +10,14 @@ from unittest.mock import AsyncMock, MagicMock
 import h5py
 import pytest
 from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.helpers.icon import async_get_icons
 
 from custom_components.dwd_rainradar.coordinator import UpdateCoordinator
 from custom_components.dwd_rainradar.decoder import Decoder
 from custom_components.dwd_rainradar.hymec import Hymec
 from custom_components.dwd_rainradar.models import FetchResult, ProductMetadata
-from custom_components.dwd_rainradar.products import HYMEC, PRECIPITATION_TYPES
-from custom_components.dwd_rainradar.sensor import DwdRainRadarSensor, PRECIPITATION_TYPE_ICONS, TYPE_SENSORS
+from custom_components.dwd_rainradar.products import HYMEC, NO_TYPE_DETECTED, PRECIPITATION_TYPES
+from custom_components.dwd_rainradar.sensor import DwdRainRadarSensor, TYPE_SENSORS
 from custom_components.dwd_rainradar.state import State
 from custom_components.dwd_rainradar.storage import Storage
 
@@ -31,12 +32,20 @@ def analysis(codes=CODES, timestamp=NOW, quantity="CLASS", shape=(1200, 1100)):
     with h5py.File(buffer, "w") as file:
         date, time = timestamp.strftime("%Y%m%d"), timestamp.strftime("%H%M%S")
         file.create_group("what").attrs.update(date=date, time=time)
+        file["what"].attrs["object"] = "COMP"
+        file.create_group("where").attrs.update(
+            ysize=1200, xsize=1100, yscale=1000, xscale=1000, projdef=(
+                "+proj=stere +lat_0=90 +lat_ts=60 +lon_0=10 +a=6378137 +b=6356752.31424518 "
+                "+x_0=543196.835217764 +y_0=3622588.861931002 +units=m"
+            ),
+            LL_lat=45.69642538, LL_lon=3.566994635,
+        )
         group = file.create_group("dataset1")
         group.create_group("what").attrs.update(prodname="HymecNG_top_view", startdate=date, starttime=time, enddate=date, endtime=time)
         data = group.create_group("data1")
         raster = data.create_dataset("data", shape, chunks=(1, 32), dtype="uint8")
         raster[0, :len(codes)] = codes
-        data.create_group("what").attrs.update(quantity=quantity, nodata=255, undetect=254)
+        data.create_group("what").attrs.update(quantity=quantity, nodata=255, undetect=254, gain=1, offset=0)
     return FetchResult(HYMEC, True, None, data=buffer.getvalue(), metadata=ProductMetadata(etag=str(codes)))
 
 
@@ -44,7 +53,7 @@ def test_enum_sensor_and_translation_contract():
     decoded = Decoder(MagicMock()).decode_cells(analysis(), CELLS)
     entity = DwdRainRadarSensor(MagicMock(), TYPE_SENSORS[0])
     assert entity.device_class is SensorDeviceClass.ENUM
-    assert entity.options == list(PRECIPITATION_TYPES.values())
+    assert entity.options == [*PRECIPITATION_TYPES.values(), NO_TYPE_DETECTED]
     assert entity.native_unit_of_measurement is None
     assert entity.state_class is None
     state = State({}, {}, NOW)
@@ -52,7 +61,6 @@ def test_enum_sensor_and_translation_contract():
     for cell, expected in zip(CELLS, (*PRECIPITATION_TYPES.values(), None, None), strict=True):
         entity.coordinator.data = state.with_product(decoded[cell])
         assert entity.native_value == expected
-        assert entity.icon == PRECIPITATION_TYPE_ICONS.get(expected, "mdi:weather-cloudy")
         assert entity.available
         entity.coordinator.data = entity.coordinator.data.with_reference_time(NOW + timedelta(minutes=14))
         assert not entity.available
@@ -60,7 +68,6 @@ def test_enum_sensor_and_translation_contract():
     for language in ("de", "en"):
         translations = json.loads((folder / "translations" / f"{language}.json").read_text())
         assert set(translations["entity"]["sensor"]["precipitation_type"]["state"]) == set(entity.options)
-    assert set(PRECIPITATION_TYPE_ICONS) == set(entity.options)
     with pytest.raises(ValueError, match="CLASS"):
         Decoder(MagicMock()).decode_cells(analysis(quantity="RATE"), CELLS)
 
@@ -98,7 +105,8 @@ async def test_background_analysis_lifecycle(hass, tmp_path):
     c = MagicMock()
     service.subscribe(CELLS[2], c)
     fetcher.async_download.return_value = FetchResult(HYMEC, False, None)
-    assert service.current(CELLS[2]) is None
+    # HA can finish decoding the cached frame during eager task startup.
+    service.current(CELLS[2])
     await service._task
     assert service.current(CELLS[2]).values[0].value == 2
     assert a.call_count == 1
@@ -112,6 +120,8 @@ async def test_background_analysis_lifecycle(hass, tmp_path):
     await service._update()
     await service._update()
     assert service.diagnostics(None)["update_failed"]
+    assert service.diagnostics(None)["update_errors"]["errors"] == 2
+    assert service.diagnostics(None)["update_errors"]["last_error_type"] == "TimeoutError"
     assert service.current(CELLS[0]).values[0].value == 0
 
     # A revision with the same timestamp must replace values. Prune at the next timestamp.
@@ -206,8 +216,25 @@ async def test_registered_sensor_opt_in_and_reload(hass, tmp_path, code, expecte
         entity_id, = current - old
         assert current == old | {entity_id}
         assert hass.states.get(entity_id).state == expected
-        assert hass.states.get(entity_id).attributes["icon"] == icon
-        assert hass.states.get(entity_id).attributes["options"] == list(PRECIPITATION_TYPES.values())
+        entry_icons = (await async_get_icons(hass, "entity", {DOMAIN}))[DOMAIN]
+        key = registry.async_get(entity_id).translation_key
+        assert entry_icons["sensor"][key]["state"][expected] == icon
+        assert entry_icons["sensor"][key]["state"] == {
+            "no_precipitation": "mdi:water-off", "no_precipitation_type": "mdi:water-off",
+            "no_precipitation_detected": "mdi:radar",
+            "unclassified": "mdi:help-circle-outline", "drizzle": "mdi:weather-partly-rainy",
+            "rain": "mdi:weather-rainy", "freezing_drizzle": "mdi:snowflake-alert",
+            "freezing_rain": "mdi:snowflake-alert", "rain_and_snow": "mdi:weather-snowy-rainy",
+            "snow": "mdi:weather-snowy", "graupel": "mdi:weather-hail",
+            "small_hail": "mdi:weather-hail", "large_hail": "mdi:weather-hail",
+        }
+        assert entry_icons["sensor"][key]["default"] == "mdi:weather-cloudy"
+        outlook, = (registry.async_get(e) for e in old if registry.async_get(e).translation_key == "precipitation_outlook")
+        assert entry_icons["sensor"][outlook.translation_key] == {
+            "default": "mdi:help-circle-outline",
+            "state": {"active": "mdi:weather-rainy", "expected": "mdi:clock-outline", "none_expected": "mdi:water-off"},
+        }
+        assert hass.states.get(entity_id).attributes["options"] == [*PRECIPITATION_TYPES.values(), NO_TYPE_DETECTED]
         assert coordinator.get_diagnostics()["hymecng"]["fresh"]
         hass.config_entries.async_update_entry(entry, options={CONF_SENSOR_GROUPS: original_groups})
         await hass.async_block_till_done()

@@ -5,14 +5,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import asyncio
-from dataclasses import dataclass
 from pathlib import Path
 
-from homeassistant.config_entries import ConfigEntry
+from .runtime import MyData, RadarConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import issue_registry as ir
 
-from .cache_migration import migrate_archive
+from .cache_migration import ArchiveConflictError, migrate_archive
 from .coordinator import UpdateCoordinator
 from .engine import Engine
 from .const import (
@@ -26,17 +26,12 @@ from .registry import (
     async_remove_disabled_entities,
 )
 
-
-@dataclass
-class MyData:
-    """Runtime data definition."""
-
-    coordinator: UpdateCoordinator
+_ARCHIVE_ISSUE = "archive_migration_conflict"
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RadarConfigEntry,
 ) -> bool:
     """Set up DWD Rain Radar from a config entry."""
 
@@ -66,6 +61,14 @@ async def async_setup_entry(
         except OSError as err:
             if domain_data.get("archive_migration") is migration:
                 domain_data.pop("archive_migration")
+                if isinstance(err, ArchiveConflictError):
+                    ir.async_create_issue(
+                        hass, DOMAIN, _ARCHIVE_ISSUE,
+                        is_fixable=False,
+                        severity=ir.IssueSeverity.ERROR,
+                        translation_key=_ARCHIVE_ISSUE,
+                        translation_placeholders={"reason": str(err)},
+                    )
             raise ConfigEntryNotReady(
                 translation_domain=DOMAIN,
                 translation_key="archive_migration_failed",
@@ -74,6 +77,7 @@ async def async_setup_entry(
         engine = domain_data.get("engine")
 
     if engine is None:
+        ir.async_delete_issue(hass, DOMAIN, _ARCHIVE_ISSUE)
         engine = Engine(
             hass,
         )
@@ -88,38 +92,21 @@ async def async_setup_entry(
         engine,
     )
 
-    setup_completed = False
-
     try:
         await coordinator.async_config_entry_first_refresh()
+        entry.runtime_data = MyData(coordinator)
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    except BaseException:
+        coordinator.unregister_engine()
+        raise
 
-        setup_completed = True
-
-    finally:
-        if not setup_completed:
-            coordinator.unregister_engine()
-
-    entry.runtime_data = MyData(
-        coordinator,
-    )
-
-    entry.async_on_unload(
-        entry.add_update_listener(
-            update_listener,
-        )
-    )
-
-    await hass.config_entries.async_forward_entry_setups(
-        entry,
-        PLATFORMS,
-    )
-
+    entry.async_on_unload(entry.add_update_listener(update_listener))
     return True
 
 
 async def async_migrate_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RadarConfigEntry,
 ) -> bool:
     """Migrate old config entries."""
 
@@ -149,7 +136,7 @@ async def async_migrate_entry(
 
 async def update_listener(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RadarConfigEntry,
 ) -> None:
     """Handle config entry updates."""
 
@@ -160,7 +147,7 @@ async def update_listener(
 
 async def async_unload_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RadarConfigEntry,
 ) -> bool:
     """Unload the config entry."""
 
@@ -176,29 +163,10 @@ async def async_unload_entry(
 
     runtime_data.coordinator.unregister_engine()
 
-    if not hass.config_entries.async_loaded_entries(
-        DOMAIN,
-    ):
-
-        domain_data = hass.data.get(
-            DOMAIN,
-        )
-
-        if domain_data is not None:
-
-            engine = domain_data.get(
-                "engine",
-            )
-
-            if isinstance(
-                engine,
-                Engine,
-            ):
-                await engine.async_shutdown()
-
-        hass.data.pop(
-            DOMAIN,
-            None,
-        )
+    engine: Engine = hass.data[DOMAIN]["engine"]
+    if not engine.has_registered_cells:
+        # A new setup may start while shutdown awaits the old background tasks.
+        hass.data.pop(DOMAIN)
+        await engine.async_shutdown()
 
     return True

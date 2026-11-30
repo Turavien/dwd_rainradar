@@ -4,6 +4,7 @@
 # Substantially modified for DWD Rain Radar by Turavien, 2026.
 # SPDX-License-Identifier: Apache-2.0
 
+from aiohttp import ClientTimeout
 from homeassistant.const import Platform
 
 
@@ -35,6 +36,8 @@ DEFAULT_SENSOR_GROUPS = [
     SENSOR_GROUP_TYPE,
 ]
 
+ROLLING_HOURS = (2, 3, 6, 9, 12, 24, 36, 48)
+
 DWD_OPENDATA_URL = (
     "https://opendata.dwd.de"
 )
@@ -47,4 +50,4 @@ DWD_RADVOR_URL = (
     f"{DWD_OPENDATA_URL}/weather/radar/composite"
 )
 
-DOWNLOAD_TIMEOUT = 30
+DOWNLOAD_TIMEOUT = ClientTimeout(total=30)

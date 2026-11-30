@@ -570,7 +570,7 @@ def test_write_metadata_cleans_temporary_file_on_replace_failure(
 
     temporary_path = (
         directory
-        / "metadata.tmp"
+        / "metadata.json.tmp"
     )
 
     with patch.object(
@@ -592,3 +592,16 @@ def test_write_metadata_cleans_temporary_file_on_replace_failure(
             )
 
     assert not temporary_path.exists()
+
+
+async def test_historical_download_preserves_corrected_interval(isolated_storage):
+    end = BASE_TIME + timedelta(hours=1)
+    corrected = _result(BASE_TIME, end, b"corrected")
+    historical = _result(BASE_TIME, end, b"historical")
+    await isolated_storage.async_store_product(historical, update_metadata=False)
+    assert (await isolated_storage.async_read_product(RW, BASE_TIME)).data == b"historical"
+    await isolated_storage.async_store_product(corrected)
+    await isolated_storage.async_store_product(historical, update_metadata=False)
+    result = await isolated_storage.async_read_product(RW, BASE_TIME)
+    assert result.data == b"corrected"
+    assert result.metadata == corrected.metadata

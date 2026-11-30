@@ -2,19 +2,16 @@
 
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
+from .runtime import RadarConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .const import (
-    CONF_SENSOR_GROUPS,
-    DEFAULT_SENSOR_GROUPS,
-)
-from .entity_groups import ENTITY_GROUPS
+from .entity_groups import ENTITY_GROUPS, enabled_sensor_groups
+
 
 async def async_remove_disabled_entities(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RadarConfigEntry,
 ) -> None:
     """Remove entities no longer offered by this config entry."""
 
@@ -22,15 +19,7 @@ async def async_remove_disabled_entities(
         hass,
     )
 
-    enabled_groups = set(
-        entry.options.get(
-            CONF_SENSOR_GROUPS,
-            entry.data.get(
-                CONF_SENSOR_GROUPS,
-                DEFAULT_SENSOR_GROUPS,
-            ),
-        )
-    )
+    enabled_groups = enabled_sensor_groups(entry)
 
     active_unique_ids = {
         f"{entry.entry_id}_{entity_key}"

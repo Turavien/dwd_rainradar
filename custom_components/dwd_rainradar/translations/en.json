@@ -16,7 +16,7 @@
       },
       "sensor_groups": {
         "title": "Select sensor groups",
-        "description": "Select which sensor groups should be created.\n\nHymecNG shows which type of precipitation DWD detects near the ground at this location. Rolling precipitation totals come from RADOLAN RW.",
+        "description": "Select the sensor groups for this location. Current precipitation type shows the near-surface HymecNG analysis. Outlook belongs to the precipitation event group and uses the RV forecast. Rolling totals use RADOLAN RW.",
         "data": {
           "sensor_groups": "Sensor groups"
         },
@@ -53,7 +53,7 @@
     "step": {
       "init": {
         "title": "Select sensor groups",
-        "description": "Select which sensor groups should be created.\n\nHymecNG shows which type of precipitation DWD detects near the ground at this location. Rolling precipitation totals come from RADOLAN RW.",
+        "description": "Select the sensor groups for this location. Current precipitation type shows the near-surface HymecNG analysis. Outlook belongs to the precipitation event group and uses the RV forecast. Rolling totals use RADOLAN RW.",
         "data": {
           "sensor_groups": "Sensor groups"
         },
@@ -69,10 +69,16 @@
         "current": "Intensity (now, +5, +10, +15 min, maximum next 2 h)",
         "event": "Precipitation event (active, next precipitation, outlook)",
         "forecast": "Forecast totals (next 1 and 2 h)",
-        "history": "Total last 1 h",
+        "history": "Amount last 1 h",
         "rolling": "Rolling totals (last 2–48 h)",
         "precipitation_type": "Current precipitation type (e.g. rain, snow or hail)"
       }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Resolve a radar archive conflict",
+      "description": "A path conflict prevents the integration from migrating the radar archive.\n\n{reason}\n\nBack up the affected files outside the archive directories. Compare the entries under `dwd_rainradar` and `.cache/dwd_rainradar` in the Home Assistant configuration directory. If file contents differ, choose the version to keep. Move the conflicting entry out of the archive. The archive paths must be directories containing only regular files and subdirectories. Home Assistant retries setup automatically."
     }
   },
   "exceptions": {
@@ -110,28 +116,28 @@
         "name": "Amount last 48 h"
       },
       "precipitation_next_1h": {
-        "name": "Expected amount next 1 h"
+        "name": "Amount next 1 h"
       },
       "precipitation_next_2h": {
-        "name": "Expected amount next 2 h"
+        "name": "Amount next 2 h"
       },
       "intensity_now": {
         "name": "Current intensity"
       },
       "intensity_in_5min": {
-        "name": "Expected intensity in 5 min"
+        "name": "Intensity in 5 min"
       },
       "intensity_in_10min": {
-        "name": "Expected intensity in 10 min"
+        "name": "Intensity in 10 min"
       },
       "intensity_in_15min": {
-        "name": "Expected intensity in 15 min"
+        "name": "Intensity in 15 min"
       },
       "precipitation_start": {
-        "name": "Precipitation expected within"
+        "name": "Next precipitation in"
       },
       "maximum_precipitation_intensity": {
-        "name": "Max. expected intensity next 2 h"
+        "name": "Maximum intensity next 2 h"
       },
       "precipitation_type": {
         "name": "Current precipitation type",
@@ -147,11 +153,12 @@
           "graupel": "Graupel",
           "small_hail": "Small hail",
           "large_hail": "Large hail",
-          "no_precipitation_detected": "No precipitation detected"
+          "no_precipitation_detected": "Below detection threshold",
+          "no_precipitation_type": "No precipitation type"
         }
       },
       "precipitation_outlook": {
-        "name": "Precipitation outlook",
+        "name": "Outlook",
         "state": {
           "active": "Precipitation now",
           "expected": "Precipitation expected",
@@ -161,7 +168,7 @@
     },
     "binary_sensor": {
       "precipitation_active": {
-        "name": "Precipitation active"
+        "name": "Precipitation now"
       }
     }
   }

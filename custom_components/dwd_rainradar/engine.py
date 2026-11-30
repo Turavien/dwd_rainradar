@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 
+from collections import defaultdict
 from collections.abc import Callable
 
 from datetime import (
@@ -11,12 +13,15 @@ from datetime import (
     datetime,
 )
 
+from aiohttp import ClientError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.core import HomeAssistant
 from .backfill import Backfill
-from .decoder import Decoder
+from .decoder import PRODUCT_FILE_ERRORS, Decoder
 from .fetcher import Fetcher
 from .history import History
 from .hymec import Hymec
+from .metrics import Failures, Metrics, age_seconds, update_failure_level
 from .models import (
     DecodedProduct,
     FetchResult,
@@ -32,6 +37,10 @@ from .state import State
 from .storage import Storage
 
 
+_LOGGER = logging.getLogger(__name__)
+_PRODUCT_ERRORS = (ClientError, *PRODUCT_FILE_ERRORS)
+
+
 class Engine:
     """Coordinate download, storage and parsing."""
 
@@ -42,23 +51,20 @@ class Engine:
         """Initialize the engine."""
 
         self._hass = hass
+        self._metrics = Metrics()
 
         self._storage = Storage(
             hass,
         )
 
-        self._decoder = Decoder(
-            hass,
-        )
+        self._decoder = Decoder(hass, self._metrics)
 
         self._history = History(
             self._storage,
             self._decoder,
         )
 
-        self._fetcher = Fetcher(
-            hass,
-        )
+        self._fetcher = Fetcher(async_get_clientsession(hass), self._metrics)
 
         self.hymec = Hymec(hass, self._fetcher, self._decoder, self._storage)
         self._snapshots: dict[str, dict[tuple[int, int], DecodedProduct]] = {}
@@ -69,17 +75,11 @@ class Engine:
             self._decoder,
         )
 
-        self._forecast_products = (
-            RS,
-            RV,
-        )
-
-        self._products = (
-            *self._forecast_products,
-            RW,
-        )
+        self._products = (RS, RV, RW)
 
         self._update_lock = asyncio.Lock()
+        self._failed_products: set[str] = set()
+        self._update_errors: defaultdict[str, Failures] = defaultdict(Failures)
 
         self._metadata_cache: dict[
             str,
@@ -125,6 +125,11 @@ class Engine:
         self._backfill_tasks: set[
             asyncio.Task[None]
         ] = set()
+
+    @property
+    def has_registered_cells(self) -> bool:
+        """Include coordinators whose first refresh is still running."""
+        return bool(self._grid_cell_references)
 
     def register_grid_cell(
         self,
@@ -229,35 +234,31 @@ class Engine:
 
         return metadata
 
-    async def _async_fetch_latest_products(
-        self,
-    ) -> dict[str, FetchResult]:
-        """Check whether newer DWD products are available."""
+    def _update_failed(self, key: str, error: Exception) -> None:
+        self._update_errors[key].record(error)
+        if key not in self._failed_products:
+            _LOGGER.log(update_failure_level(error), "Could not update %s: %s", key, error)
+            self._failed_products.add(key)
 
-        results: dict[
-            str,
-            FetchResult,
-        ] = {}
+    def _update_resumed(self, key: str) -> None:
+        if key in self._failed_products:
+            _LOGGER.info("%s updates resumed", key)
+            self._failed_products.remove(key)
 
-        for product in self._products:
+    async def _async_fetch_latest_products(self) -> dict[str, FetchResult | None]:
+        """Check each product independently, respecting its publication schedule."""
+        async def check(product: Product) -> FetchResult | None:
+            try:
+                metadata = await self._async_get_metadata(product)
+                return await self._fetcher.async_download(
+                    product, metadata, self._latest_product_timestamps.get(product.key),
+                )
+            except (ClientError, OSError, ValueError) as err:
+                self._update_failed(product.key, err)
+                return None
 
-            metadata = await self._async_get_metadata(
-                product,
-            )
-
-            result = await self._fetcher.async_download(
-                product,
-                metadata,
-                self._latest_product_timestamps.get(
-                    product.key,
-                ),
-            )
-
-            results[
-                product.key
-            ] = result
-
-        return results
+        checks = await asyncio.gather(*(check(product) for product in self._products))
+        return {product.key: result for product, result in zip(self._products, checks, strict=True)}
 
     async def async_update(
         self,
@@ -271,9 +272,12 @@ class Engine:
                 await self._async_fetch_latest_products()
             )
 
+            retry_keys = self._failed_products.copy()
+            if "rw_history" in retry_keys:
+                retry_keys.add(RW.key)
             if any(
-                result.downloaded
-                for result in remote_results.values()
+                result is not None and (result.downloaded or (result.remote_checked and key in retry_keys))
+                for key, result in remote_results.items()
             ):
                 self._state_cache.clear()
 
@@ -310,67 +314,137 @@ class Engine:
     async def _async_build_state(
         self,
         grid_cell: tuple[int, int],
-        remote_results: dict[str, FetchResult],
+        remote_results: dict[str, FetchResult | None],
     ) -> State:
-        """Build one state from downloaded or stored products."""
-
-        grid_cells = tuple(sorted(self._grid_cell_references))
+        """Build a location state from the latest usable frame of each product."""
+        cells = tuple(sorted(self._grid_cell_references))
         decoded_products = {}
-        for product in self._forecast_products:
-            by_cell = await self._async_product_cells(product, remote_results[product.key], grid_cells)
-            decoded_products[product.key] = by_cell[grid_cell]
+        rolling = {}
+        for product in self._products:
+            result = remote_results[product.key]
+            try:
+                by_cell = await self._async_product_cells(product, result, cells)
+            except _PRODUCT_ERRORS as err:
+                self._update_failed(product.key, err)
+                by_cell = await self._async_product_cells(product, None, cells)
+            else:
+                if result is not None and result.remote_checked:
+                    self._update_resumed(product.key)
 
-        rw = await self._async_product_cells(RW, remote_results[RW.key], grid_cells)
-        decoded_products[RW.key] = rw[grid_cell]
-        latest = rw[grid_cell].values[-1]
-        if self._backfill_anchor != latest.valid_until:
+            if grid_cell not in by_cell:
+                continue
+            decoded_products[product.key] = by_cell[grid_cell]
+            if product == RW:
+                try:
+                    await self._async_update_rolling(by_cell)
+                except _PRODUCT_ERRORS as err:
+                    self._update_failed("rw_history", err)
+                else:
+                    self._update_resumed("rw_history")
+                    rolling = self._rolling_cache.get(grid_cell, {})
+
+        return State(decoded_products, rolling)
+
+    async def _async_update_rolling(
+        self, rw: dict[tuple[int, int], DecodedProduct],
+    ) -> None:
+        """Anchor history and rolling totals to the current RW snapshot."""
+        grid_cells = tuple(sorted(rw))
+        latest = rw[grid_cells[0]].values[-1]
+        needs_backfill = self._backfill_anchor != latest.valid_until
+        anchor = latest.valid_from
+        if self._rolling_cache_anchor != anchor or self._rolling_cache_grid_cells != grid_cells:
+            with self._metrics.measure("rw.rolling"):
+                self._rolling_cache = await self._history.rolling_summaries_cells(
+                    latest_rw=rw,
+                )
+            self._rolling_cache_anchor = anchor
+            self._rolling_cache_grid_cells = grid_cells
+            needs_backfill = needs_backfill or bool(self._history.unreadable_count)
+
+        if needs_backfill:
             since = latest.valid_until - RW.retention + RW.interval / 2
             if self._start_backfill(since):
                 self._backfill_anchor = latest.valid_until
 
-        anchor = latest.valid_from
-        if self._rolling_cache_anchor != anchor or self._rolling_cache_grid_cells != grid_cells:
-            self._rolling_cache = await self._history.rolling_summaries_cells(
-                latest_rw={cell: rw[cell] for cell in grid_cells},
-            )
-            self._rolling_cache_anchor = anchor
-            self._rolling_cache_grid_cells = grid_cells
-
-        return State(decoded_products, self._rolling_cache.get(grid_cell, {}))
-
     async def _async_product_cells(
-        self, product: Product, result: FetchResult, cells: tuple[tuple[int, int], ...],
+        self, product: Product, result: FetchResult | None, cells: tuple[tuple[int, int], ...],
     ) -> dict[tuple[int, int], DecodedProduct]:
-        """Replace a changed frame or extend the current frame for new locations."""
+        """Use a new frame, or extend the accepted snapshot for additional cells."""
         cached = self._snapshots.get(product.key, {})
-        missing = cells if result.downloaded else tuple(cell for cell in cells if cell not in cached)
-        if not missing:
-            return cached
-
-        if not result.downloaded:
+        needs_download = result is not None and result.downloaded
+        if not needs_download or product.key not in self._latest_product_timestamps:
+            missing = tuple(cell for cell in cells if cell not in cached)
+            if not missing:
+                return cached
+            reload_snapshot = bool(cached) and product.key in self._failed_products
             try:
-                result = (
-                    await self._history.read_latest() if product == RW
-                    else await self._storage.async_read_latest_product(product)
-                )
-            except FileNotFoundError:
-                result = await self._fetcher.async_download(product, force=True)
-                missing = cells
-
-        values = await self._decoder.async_decode_cells(result, missing)
-        if result.downloaded:
-            if product == RW:
-                await self._history.store(result)
-                await self._history.prune()
-                self._rolling_cache_anchor = None
+                stored, values = await self._async_cached_cells(product, cells if reload_snapshot else missing)
+                latest = self._latest_product_timestamps.get(product.key)
+                if latest is not None and next(iter(values.values())).values[0].timestamp < latest:
+                    raise ValueError(f"{product.key} cache predates the accepted radar run")
+            except _PRODUCT_ERRORS as err:
+                if result is None:
+                    return cached
+                if not result.remote_checked:
+                    self._update_failed(product.key, err)
+                    return cached
+                if not result.downloaded:
+                    result = await self._fetcher.async_download(product, force=True)
             else:
-                await self._storage.async_store_product(result)
-                await self._storage.async_delete_old_files(product, result.valid_until)
+                if reload_snapshot:
+                    self._state_cache.clear()
+                    if product == RW:
+                        self._rolling_cache_anchor = None
+                cached = self._remember_product(stored, values if reload_snapshot else cached | values)
+                if not needs_download:
+                    return cached
 
-        snapshot = values if result.downloaded else cached | values
-        self._snapshots[product.key] = snapshot
-        self._latest_product_timestamps[product.key] = next(iter(values.values())).values[0].timestamp
-        self._metadata_cache[product.key] = result.metadata
+        assert result is not None
+        values = await self._decoder.async_decode_cells(result, cells)
+        latest = self._latest_product_timestamps.get(product.key)
+        if latest is not None and next(iter(values.values())).values[0].timestamp < latest:
+            raise ValueError(f"{product.key} download predates the accepted radar run")
+        if product == RW:
+            await self._history.store(result)
+            await self._history.prune()
+            self._rolling_cache_anchor = None
+        else:
+            await self._storage.async_store_product(result)
+            await self._storage.async_delete_old_files(product, next(iter(values.values())).values[-1].valid_until)
+
+        self._state_cache.clear()
+        return self._remember_product(result, values)
+
+    async def _async_cached_cells(
+        self, product: Product, cells: tuple[tuple[int, int], ...],
+    ) -> tuple[FetchResult, dict[tuple[int, int], DecodedProduct]]:
+        stored = (
+            await self._history.read_latest() if product == RW
+            else await self._storage.async_read_latest_product(product)
+        )
+        try:
+            return stored, await self._decoder.async_decode_cells(stored, cells)
+        except _PRODUCT_ERRORS:
+            # A damaged most recent file must not hide the preceding valid local run.
+            intervals = await self._storage.async_list_intervals(product)
+            for start, end in sorted(intervals, key=lambda item: item[1], reverse=True):
+                if stored.valid_until is None or end >= stored.valid_until:
+                    continue
+                try:
+                    earlier = await self._storage.async_read_product(product, start, include_metadata=False)
+                    return earlier, await self._decoder.async_decode_cells(earlier, cells)
+                except _PRODUCT_ERRORS:
+                    continue
+            raise
+
+    def _remember_product(
+        self, result: FetchResult, snapshot: dict[tuple[int, int], DecodedProduct],
+    ) -> dict[tuple[int, int], DecodedProduct]:
+        key = result.product.key
+        self._snapshots[key] = snapshot
+        self._latest_product_timestamps[key] = next(iter(snapshot.values())).values[0].timestamp
+        self._metadata_cache[key] = result.metadata
         return snapshot
 
     async def _async_backfill(
@@ -392,11 +466,13 @@ class Engine:
         if not changed:
             return
 
-        self._state_cache.clear()
-
-        self._rolling_cache_anchor = None
-        self._rolling_cache_grid_cells = ()
-        self._rolling_cache = {}
+        # An in-flight rolling calculation may still publish its pre-backfill
+        # result. Invalidate after that update has finished.
+        async with self._update_lock:
+            self._state_cache.clear()
+            self._rolling_cache_anchor = None
+            self._rolling_cache_grid_cells = ()
+            self._rolling_cache = {}
 
         for callback in tuple(
             self._update_callbacks
@@ -425,6 +501,7 @@ class Engine:
             products[
                 product.key
             ] = {
+                "age_seconds": age_seconds(timestamp),
                 "last_product_timestamp": (
                     timestamp.isoformat()
                     if timestamp is not None
@@ -454,6 +531,10 @@ class Engine:
 
         return {
             "products": products,
+            "operations": self._metrics.snapshot(),
+            "update_errors": {key: value.snapshot() for key, value in self._update_errors.items()},
+            "failed_products": sorted(self._failed_products),
+            "unreadable_rw_intervals": self._history.unreadable_count,
             "registered_grid_cells": len(
                 self._grid_cell_references
             ),

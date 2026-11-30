@@ -31,6 +31,11 @@ jobs:
         with:
           python-version: "3.14.6"
 
+      - name: Lint integration, tests and profiling tool
+        run: |
+          python -m pip install "ruff==0.14.6"
+          python -m ruff check --select E4,E7,E9,F,B,ASYNC custom_components tests tools
+
       - name: Install validation dependency
         run: |
           python -m pip install --disable-pip-version-check PyYAML
@@ -154,15 +159,13 @@ jobs:
             python-version: "3.13.2"
             pytest-ha-version: "0.13.190"
             ha-version: "2024.12.0"
-            coverage: false
 
           - role: dev
-            name: dev - HA 2026.11.2 / Python 3.14.6
+            name: dev - HA 2026.11.3 / Python 3.14.6
             runner: ubuntu-latest
             python-version: "3.14.6"
             pytest-ha-version: "0.13.375"
-            ha-version: "2026.11.2"
-            coverage: true
+            ha-version: "2026.11.3"
 
     env:
       PYTHONDONTWRITEBYTECODE: "1"
@@ -253,23 +256,18 @@ jobs:
               )
           PY
 
+      - name: Check strict integration types
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-typing.txt
+          python -m mypy
+
       - name: Check Python syntax
         run: |
           python -m compileall -q \
               custom_components/dwd_rainradar \
               tests
 
-      - name: Run minimum-version tests
-        if: ${{ !matrix.coverage }}
-        run: |
-          python -m pytest \
-              -p no:cacheprovider \
-              --basetemp=/tmp/dwd-rainradar-pytest \
-              -q \
-              tests
-
-      - name: Run current tests with coverage
-        if: ${{ matrix.coverage }}
+      - name: Run tests with statement and branch coverage
         env:
           COVERAGE_FILE: /tmp/dwd-rainradar.coverage
         run: |
@@ -278,6 +276,21 @@ jobs:
               -p no:cacheprovider \
               --basetemp=/tmp/dwd-rainradar-pytest \
               --cov=custom_components.dwd_rainradar \
+              --cov-branch \
               --cov-report=term-missing \
-              --cov-fail-under=100 \
               tests
+          python -m coverage json -o "$RUNNER_TEMP/radar-coverage.json"
+          python - "$RUNNER_TEMP/radar-coverage.json" <<'PYTHON'
+          import json
+          from pathlib import Path
+          import sys
+
+          totals = json.loads(Path(sys.argv[1]).read_text())["totals"]
+          if totals["missing_lines"]:
+              raise SystemExit(f'{totals["missing_lines"]} integration statements are uncovered')
+          covered = totals["covered_branches"]
+          branches = totals["num_branches"]
+          print(f"Branch coverage: {covered}/{branches} ({covered/branches:.1%})")
+          if covered / branches < 0.95:
+              raise SystemExit("Branch coverage is below 95%")
+          PYTHON

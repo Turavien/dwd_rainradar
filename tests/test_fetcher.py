@@ -5,7 +5,7 @@ from datetime import (
     datetime,
     timedelta,
 )
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 from custom_components.dwd_rainradar.fetcher import (
     Fetcher,
@@ -352,9 +352,7 @@ def test_remote_check_due_with_future_timestamp() -> None:
 async def test_async_download_skips_before_publication_window() -> None:
     """Test no HTTP request is made before a new product can be expected."""
 
-    fetcher = object.__new__(
-        Fetcher,
-    )
+    fetcher = Fetcher(MagicMock())
 
     fetcher._last_remote_checks = {}
     fetcher._async_download = AsyncMock()
@@ -389,9 +387,7 @@ async def test_async_download_skips_before_publication_window() -> None:
 async def test_async_download_checks_in_publication_window() -> None:
     """Test an expected newer product is checked remotely."""
 
-    fetcher = object.__new__(
-        Fetcher,
-    )
+    fetcher = Fetcher(MagicMock())
 
     fetcher._last_remote_checks = {}
 
@@ -435,9 +431,7 @@ async def test_async_download_checks_in_publication_window() -> None:
 async def test_async_download_force_bypasses_retry_throttle() -> None:
     """Test a forced fallback download bypasses the retry throttle."""
 
-    fetcher = object.__new__(
-        Fetcher,
-    )
+    fetcher = Fetcher(MagicMock())
 
     now = datetime.now(
         UTC,

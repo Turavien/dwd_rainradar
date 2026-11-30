@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from operator import attrgetter
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -16,7 +16,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.config_entries import ConfigEntry
+from .runtime import RadarConfigEntry
 from homeassistant.const import (
     UnitOfPrecipitationDepth,
     UnitOfTime,
@@ -26,8 +26,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
-    CONF_SENSOR_GROUPS,
-    DEFAULT_SENSOR_GROUPS,
+    ROLLING_HOURS,
     SENSOR_GROUP_TYPE,
     SENSOR_GROUP_CURRENT,
     SENSOR_GROUP_EVENT,
@@ -36,9 +35,11 @@ from .const import (
     SENSOR_GROUP_ROLLING,
 )
 from .coordinator import UpdateCoordinator
+from .entity_groups import enabled_sensor_groups
 from .entity import DwdRainRadarEntity
 from .products import (
     HYMEC,
+    NO_TYPE_DETECTED,
     PRECIPITATION_TYPES,
     Product,
     RS,
@@ -59,7 +60,7 @@ class PrecipitationDescription(
 
     value_fn: Callable[
         [UpdateCoordinator],
-        float | datetime | str | None
+        float | str | None
     ]
 
     attributes_fn: Callable[
@@ -110,96 +111,17 @@ HISTORY_SENSORS = (
 # Rolling historical precipitation
 # ------------------------------------------------------------------
 
-ROLLING_SENSORS = (
-
+ROLLING_SENSORS = tuple(
     PrecipitationDescription(
-        key="radolan_rw_2h",
+        key=f"radolan_rw_{hours}h",
         product=RW,
-        translation_key="precipitation_last_2h",
+        translation_key=f"precipitation_last_{hours}h",
         native_unit_of_measurement=UnitOfPrecipitationDepth.MILLIMETERS,
         device_class=SensorDeviceClass.PRECIPITATION,
         suggested_display_precision=1,
-        value_fn=lambda coordinator:
-            coordinator.data.precipitation_last_2h,
-    ),
-
-    PrecipitationDescription(
-        key="radolan_rw_3h",
-        product=RW,
-        translation_key="precipitation_last_3h",
-        native_unit_of_measurement=UnitOfPrecipitationDepth.MILLIMETERS,
-        device_class=SensorDeviceClass.PRECIPITATION,
-        suggested_display_precision=1,
-        value_fn=lambda coordinator:
-            coordinator.data.precipitation_last_3h,
-    ),
-
-    PrecipitationDescription(
-        key="radolan_rw_6h",
-        product=RW,
-        translation_key="precipitation_last_6h",
-        native_unit_of_measurement=UnitOfPrecipitationDepth.MILLIMETERS,
-        device_class=SensorDeviceClass.PRECIPITATION,
-        suggested_display_precision=1,
-        value_fn=lambda coordinator:
-            coordinator.data.precipitation_last_6h,
-    ),
-
-    PrecipitationDescription(
-        key="radolan_rw_9h",
-        product=RW,
-        translation_key="precipitation_last_9h",
-        native_unit_of_measurement=UnitOfPrecipitationDepth.MILLIMETERS,
-        device_class=SensorDeviceClass.PRECIPITATION,
-        suggested_display_precision=1,
-        value_fn=lambda coordinator:
-            coordinator.data.precipitation_last_9h,
-    ),
-
-    PrecipitationDescription(
-        key="radolan_rw_12h",
-        product=RW,
-        translation_key="precipitation_last_12h",
-        native_unit_of_measurement=UnitOfPrecipitationDepth.MILLIMETERS,
-        device_class=SensorDeviceClass.PRECIPITATION,
-        suggested_display_precision=1,
-        value_fn=lambda coordinator:
-            coordinator.data.precipitation_last_12h,
-    ),
-
-    PrecipitationDescription(
-        key="radolan_rw_24h",
-        product=RW,
-        translation_key="precipitation_last_24h",
-        native_unit_of_measurement=UnitOfPrecipitationDepth.MILLIMETERS,
-        device_class=SensorDeviceClass.PRECIPITATION,
-        suggested_display_precision=1,
-        value_fn=lambda coordinator:
-            coordinator.data.precipitation_last_24h,
-    ),
-
-    PrecipitationDescription(
-        key="radolan_rw_36h",
-        product=RW,
-        translation_key="precipitation_last_36h",
-        native_unit_of_measurement=UnitOfPrecipitationDepth.MILLIMETERS,
-        device_class=SensorDeviceClass.PRECIPITATION,
-        suggested_display_precision=1,
-        value_fn=lambda coordinator:
-            coordinator.data.precipitation_last_36h,
-    ),
-
-    PrecipitationDescription(
-        key="radolan_rw_48h",
-        product=RW,
-        translation_key="precipitation_last_48h",
-        native_unit_of_measurement=UnitOfPrecipitationDepth.MILLIMETERS,
-        device_class=SensorDeviceClass.PRECIPITATION,
-        suggested_display_precision=1,
-        value_fn=lambda coordinator:
-            coordinator.data.precipitation_last_48h,
-    ),
-
+        value_fn=attrgetter(f"data.precipitation_last_{hours}h"),
+    )
+    for hours in ROLLING_HOURS
 )
 
 # ------------------------------------------------------------------
@@ -319,25 +241,9 @@ EVENT_SENSORS = (
         translation_key="precipitation_outlook",
         device_class=SensorDeviceClass.ENUM,
         options=["active", "expected", "none_expected"],
-        icon="mdi:weather-partly-rainy",
         value_fn=lambda coordinator: coordinator.data.precipitation_outlook,
     ),
 )
-
-PRECIPITATION_TYPE_ICONS = {
-    "no_precipitation": "mdi:water-off",
-    "no_precipitation_detected": "mdi:water-off-outline",
-    "unclassified": "mdi:help-circle-outline",
-    "drizzle": "mdi:weather-partly-rainy",
-    "rain": "mdi:weather-rainy",
-    "freezing_drizzle": "mdi:snowflake-alert",
-    "freezing_rain": "mdi:snowflake-alert",
-    "rain_and_snow": "mdi:weather-snowy-rainy",
-    "snow": "mdi:weather-snowy",
-    "graupel": "mdi:weather-hail",
-    "small_hail": "mdi:weather-hail",
-    "large_hail": "mdi:weather-hail"
-}
 
 TYPE_SENSORS = (
     PrecipitationDescription(
@@ -345,7 +251,7 @@ TYPE_SENSORS = (
         product=HYMEC,
         translation_key="precipitation_type",
         device_class=SensorDeviceClass.ENUM,
-        options=list(PRECIPITATION_TYPES.values()),
+        options=[*PRECIPITATION_TYPES.values(), NO_TYPE_DETECTED],
         value_fn=lambda coordinator: coordinator.data.precipitation_type,
     ),
 )
@@ -361,20 +267,14 @@ SENSOR_GROUP_MAP = {
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RadarConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up sensors."""
 
     coordinator = entry.runtime_data.coordinator
 
-    enabled_groups = entry.options.get(
-        CONF_SENSOR_GROUPS,
-        entry.data.get(
-            CONF_SENSOR_GROUPS,
-            DEFAULT_SENSOR_GROUPS,
-        ),
-    )
+    enabled_groups = enabled_sensor_groups(entry)
 
     descriptions = [
         description
@@ -400,6 +300,8 @@ class DwdRainRadarSensor(
 ):
     """DWD Rain Radar sensor."""
 
+    entity_description: PrecipitationDescription
+
     def __init__(
         self,
         coordinator: UpdateCoordinator,
@@ -418,7 +320,7 @@ class DwdRainRadarSensor(
     @property
     def native_value(
         self,
-    ) -> float | datetime | str | None:
+    ) -> float | str | None:
         """Return the native sensor value."""
 
         if self.coordinator.data is None:
@@ -427,13 +329,6 @@ class DwdRainRadarSensor(
         return self.entity_description.value_fn(
             self.coordinator
         )
-
-    @property
-    def icon(self) -> str | None:
-        """Publish the analysis icon with the state for all HA clients."""
-        if self.entity_description.product == HYMEC:
-            return PRECIPITATION_TYPE_ICONS.get(self.native_value, "mdi:weather-cloudy")
-        return super().icon
 
     @property
     def extra_state_attributes(

@@ -136,15 +136,7 @@ def _fetcher(
 ) -> Fetcher:
     """Create a fetcher with a fake session."""
 
-    fetcher = object.__new__(
-        Fetcher,
-    )
-
-    fetcher._session = session
-    fetcher._directory_cache = {}
-    fetcher._last_remote_checks = {}
-
-    return fetcher
+    return Fetcher(session)
 
 
 def test_build_headers() -> None:
@@ -511,3 +503,17 @@ async def test_download_remote_sets_historical_interval() -> None:
             f"{remote_product.filename}"
         ),
     )
+
+
+async def test_changed_response_without_validators_clears_old_metadata():
+    fetcher = _fetcher(_FakeSession(_FakeResponse(status=200, data=b"changed")))
+    result = await fetcher._async_download(RW, RW.download_url(), ProductMetadata(etag='"old"'))
+    assert result.downloaded and result.metadata == ProductMetadata()
+
+
+@pytest.mark.parametrize("status", [204, 206])
+async def test_incomplete_success_status_cannot_validate_cache(status):
+    response = _FakeResponse(status=status)
+    fetcher = _fetcher(_FakeSession(response))
+    with pytest.raises(ValueError, match=f"HTTP status {status}"):
+        await fetcher._async_download(RW, RW.download_url())

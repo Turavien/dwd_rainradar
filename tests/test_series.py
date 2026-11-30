@@ -1,11 +1,14 @@
 """Test DWD Rain Radar time series."""
 
+import asyncio
 from datetime import (
     UTC,
     datetime,
     timedelta,
 )
 from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 from custom_components.dwd_rainradar.models import (
     FetchResult,
@@ -148,6 +151,7 @@ async def test_read_interval_cells_delegates_to_storage_and_decoder() -> None:
     storage.async_read_product.assert_awaited_once_with(
         RW,
         interval.valid_from,
+        include_metadata=False,
     )
 
     decoder.async_decode_cells.assert_awaited_once_with(
@@ -255,3 +259,39 @@ async def test_prune_uses_latest_interval_and_invalidates_cache() -> None:
     )
 
     assert series._intervals is None
+
+
+async def test_store_invalidates_interval_listing_already_in_progress():
+    series, storage, _ = _series()
+    listing_started = asyncio.Event()
+    finish_listing = asyncio.Event()
+    interval = (BASE_TIME, BASE_TIME + timedelta(hours=1))
+
+    async def list_intervals(product):
+        listing_started.set()
+        await finish_listing.wait()
+        return []
+
+    storage.async_list_intervals.side_effect = list_intervals
+    async with asyncio.TaskGroup() as tasks:
+        listing = tasks.create_task(series.intervals())
+        await listing_started.wait()
+        tasks.create_task(series.store(MagicMock(spec=FetchResult)))
+        await asyncio.sleep(0)
+        storage.async_store_product.assert_not_awaited()
+        finish_listing.set()
+
+    assert listing.result() == []
+    storage.async_list_intervals.side_effect = None
+    storage.async_list_intervals.return_value = [interval]
+    assert await series.intervals() == [TimeInterval(*interval)]
+
+
+async def test_partially_failed_prune_reloads_intervals():
+    series, storage, _ = _series()
+    storage.async_list_intervals.return_value = [(BASE_TIME, BASE_TIME + timedelta(hours=1))]
+    storage.async_delete_old_files.side_effect = OSError("prune interrupted")
+    with pytest.raises(OSError, match="prune interrupted"):
+        await series.prune(timedelta(hours=2))
+    storage.async_list_intervals.return_value = []
+    assert await series.intervals() == []

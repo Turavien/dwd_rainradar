@@ -14,7 +14,7 @@ from .models import (
     DecodedProduct,
     ParsedValue,
 )
-from .products import HYMEC, PRECIPITATION_TYPES, Product
+from .products import HYMEC, HYMEC_UNDETECT, NO_TYPE_DETECTED, PRECIPITATION_TYPES, RUN_CLOCK_TOLERANCE, RV, Product
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +41,8 @@ class State:
         latest = self._last(HYMEC.key)
         if latest is None or latest.value is None:
             return None
+        if latest.value == HYMEC_UNDETECT and self.is_product_fresh(RV) and self.precipitation_active is False:
+            return NO_TYPE_DETECTED
         return PRECIPITATION_TYPES[int(latest.value)]
 
     def with_reference_time(
@@ -83,7 +85,8 @@ class State:
         )
 
         return (
-            self._reference_time
+            latest_timestamp - RUN_CLOCK_TOLERANCE
+            <= self._reference_time
             <= latest_timestamp
             + product.freshness_window
         )
@@ -289,40 +292,16 @@ class State:
     ) -> int | None:
         """Return real minutes until the next positive RV interval starts."""
 
-        for value in self._values(
-            "rv",
-        ):
-            if (
-                value.valid_until
-                <= self._reference_time
-            ):
+        now = self._reference_time
+        covered_until = now
+        for value in self._values("rv"):
+            if value.valid_until <= now:
                 continue
-
-            if value.value is None:
+            if value.valid_from > covered_until or value.value is None:
                 return None
-
-            if value.value <= 0.0:
-                continue
-
-            if (
-                value.valid_from
-                <= self._reference_time
-                < value.valid_until
-            ):
-                return 0
-
-            seconds_until_start = (
-                value.valid_from
-                - self._reference_time
-            ).total_seconds()
-
-            return max(
-                0,
-                ceil(
-                    seconds_until_start
-                    / 60
-                ),
-            )
+            if value.value > 0:
+                return max(0, ceil((value.valid_from - now).total_seconds() / 60))
+            covered_until = max(covered_until, value.valid_until)
 
         return None
 

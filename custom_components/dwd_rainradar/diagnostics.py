@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
+from .runtime import RadarConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import (
-    CONF_SENSOR_GROUPS,
-    DEFAULT_SENSOR_GROUPS,
-)
+from .entity_groups import enabled_sensor_groups
 
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RadarConfigEntry,
 ) -> dict[str, object]:
     """Return diagnostics for one config entry."""
 
@@ -21,13 +18,7 @@ async def async_get_config_entry_diagnostics(
 
     last_exception = coordinator.last_exception
 
-    sensor_groups = entry.options.get(
-        CONF_SENSOR_GROUPS,
-        entry.data.get(
-            CONF_SENSOR_GROUPS,
-            DEFAULT_SENSOR_GROUPS,
-        ),
-    )
+    sensor_groups = enabled_sensor_groups(entry)
 
     return {
         "config_entry": {

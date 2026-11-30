@@ -15,6 +15,9 @@ from .const import (
     DWD_RADVOR_URL,
 )
 
+# Allow a small difference between DWD and the Home Assistant system clock.
+RUN_CLOCK_TOLERANCE = timedelta(minutes=2)
+
 _PRODUCT_FRESHNESS_GRACE = timedelta(
     minutes=5,
 )
@@ -138,6 +141,7 @@ HYMEC = Product(
 )
 
 # HymecNG ODIM CLASS legend plus the undetect marker.
+NO_TYPE_DETECTED = "no_precipitation_type"
 HYMEC_UNDETECT = 254
 PRECIPITATION_TYPES = {
     0: "no_precipitation",

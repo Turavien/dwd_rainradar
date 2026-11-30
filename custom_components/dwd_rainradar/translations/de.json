@@ -16,7 +16,7 @@
       },
       "sensor_groups": {
         "title": "Sensorgruppen auswählen",
-        "description": "Wähle aus, welche Sensorgruppen angelegt werden sollen.\n\nHymecNG zeigt für diesen Standort an, welche Niederschlagsart der DWD in Bodennähe erkennt. Die rollierenden Niederschlagssummen stammen aus RADOLAN-RW.",
+        "description": "Wähle die Sensorgruppen für diesen Standort. „aktuelle Niederschlagsart“ zeigt die HymecNG-Analyse in Bodennähe. „Ausblick“ gehört zur Gruppe Niederschlagsereignis und nutzt die RV-Vorhersage. Die rollierenden Mengen stammen aus RADOLAN-RW.",
         "data": {
           "sensor_groups": "Sensorgruppen"
         },
@@ -53,7 +53,7 @@
     "step": {
       "init": {
         "title": "Sensorgruppen auswählen",
-        "description": "Wähle aus, welche Sensorgruppen angelegt werden sollen.\n\nHymecNG zeigt für diesen Standort an, welche Niederschlagsart der DWD in Bodennähe erkennt. Die rollierenden Niederschlagssummen stammen aus RADOLAN-RW.",
+        "description": "Wähle die Sensorgruppen für diesen Standort. „aktuelle Niederschlagsart“ zeigt die HymecNG-Analyse in Bodennähe. „Ausblick“ gehört zur Gruppe Niederschlagsereignis und nutzt die RV-Vorhersage. Die rollierenden Mengen stammen aus RADOLAN-RW.",
         "data": {
           "sensor_groups": "Sensorgruppen"
         },
@@ -71,8 +71,14 @@
         "forecast": "Vorhersagemengen (nächste 1 und 2 Std)",
         "history": "Menge letzte 1 Std",
         "rolling": "Rollierende Mengen (letzte 2–48 Std)",
-        "precipitation_type": "Aktuelle Niederschlagsart (z. B. Regen, Schnee oder Hagel)"
+        "precipitation_type": "aktuelle Niederschlagsart (z. B. Regen, Schnee oder Hagel)"
       }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Konflikt im Radararchiv beheben",
+      "description": "Die Integration kann das Radararchiv wegen eines Pfadkonflikts nicht übernehmen.\n\n{reason}\n\nSichere die betroffenen Dateien außerhalb der Archivverzeichnisse. Vergleiche die Einträge unter `dwd_rainradar` und `.cache/dwd_rainradar` im Home-Assistant-Konfigurationsverzeichnis. Bei unterschiedlichen Dateiinhalten wähle die zu behaltende Fassung. Verschiebe den widersprüchlichen Eintrag aus dem Archiv. Die Archivpfade müssen Verzeichnisse sein und dürfen nur reguläre Dateien und Unterverzeichnisse enthalten. Home Assistant versucht die Einrichtung automatisch erneut."
     }
   },
   "exceptions": {
@@ -110,31 +116,31 @@
         "name": "Menge letzte 48 Std"
       },
       "precipitation_next_1h": {
-        "name": "Erwartete Menge nächste 1 Std"
+        "name": "Menge nächste 1 Std"
       },
       "precipitation_next_2h": {
-        "name": "Erwartete Menge nächste 2 Std"
+        "name": "Menge nächste 2 Std"
       },
       "intensity_now": {
         "name": "Aktuelle Intensität"
       },
       "intensity_in_5min": {
-        "name": "Erwartete Intensität in 5 Min"
+        "name": "Intensität in 5 Min"
       },
       "intensity_in_10min": {
-        "name": "Erwartete Intensität in 10 Min"
+        "name": "Intensität in 10 Min"
       },
       "intensity_in_15min": {
-        "name": "Erwartete Intensität in 15 Min"
+        "name": "Intensität in 15 Min"
       },
       "precipitation_start": {
-        "name": "Niederschlag erwartet innerhalb"
+        "name": "Nächster Niederschlag in"
       },
       "maximum_precipitation_intensity": {
-        "name": "Max. erwartete Intensität nächste 2 Std"
+        "name": "Maximale Intensität nächste 2 Std"
       },
       "precipitation_type": {
-        "name": "Aktuelle Niederschlagsart",
+        "name": "aktuelle Niederschlagsart",
         "state": {
           "no_precipitation": "Kein Niederschlag",
           "unclassified": "Nicht klassifiziert",
@@ -147,13 +153,14 @@
           "graupel": "Graupel",
           "small_hail": "Kleiner Hagel",
           "large_hail": "Großer Hagel",
-          "no_precipitation_detected": "Kein Niederschlag erkannt"
+          "no_precipitation_detected": "Unter der Nachweisgrenze",
+          "no_precipitation_type": "keine Niederschlagsart"
         }
       },
       "precipitation_outlook": {
-        "name": "Niederschlagsausblick",
+        "name": "Ausblick",
         "state": {
-          "active": "Niederschlag aktiv",
+          "active": "Niederschlag jetzt",
           "expected": "Niederschlag erwartet",
           "none_expected": "Kein Niederschlag erwartet"
         }
@@ -161,7 +168,7 @@
     },
     "binary_sensor": {
       "precipitation_active": {
-        "name": "Niederschlag aktiv"
+        "name": "Niederschlag jetzt"
       }
     }
   }

@@ -22,7 +22,7 @@
 
 This custom Home Assistant integration brings official radar-based precipitation products from the German Weather Service (_Deutscher Wetterdienst_, DWD) into Home Assistant.
 
-It combines RADOLAN measurements with RADVOR forecasts to provide measured, forecast and derived precipitation entities for a single radar grid cell.
+It combines RADOLAN measurements, RADVOR forecasts and HymecNG precipitation type analysis. Each configured location uses its corresponding grid cell. Locations share product downloads.
 
 Typical applications include:
 
@@ -46,10 +46,10 @@ The following information is requested during initial setup:
 The following sensor groups are available:
 
 * **Current precipitation type** – shows what DWD detects near the ground at this location, such as rain, snow or hail (HymecNG). The sensor icon changes with the precipitation type.
-* **Intensities** – current intensity, +5, +10 and +15 minutes and the maximum expected intensity during the next two hours.
+* **Intensity** – current intensity, +5, +10 and +15 minutes and the maximum expected intensity during the next two hours.
 * **Forecast totals** – expected precipitation totals during the next one and two hours.
-* **Precipitation event** – precipitation active, time until the next expected precipitation and precipitation outlook.
-* **Last 1 hour total** – latest RADOLAN RW hourly precipitation total.
+* **Precipitation event** – precipitation now, time until the next expected precipitation and outlook.
+* **Amount last 1 h** – latest RADOLAN RW hourly precipitation total.
 * **Rolling totals** – precipitation totals during the previous 2 to 48 hours.
 
 ### Options
@@ -62,7 +62,7 @@ The **Reconfigure** flow can be used to change the name and location of an exist
 
 > **Important**
 >
-> Forecast sensors report the **expected accumulated precipitation** for the upcoming
+> Forecast total sensors report the **expected accumulated precipitation** for the upcoming
 >
 > * 1 hour
 > * 2 hours
@@ -70,6 +70,8 @@ The **Reconfigure** flow can be used to change the name and location of an exist
 > Each value represents the total precipitation expected to fall during the corresponding forecast period. They are **not** instantaneous precipitation intensities.
 
 ## Screenshots
+
+The screenshots show the previous display names. The entity list below uses the current names.
 
 ### Integration
 
@@ -115,47 +117,60 @@ It provides the following entities:
 
 ### Historical precipitation
 
-* Total precipitation during the last hour [mm]
-* Total precipitation during the last 2 hours [mm]
-* Total precipitation during the last 3 hours [mm]
-* Total precipitation during the last 6 hours [mm]
-* Total precipitation during the last 9 hours [mm]
-* Total precipitation during the last 12 hours [mm]
-* Total precipitation during the last 24 hours [mm]
-* Total precipitation during the last 36 hours [mm]
-* Total precipitation during the last 48 hours [mm]
+* Amount last 1 h [mm]
+* Amount last 2 h [mm]
+* Amount last 3 h [mm]
+* Amount last 6 h [mm]
+* Amount last 9 h [mm]
+* Amount last 12 h [mm]
+* Amount last 24 h [mm]
+* Amount last 36 h [mm]
+* Amount last 48 h [mm]
 
 ### Forecast precipitation
 
-* Expected precipitation during the next hour [mm]
-* Expected precipitation during the next 2 hours [mm]
+* Amount next 1 h [mm]
+* Amount next 2 h [mm]
 
 ### Precipitation intensity
 
-* Current precipitation intensity [mm/h]
-* Expected precipitation intensity in 5 minutes [mm/h]
-* Expected precipitation intensity in 10 minutes [mm/h]
-* Expected precipitation intensity in 15 minutes [mm/h]
-* Maximum expected precipitation intensity during the next 2 hours [mm/h]
+* Current intensity [mm/h]
+* Intensity in 5 min [mm/h]
+* Intensity in 10 min [mm/h]
+* Intensity in 15 min [mm/h]
+* Maximum intensity next 2 h [mm/h]
+
+### Precipitation type
+
+* Current precipitation type
 
 ### Precipitation event
 
-* Time until next expected precipitation [min]
-* Precipitation active (binary sensor)
-* Precipitation outlook
+* Next precipitation in [min]
+* Precipitation now (binary sensor)
+* Outlook
 
-The outlook shows **Precipitation now**, **Precipitation expected** or **No precipitation expected**. The last state requires continuous dry RV coverage from now to the end of the DWD forecast (up to 120 minutes from the run time). Gaps without a positive interval give **unknown**. Missing or stale RV data give **unavailable**. The existing time sensor remains numeric.
+The time sensor reads 0 during precipitation. It reports the time until precipitation starts only when RV coverage is complete up to the first wet interval. The outlook can still report **Precipitation expected** after an earlier gap. **No precipitation expected** requires continuous dry coverage to the end of the DWD forecast (up to 120 minutes from the run time). Gaps without a positive interval give **unknown**. Missing or stale RV data give **unavailable**.
 
-To combine the two readings on a dashboard, use a Markdown card. Replace both example IDs with the entities for your location.
+To show a single reading on your dashboard, use this Markdown card. Replace both example IDs with the actual entity IDs for your location. Existing automations can continue using the time sensor for numeric comparisons.
 
 ```yaml
 type: markdown
 content: >-
-  {% set minutes = states('sensor.example_precipitation_expected_within') %}
-  {% if is_number(minutes) %}
-    {{ minutes }} {{ state_attr('sensor.example_precipitation_expected_within', 'unit_of_measurement') }}
+  {% set outlook = states('sensor.example_outlook') %}
+  {% set timer = 'sensor.example_next_precipitation_in' %}
+  {% if outlook == 'active' %}
+    Now
+  {% elif outlook == 'none_expected' %}
+    No precipitation expected
+  {% elif outlook == 'expected' and is_number(states(timer)) %}
+    In {{ states(timer, with_unit=true) }}
+  {% elif outlook == 'expected' %}
+    Precipitation expected
+  {% elif outlook == 'unavailable' %}
+    Unavailable
   {% else %}
-    {{ state_translated('sensor.example_precipitation_outlook') }}
+    Unknown
   {% endif %}
 ```
 
@@ -181,19 +196,22 @@ For the next one and two hour sensors, the integration uses the first one or two
 
 Radar-based precipitation forecast in five-minute intervals covering the next 120 minutes.
 
-For the current intensity, the integration uses the RV five-minute interval containing the actual current time. Forecasts in 5, 10 and 15 minutes use the intervals containing the real current time plus 5, 10 and 15 minutes respectively. This means these sensors continue to advance with real time even between two DWD publications. The precipitation amount of each interval is converted to an equivalent intensity in mm/h. These values also provide the binary sensor **Precipitation active**, the real time until precipitation is next expected and the maximum expected intensity within the remaining available RV forecast horizon.
+For the current intensity, the integration uses the RV five-minute interval containing the actual current time. Forecasts in 5, 10 and 15 minutes use the intervals containing the real current time plus 5, 10 and 15 minutes respectively. This means these sensors continue to advance with real time even between two DWD publications. The precipitation amount of each interval is converted to an equivalent intensity in mm/h. These values also provide the binary sensor **Precipitation now**, the real time until precipitation is next expected and the maximum expected intensity within the remaining available RV forecast horizon.
 
 ### HymecNG
 
+RV estimates the intensity for the current five-minute interval. HymecNG independently analyses the precipitation type near the ground. A weak positive RV forecast can therefore coincide with a dry analysis.
+
 **Current precipitation type** shows the DWD analysis for the location's grid cell at about two metres above ground. The group is selected by default for new locations. Updating to 3.3.0 also enables it once for existing locations. All other sensor group selections are preserved. You can turn precipitation type off in each location’s options.
 
-Enabled locations share one analysis file per instance. DWD publishes a frame every five minutes. The cache retains the latest analysis. ODIM value 254 (below the detection threshold) gives **No precipitation detected**. Explicit class code 0 gives **No precipitation**. Missing or unrecognised pixel codes give **unknown**. The DWD class “Unclassified” is a distinct valid state. A missing analysis or one older than 13 minutes gives **unavailable**. An outage of this source does not block the other products.
+Enabled locations share one analysis file per instance. DWD publishes a frame every five minutes. The cache retains the latest analysis. ODIM value 254 (below the detection threshold) gives **No precipitation type** when the current RV interval is dry at the location. A positive, missing or stale RV reading gives **Below detection threshold**. Explicit class code 0 gives **No precipitation**. Missing or unrecognised pixel codes give **unknown**. The DWD class “Unclassified” is a distinct valid state. A missing analysis or one older than 13 minutes gives **unavailable**. An outage of this source does not block the other products.
 
 State-based automations use these language-independent values.
 
 | Display | State |
 | --- | --- |
-| No precipitation detected | `no_precipitation_detected` |
+| No precipitation type | `no_precipitation_type` |
+| Below detection threshold | `no_precipitation_detected` |
 | No precipitation | `no_precipitation` |
 | Unclassified | `unclassified` |
 | Drizzle | `drizzle` |
@@ -210,7 +228,7 @@ State-based automations use these language-independent values.
 
 The integration evaluates RW, RS and RV freshness independently. A product remains current until its next expected publication time, including the known publication delay and an additional five-minute grace period. With the DWD timing parameters currently used by the integration, this corresponds to about 39 minutes for RW and 13 minutes for RS and RV, measured from the timestamp of the latest received product.
 
-If only one product remains unchanged beyond that point, only the entities depending on that product are marked **unavailable**. Other sensor groups remain usable as long as their own DWD product is current. The affected entities automatically become available again as soon as a newer product arrives. A complete connection failure to DWD continues to be handled centrally by the Home Assistant update coordinator.
+If only one product remains unchanged beyond that point, only the entities depending on that product are marked **unavailable**. Other sensor groups remain usable as long as their own DWD product is current. The affected entities automatically become available again as soon as a newer product arrives. During a DWD outage, each product uses its last available data until its own freshness window expires. This also applies when restarting with a local cache.
 
 ## Diagnostics
 
@@ -219,7 +237,7 @@ Home Assistant can generate diagnostic data for each integration entry. Diagnost
 The diagnostics include, among other information:
 
 * Home Assistant update coordinator status
-* timestamps and freshness status of RW, RS and RV
+* product timestamps, age in seconds and freshness for RW, RS and RV, plus HymecNG when precipitation type is enabled
 * publication and freshness timing of the DWD products
 * public HTTP metadata such as ETag and Last-Modified
 * number of registered grid cells and config-entry references
@@ -227,6 +245,16 @@ The diagnostics include, among other information:
 * status of running RW backfill tasks
 
 For privacy reasons, **no location information** is included. In particular, the diagnostics do not contain the configured name, latitude, longitude or the actual DWD grid cell of the configured location.
+
+Under `runtime.operations` each product reports HTTP check and decode durations. `rw.rolling` measures the historical total calculation. Each operation reports its count, last and longest duration in milliseconds and, for payloads, the last size in bytes. HTTP 304 counts as a check. Skipped requests are excluded. Decode latency includes Home Assistant executor wait time. Counters start with the shared radar engine. `update_errors` reports error counts and the class and time of the last error. Successful recovery clears the active failure status.
+
+### Radar formats and reproducible profiling
+
+Before accepting a file the integration checks product identity, quantity, grid geometry, scaling and validity interval. Forecast intervals in one archive must belong to the same DWD run. The offline tests use four unmodified DWD publications, including complete 25-frame RS and RV archives. [Fixture provenance and checksums](tests/fixtures/dwd/README.md)
+
+In a Linux test environment with Home Assistant and the integration dependencies, run `python -m tools.profile_radar --cells 13` to measure decoding for 13 grid cells across all four products. Use `--cells 1` for a single location. To compare another publication, pass `--fixtures DIRECTORY` with the same four gzip-compressed filenames. By default the report gives the median of three fresh processes per product. The latency measurement runs with memory tracing off. The report includes peak process resident memory (RSS) and growth above the previous high-water mark after loading the file. A second pass measures Python-tracked allocations. Memory tracing runs only in the offline benchmark. [Raspberry Pi 4 reference measurement](tests/fixtures/dwd/README.md#raspberry-pi-4-reference-measurement)
+
+The test matrix runs strict mypy on the integration modules against both the minimum and DEV Home Assistant versions. In either test environment, run `python -m pip install -r requirements-typing.txt` followed by `python -m mypy`.
 
 ## Data updates
 
@@ -252,7 +280,11 @@ RADOLAN RW files are stored locally under `/config/.cache/dwd_rainradar`. The in
 
 On upgrade, the integration automatically moves the entire existing radar archive from `/config/dwd_rainradar` before the first update.
 
-If migration stops, Home Assistant reports the affected path. For a content conflict, save both files, compare them, and resolve the conflict before reloading the entry. When copying across filesystems, the destination must support unnamed temporary files and atomic publication by hard link.
+For a path or content conflict, **Settings → System → Repairs** shows the affected path and how to resolve it. If two files differ, back up both before choosing which to keep. Home Assistant retries setup automatically and clears the issue after migration succeeds. When copying across filesystems, the destination must support unnamed temporary files and atomic publication by hard link.
+
+The analysis time may be at most two minutes ahead of the Home Assistant clock. Forecast intervals may extend up to two hours beyond the analysis. A delayed download after a restart cannot replace a newer valid local run.
+
+If a historical RW file cannot be read or its internal interval disagrees with its filename, shorter totals remain available when their windows are complete. The affected interval is eligible for backfill from DWD. Diagnostics report the number of known unreadable intervals in `runtime.unreadable_rw_intervals`.
 
 After initial setup or when historical intervals are missing, available RW products are downloaded in the background. Backfill processing is independent of current sensor updates and does not block the Home Assistant event loop.
 
@@ -265,11 +297,11 @@ After initial setup or when historical intervals are missing, available RW produ
 * RS hourly totals are anchored to the DWD analysis time. The next one and two hour sensors therefore do not exactly represent 60- or 120-minute periods starting at the current wall-clock time.
 * The integration deliberately does not interpolate RS precipitation within an hourly interval.
 * Immediately after initial setup, longer rolling RW totals may temporarily have no value until the required history has been backfilled.
-* The current version provides precipitation amount and intensity but not precipitation type such as rain, snow, graupel or hail.
+* HymecNG reports the precipitation type currently analysed near the ground. RS and RV forecast precipitation amounts and intensities.
 
 ## Automation example
 
-The following example creates a Home Assistant persistent notification when the **Precipitation active** binary sensor changes to `on`.
+The following example creates a Home Assistant persistent notification when the **Precipitation now** binary sensor changes to `on`.
 
 Replace the entity ID with the entity ID belonging to your configured location.
 
@@ -277,13 +309,13 @@ Replace the entity ID with the entity ID belonging to your configured location.
 alias: DWD Rain Radar – Precipitation starts
 triggers:
   - trigger: state
-    entity_id: binary_sensor.YOUR_LOCATION_precipitation_active
+    entity_id: binary_sensor.example_precipitation_now
     to: "on"
 actions:
   - action: persistent_notification.create
     data:
-      title: Precipitation detected
-      message: DWD Rain Radar currently reports precipitation.
+      title: Precipitation now
+      message: The RV forecast indicates precipitation for the current five-minute interval.
 mode: single
 ```
 

@@ -7,7 +7,8 @@ from datetime import (
     timedelta,
 )
 
-from .decoder import Decoder
+from .const import ROLLING_HOURS
+from .decoder import PRODUCT_FILE_ERRORS, Decoder
 from .models import (
     DecodedProduct,
     FetchResult,
@@ -21,16 +22,7 @@ from .storage import Storage
 class History:
     """Factory for product histories."""
 
-    _ROLLING_WINDOWS = (
-        ("rw_2h", 2),
-        ("rw_3h", 3),
-        ("rw_6h", 6),
-        ("rw_9h", 9),
-        ("rw_12h", 12),
-        ("rw_24h", 24),
-        ("rw_36h", 36),
-        ("rw_48h", 48),
-    )
+    _ROLLING_WINDOWS = tuple((f"rw_{hours}h", hours) for hours in ROLLING_HOURS)
 
     def __init__(
         self,
@@ -44,6 +36,10 @@ class History:
             decoder,
             RW,
         )
+
+    @property
+    def unreadable_count(self) -> int:
+        return self._series.unreadable_count
 
     async def read_latest(
         self,
@@ -254,12 +250,11 @@ class History:
             intervals,
         ):
 
-            decoded_by_cell = (
-                await self._series.read_interval_cells(
-                    interval,
-                    grid_cells,
-                )
-            )
+            try:
+                decoded_by_cell = await self._series.read_interval_cells(interval, grid_cells)
+            except PRODUCT_FILE_ERRORS:
+                # The prefix is complete for shorter windows. Backfill sees the bad interval as missing.
+                break
 
             for grid_cell in grid_cells:
 
@@ -305,22 +300,8 @@ class History:
                     :hours
                 ]
 
-                if any(
-                    value is None
-                    for value in window
-                ):
-
-                    cell_summary[
-                        key
-                    ] = None
-
-                    continue
-
-                cell_summary[
-                    key
-                ] = sum(
-                    window,
-                )
+                valid = [value for value in window if value is not None]
+                cell_summary[key] = sum(valid) if len(valid) == hours else None
 
             summaries[
                 grid_cell

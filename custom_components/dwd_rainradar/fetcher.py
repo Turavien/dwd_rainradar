@@ -10,9 +10,7 @@ from datetime import (
     timedelta,
 )
 
-from aiohttp import ClientSession
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from aiohttp import ClientError, ClientSession
 
 from .const import (
     DOWNLOAD_TIMEOUT,
@@ -20,6 +18,7 @@ from .const import (
 from .directory import (
     DirectoryParser,
 )
+from .metrics import Metrics
 from .models import (
     FetchResult,
     ProductMetadata,
@@ -124,13 +123,13 @@ class Fetcher:
 
     def __init__(
         self,
-        hass: HomeAssistant,
+        session: ClientSession,
+        metrics: Metrics | None = None,
     ) -> None:
         """Initialize the fetcher."""
 
-        self._session: ClientSession = async_get_clientsession(
-            hass,
-        )
+        self._metrics = metrics if metrics is not None else Metrics()
+        self._session = session
 
         self._directory_cache: dict[
             str,
@@ -247,11 +246,15 @@ class Fetcher:
                 304,
             ):
                 response.raise_for_status()
+                raise ValueError(f"Unexpected DWD HTTP status {response.status}")
 
             data: bytes | None = None
 
             if response.status == 200:
                 data = await response.read()
+
+            # Only a 304 validates headers from the previous representation.
+            previous = metadata if response.status == 304 and metadata else ProductMetadata()
 
             return FetchResult(
                 product=product,
@@ -259,26 +262,8 @@ class Fetcher:
                 timestamp=None,
                 data=data,
                 metadata=ProductMetadata(
-                    etag=(
-                        response.headers.get(
-                            "ETag",
-                        )
-                        or (
-                            metadata.etag
-                            if metadata is not None
-                            else None
-                        )
-                    ),
-                    last_modified=(
-                        response.headers.get(
-                            "Last-Modified",
-                        )
-                        or (
-                            metadata.last_modified
-                            if metadata is not None
-                            else None
-                        )
-                    ),
+                    etag=response.headers.get("ETag") or previous.etag,
+                    last_modified=response.headers.get("Last-Modified") or previous.last_modified,
                 ),
             )
 
@@ -323,11 +308,16 @@ class Fetcher:
             product.key
         ] = now
 
-        return await self._async_download(
-            product=product,
-            url=product.download_url(),
-            metadata=metadata,
-        )
+        try:
+            with self._metrics.measure(f"{product.key}.download") as operation:
+                result = await self._async_download(product=product, url=product.download_url(), metadata=metadata)
+                if result.data is not None:
+                    operation.last_payload_bytes = len(result.data)
+                return result
+        except (ClientError, OSError):
+            # A slow timeout must not make the next location retry immediately.
+            self._last_remote_checks[product.key] = datetime.now(UTC)
+            raise
 
     async def async_check_connection(
         self,

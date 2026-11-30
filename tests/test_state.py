@@ -525,3 +525,16 @@ def test_rv_outlook(overrides, missing, minute, expected):
     state = _state(BASE_TIME + timedelta(minutes=minute), values)
     assert state.precipitation_outlook == expected
     assert _state(BASE_TIME, ()).precipitation_outlook is None
+
+
+@pytest.mark.parametrize(("unknown", "missing", "minutes"), [
+    ((), (), 12), ((5,), (), None), ((), (5,), None), ((), (20,), 12),
+])
+def test_precipitation_start_requires_coverage_up_to_first_wet_interval(unknown, missing, minutes):
+    values = tuple(
+        _rv_value(i, i + 5, None if i in unknown else float(i == 15))
+        for i in range(0, 120, 5) if i not in missing
+    )
+    state = _state(BASE_TIME + timedelta(minutes=3), values)
+    assert state.precipitation_outlook == "expected"
+    assert state.precipitation_start == minutes

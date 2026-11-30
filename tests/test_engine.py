@@ -59,12 +59,10 @@ def _remote_results(
     }
 
 
-async def test_cached_state_refreshes_time_without_rebuilding_products() -> None:
+async def test_cached_state_refreshes_time_without_rebuilding_products(hass) -> None:
     """Test unchanged products refresh real time without decoding again."""
 
-    engine = object.__new__(
-        Engine,
-    )
+    engine = Engine(hass)
 
     engine._update_lock = asyncio.Lock()
 
@@ -110,12 +108,10 @@ async def test_cached_state_refreshes_time_without_rebuilding_products() -> None
     engine._async_build_state.assert_not_awaited()
 
 
-async def test_cache_miss_builds_state_without_new_product() -> None:
+async def test_cache_miss_builds_state_without_new_product(hass) -> None:
     """Test an uncached grid cell is built from existing product data."""
 
-    engine = object.__new__(
-        Engine,
-    )
+    engine = Engine(hass)
 
     engine._update_lock = asyncio.Lock()
     engine._state_cache = {}
@@ -149,12 +145,10 @@ async def test_cache_miss_builds_state_without_new_product() -> None:
     )
 
 
-async def test_new_product_invalidates_all_cached_states() -> None:
+async def test_new_product_invalidates_all_cached_states(hass) -> None:
     """Test a new DWD product invalidates all per-location states."""
 
-    engine = object.__new__(
-        Engine,
-    )
+    engine = Engine(hass)
 
     engine._update_lock = asyncio.Lock()
 
@@ -287,12 +281,10 @@ async def test_fetch_passes_latest_product_timestamp() -> None:
     )
 
 
-async def test_failed_store_does_not_commit_product_markers() -> None:
+async def test_failed_store_does_not_commit_product_markers(hass) -> None:
     """Test failed forecast storage does not advance runtime product markers."""
 
-    engine = object.__new__(
-        Engine,
-    )
+    engine = Engine(hass)
 
     old_timestamp = datetime(
         2026,
@@ -322,9 +314,7 @@ async def test_failed_store_does_not_commit_product_markers() -> None:
 
     engine._grid_cell_references = {GRID_CELL: 1}
     engine._snapshots = {}
-    engine._forecast_products = (
-        RV,
-    )
+    engine._products = (RV,)
 
     engine._latest_product_timestamps = {
         RV.key: old_timestamp,
@@ -357,22 +347,21 @@ async def test_failed_store_does_not_commit_product_markers() -> None:
         ),
     )
 
-    with pytest.raises(
-        OSError,
-        match="Test storage error",
-    ):
-        await engine._async_build_state(
-            GRID_CELL,
-            {
-                RV.key: FetchResult(
-                    product=RV,
-                    downloaded=True,
-                    timestamp=None,
-                    data=b"test",
-                    metadata=new_metadata,
-                ),
-            },
-        )
+    engine._storage.async_read_latest_product = AsyncMock(side_effect=FileNotFoundError)
+    state = await engine._async_build_state(
+        GRID_CELL,
+        {
+            RV.key: FetchResult(
+                product=RV,
+                downloaded=True,
+                timestamp=None,
+                data=b"test",
+                metadata=new_metadata,
+            ),
+        },
+    )
+
+    assert not state.is_product_fresh(RV)
 
     assert engine._latest_product_timestamps == {
         RV.key: old_timestamp,
@@ -383,12 +372,10 @@ async def test_failed_store_does_not_commit_product_markers() -> None:
     }
 
 
-async def test_failed_rw_store_does_not_commit_product_markers() -> None:
+async def test_failed_rw_store_does_not_commit_product_markers(hass) -> None:
     """Test failed RW storage does not advance runtime product markers."""
 
-    engine = object.__new__(
-        Engine,
-    )
+    engine = Engine(hass)
 
     old_timestamp = datetime(
         2026,
@@ -417,7 +404,7 @@ async def test_failed_rw_store_does_not_commit_product_markers() -> None:
     )
 
     engine._snapshots = {}
-    engine._forecast_products = ()
+    engine._products = (RW,)
     engine._latest_product_timestamps = {
         RW.key: old_timestamp,
     }
@@ -455,22 +442,21 @@ async def test_failed_rw_store_does_not_commit_product_markers() -> None:
         ),
     )
 
-    with pytest.raises(
-        OSError,
-        match="Test RW storage error",
-    ):
-        await engine._async_build_state(
-            GRID_CELL,
-            {
-                RW.key: FetchResult(
-                    product=RW,
-                    downloaded=True,
-                    timestamp=None,
-                    data=b"test",
-                    metadata=new_metadata,
-                ),
-            },
-        )
+    engine._history.read_latest = AsyncMock(side_effect=FileNotFoundError)
+    state = await engine._async_build_state(
+        GRID_CELL,
+        {
+            RW.key: FetchResult(
+                product=RW,
+                downloaded=True,
+                timestamp=None,
+                data=b"test",
+                metadata=new_metadata,
+            ),
+        },
+    )
+
+    assert not state.is_product_fresh(RW)
 
     assert engine._latest_product_timestamps == {
         RW.key: old_timestamp,
@@ -488,6 +474,7 @@ async def test_backfill_change_invalidates_state_cache() -> None:
         Engine,
     )
 
+    engine._update_lock = asyncio.Lock()
     engine._backfill = MagicMock()
     engine._backfill.async_backfill = AsyncMock(
         return_value=(
@@ -552,7 +539,7 @@ async def test_backfill_change_invalidates_state_cache() -> None:
     callback.assert_called_once_with()
 
 
-def test_engine_initialization_wires_shared_services(
+async def test_engine_initialization_wires_shared_services(
     hass: HomeAssistant,
 ) -> None:
     """Test engine initialization wires all shared services."""
@@ -582,28 +569,20 @@ def test_engine_initialization_wires_shared_services(
         hass,
     )
 
-    decoder_class.assert_called_once_with(
-        hass,
-    )
+    decoder_class.assert_called_once_with(hass, engine._metrics)
 
     history_class.assert_called_once_with(
         storage_class.return_value,
         decoder_class.return_value,
     )
 
-    fetcher_class.assert_called_once_with(
-        hass,
-    )
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+    fetcher_class.assert_called_once_with(async_get_clientsession(hass), engine._metrics)
 
     backfill_class.assert_called_once_with(
         fetcher_class.return_value,
         history_class.return_value,
         decoder_class.return_value,
-    )
-
-    assert engine._forecast_products == (
-        RS,
-        RV,
     )
 
     assert engine._products == (
@@ -833,12 +812,10 @@ async def test_incomplete_unchanged_backfill_resets_anchor() -> None:
     callback.assert_not_called()
 
 
-async def test_build_state_recovers_missing_cached_products() -> None:
+async def test_build_state_recovers_missing_cached_products(hass) -> None:
     """Test missing cached products are force-downloaded and fully committed."""
 
-    engine = object.__new__(
-        Engine,
-    )
+    engine = Engine(hass)
 
     base_time = datetime(
         2026,
@@ -943,9 +920,7 @@ async def test_build_state_recovers_missing_cached_products() -> None:
     )
 
     engine._snapshots = {}
-    engine._forecast_products = (
-        RV,
-    )
+    engine._products = (RV, RW)
 
     engine._storage = MagicMock()
 
@@ -1106,12 +1081,10 @@ async def test_build_state_recovers_missing_cached_products() -> None:
     )
 
 
-async def test_build_state_reuses_cached_products_and_rolling_data() -> None:
+async def test_build_state_reuses_cached_products_and_rolling_data(hass) -> None:
     """Test unchanged products use local files and cached rolling summaries."""
 
-    engine = object.__new__(
-        Engine,
-    )
+    engine = Engine(hass)
 
     base_time = datetime(
         2026,
@@ -1190,9 +1163,7 @@ async def test_build_state_reuses_cached_products_and_rolling_data() -> None:
     )
 
     engine._snapshots = {}
-    engine._forecast_products = (
-        RV,
-    )
+    engine._products = (RV, RW)
 
     engine._storage = MagicMock()
 
@@ -1285,12 +1256,10 @@ async def test_build_state_reuses_cached_products_and_rolling_data() -> None:
     engine._start_backfill.assert_not_called()
 
 
-def test_engine_diagnostics_are_non_sensitive() -> None:
+async def test_engine_diagnostics_are_non_sensitive(hass, freezer) -> None:
     """Test engine diagnostics expose status without grid-cell values."""
 
-    engine = object.__new__(
-        Engine,
-    )
+    engine = Engine(hass)
 
     reference_time = datetime(
         2026,
@@ -1377,6 +1346,7 @@ def test_engine_diagnostics_are_non_sensitive() -> None:
         MagicMock(),
     }
 
+    freezer.move_to(reference_time + timedelta(seconds=30))
     diagnostics = engine.get_diagnostics(
         state,
     )
@@ -1425,6 +1395,7 @@ def test_engine_diagnostics_are_non_sensitive() -> None:
     assert products[
         RW.key
     ] == {
+        "age_seconds": 30,
         "last_product_timestamp": reference_time.isoformat(),
         "fresh": True,
         "publication_interval_seconds": 600,
@@ -1490,6 +1461,8 @@ async def test_shared_snapshots_only_decode_changed_products(hass, count):
     engine._decoder.async_decode_cells = AsyncMock(side_effect=decode)
     engine._storage = AsyncMock()
     engine._history = AsyncMock()
+    engine._history.read_latest.side_effect = FileNotFoundError
+    engine._storage.async_read_latest_product.side_effect = FileNotFoundError
     engine._history.rolling_summaries_cells.return_value = {}
     engine._start_backfill = MagicMock(return_value=True)
     for cell in cells:

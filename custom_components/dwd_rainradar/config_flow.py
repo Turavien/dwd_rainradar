@@ -7,14 +7,21 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+import sys
+from typing import TYPE_CHECKING, Any
 
 from aiohttp import ClientError
-import voluptuous as vol
+# Current Core aliases voluptuous to probatio. Older Core uses voluptuous directly.
+if TYPE_CHECKING and sys.version_info >= (3, 14):  # pragma: no cover (static alias)
+    import probatio as vol
+else:
+    import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.config_entries import ConfigEntry, ConfigFlowResult
+from homeassistant.config_entries import ConfigFlowResult
+from .runtime import RadarConfigEntry
 from homeassistant.const import CONF_NAME
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.translation import async_get_translations
@@ -25,6 +32,7 @@ from .const import (
     DEFAULT_SENSOR_GROUPS,
     DOMAIN,
 )
+from .entity_groups import enabled_sensor_groups
 from .fetcher import Fetcher
 from .radar import get_dwd_grid_cell
 
@@ -37,8 +45,8 @@ async def _sensor_group_selector(
     """Provide readable form labels even with an older frontend translation cache."""
     translations = await async_get_translations(hass, hass.config.language, "selector", [DOMAIN])
     prefix = f"component.{DOMAIN}.selector.sensor_groups.options."
-    options = [
-        {"value": group, "label": translations[prefix + group]}
+    options: list[selector.SelectOptionDict] = [
+        {"value": group, "label": translations.get(prefix + group, group)}
         for group in DEFAULT_SENSOR_GROUPS
     ]
 
@@ -122,9 +130,7 @@ async def _async_check_connection(
     """Check access to the DWD radar service."""
 
     try:
-        await Fetcher(
-            hass,
-        ).async_check_connection()
+        await Fetcher(async_get_clientsession(hass)).async_check_connection()
 
     except (
         ClientError,
@@ -139,6 +145,11 @@ async def _async_check_connection(
         return "unknown"
 
     return None
+
+
+def _coordinates(data: dict[str, Any]) -> dict[str, float]:
+    """Select the location fields Home Assistant uses to detect duplicate entries."""
+    return {key: data[key] for key in ("latitude", "longitude")}
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -173,16 +184,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
             if not errors:
 
-                self._async_abort_entries_match(
-                    {
-                        "latitude": data[
-                            "latitude"
-                        ],
-                        "longitude": data[
-                            "longitude"
-                        ],
-                    }
-                )
+                self._async_abort_entries_match(_coordinates(data))
 
                 connection_error = await _async_check_connection(
                     self.hass,
@@ -210,6 +212,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
 
+            self._async_abort_entries_match(_coordinates(self._entry_data))
             return self.async_create_entry(
                 title=self._entry_data[
                     CONF_NAME
@@ -253,16 +256,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
             if not errors:
 
-                self._async_abort_entries_match(
-                    {
-                        "latitude": data[
-                            "latitude"
-                        ],
-                        "longitude": data[
-                            "longitude"
-                        ],
-                    }
-                )
+                coordinates = _coordinates(data)
+                if any(reconfigure_entry.data.get(key) != value for key, value in coordinates.items()):
+                    self._async_abort_entries_match(coordinates)
 
                 updated_data = dict(
                     reconfigure_entry.data,
@@ -332,7 +328,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(
-        _config_entry: ConfigEntry,
+        _config_entry: RadarConfigEntry,
     ) -> OptionsFlow:
         """Return the options flow."""
 
@@ -388,13 +384,7 @@ class OptionsFlow(config_entries.OptionsFlow):
                 },
             )
 
-        enabled_groups = self.config_entry.options.get(
-            CONF_SENSOR_GROUPS,
-            self.config_entry.data.get(
-                CONF_SENSOR_GROUPS,
-                DEFAULT_SENSOR_GROUPS,
-            ),
-        )
+        enabled_groups = enabled_sensor_groups(self.config_entry)
 
         return self.async_show_form(
             step_id="init",

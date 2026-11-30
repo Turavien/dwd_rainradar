@@ -48,10 +48,12 @@ class Backfill:
                 )
             )
 
+            local_valid_from = {interval.valid_from for interval in await self._history.intervals()}
+
         except Exception:
 
             _LOGGER.exception(
-                "Failed to list remote %s products",
+                "Failed to list %s products for backfill",
                 RW.key,
             )
 
@@ -59,11 +61,6 @@ class Backfill:
                 False,
                 False,
             )
-
-        local_valid_from = {
-            interval.valid_from
-            for interval in await self._history.intervals()
-        }
 
         missing_products = [
             remote_product

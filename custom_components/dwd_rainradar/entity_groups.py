@@ -1,6 +1,11 @@
 """Entity groups for DWD Rain Radar."""
 
+from .runtime import RadarConfigEntry
+
 from .const import (
+    CONF_SENSOR_GROUPS,
+    DEFAULT_SENSOR_GROUPS,
+    ROLLING_HOURS,
     SENSOR_GROUP_TYPE,
     SENSOR_GROUP_CURRENT,
     SENSOR_GROUP_EVENT,
@@ -34,14 +39,10 @@ ENTITY_GROUPS = {
         "radolan_rw",
     ),
 
-    SENSOR_GROUP_ROLLING: (
-        "radolan_rw_2h",
-        "radolan_rw_3h",
-        "radolan_rw_6h",
-        "radolan_rw_9h",
-        "radolan_rw_12h",
-        "radolan_rw_24h",
-        "radolan_rw_36h",
-        "radolan_rw_48h",
-    ),
+    SENSOR_GROUP_ROLLING: tuple(f"radolan_rw_{hours}h" for hours in ROLLING_HOURS),
 }
+
+
+def enabled_sensor_groups(entry: RadarConfigEntry) -> list[str]:
+    """Read the current selection, including entries with legacy group settings."""
+    return list(entry.options.get(CONF_SENSOR_GROUPS, entry.data.get(CONF_SENSOR_GROUPS, DEFAULT_SENSOR_GROUPS)))

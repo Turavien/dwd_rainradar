@@ -292,3 +292,10 @@ async def test_backfill_limits_work_per_run() -> None:
     assert history.store.await_count == (
         backfill._MAX_BACKFILL_PRODUCTS
     )
+
+
+async def test_unreadable_local_archive_retries_listing():
+    backfill, _, history, _ = _backfill()
+    history.intervals.side_effect = OSError("unreadable directory")
+    assert await backfill.async_backfill(BASE_TIME) == (False, False)
+    history.prune.assert_not_awaited()

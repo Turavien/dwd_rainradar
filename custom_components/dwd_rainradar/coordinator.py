@@ -9,13 +9,14 @@ import logging
 
 from datetime import timedelta
 
-from homeassistant.config_entries import ConfigEntry
+from .runtime import RadarConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
 )
 
-from .const import CONF_SENSOR_GROUPS, DEFAULT_SENSOR_GROUPS, SENSOR_GROUP_TYPE
+from .const import SENSOR_GROUP_TYPE
+from .entity_groups import enabled_sensor_groups
 from .engine import Engine
 from .state import State
 
@@ -33,10 +34,12 @@ class UpdateCoordinator(
 ):
     """Coordinate DWD product updates."""
 
+    config_entry: RadarConfigEntry
+
     def __init__(
         self,
         hass: HomeAssistant,
-        entry: ConfigEntry,
+        entry: RadarConfigEntry,
         engine: Engine,
     ) -> None:
         """Initialize the coordinator."""
@@ -58,7 +61,7 @@ class UpdateCoordinator(
             ]
         )
 
-        groups = entry.options.get(CONF_SENSOR_GROUPS, entry.data.get(CONF_SENSOR_GROUPS, DEFAULT_SENSOR_GROUPS))
+        groups = enabled_sensor_groups(entry)
         self._include_hymec = SENSOR_GROUP_TYPE in groups
         if self._include_hymec:
             engine.hymec.subscribe(self._grid_cell, self._handle_background_update)

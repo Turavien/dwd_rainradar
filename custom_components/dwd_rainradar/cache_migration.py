@@ -9,6 +9,10 @@ import stat
 ARCHIVE_NAME = "dwd_rainradar"
 
 
+class ArchiveConflictError(OSError):
+    """A conflicting archive entry requires a user decision."""
+
+
 def cache_directory(config_dir: Path) -> Path:
     return config_dir / ".cache" / ARCHIVE_NAME
 
@@ -44,16 +48,16 @@ def _check(source: Path, target: Path) -> None:
     source_kind = _kind(source)
     target_kind = _kind(target)
     if source_kind not in (stat.S_IFREG, stat.S_IFDIR):
-        raise OSError(f"Unsupported archive entry: {source}")
+        raise ArchiveConflictError(f"Unsupported archive entry: {source}")
     if target_kind is not None and target_kind != source_kind:
-        raise OSError(f"Archive entry type conflict: {target}")
+        raise ArchiveConflictError(f"Archive entry type conflict: {target}")
     if source_kind == stat.S_IFDIR:
         if target_kind and source.samefile(target):
-            raise OSError(f"Source and target directories coincide: {target}")
+            raise ArchiveConflictError(f"Source and target directories coincide: {target}")
         for child in source.iterdir():
             _check(child, target / child.name)
     elif target_kind and not _identical(source, target):
-        raise OSError(f"Archive files differ: {source} and {target}")
+        raise ArchiveConflictError(f"Archive files differ: {source} and {target}")
 
 
 def _copy_across_devices(source: Path, target: Path) -> None:
@@ -97,7 +101,7 @@ def _merge(source: Path, target: Path) -> None:
                     raise
                 _copy_across_devices(source, target)
         elif not _identical(source, target):
-            raise OSError(f"Archive files differ: {source} and {target}")
+            raise ArchiveConflictError(f"Archive files differ: {source} and {target}")
         with target.open("rb") as saved:
             os.fsync(saved.fileno())
         _sync_directory(target.parent)
@@ -111,7 +115,7 @@ def migrate_archive(config_dir: Path) -> None:
     target = cache_directory(config_dir)
     for directory in (target.parent, target, source):
         if _kind(directory) not in (None, stat.S_IFDIR):
-            raise OSError(f"Expected an archive directory: {directory}")
+            raise ArchiveConflictError(f"Expected an archive directory: {directory}")
     if _kind(source) is None:
         return
 

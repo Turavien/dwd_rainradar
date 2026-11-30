@@ -10,8 +10,9 @@ from time import monotonic
 from aiohttp import ClientError
 from homeassistant.core import HomeAssistant
 
-from .decoder import Decoder
+from .decoder import PRODUCT_FILE_ERRORS, Decoder
 from .fetcher import Fetcher
+from .metrics import Failures, age_seconds, update_failure_level
 from .models import DecodedProduct, FetchResult
 from .products import HYMEC
 from .state import State
@@ -35,6 +36,7 @@ class Hymec:
         self._task: asyncio.Task[None] | None = None
         self._next_check = 0.0
         self._failed = False
+        self._update_errors = Failures()
 
     def subscribe(self, cell: Cell, callback: Callable[[], None]) -> None:
         """Include this location in the next shared analysis."""
@@ -64,7 +66,7 @@ class Hymec:
                 try:
                     cached = await self._storage.async_read_latest_product(HYMEC)
                     await self._accept(cached)
-                except (OSError, ValueError, IndexError):
+                except PRODUCT_FILE_ERRORS:
                     # A missing or damaged local analysis can be replaced remotely.
                     pass
 
@@ -78,9 +80,10 @@ class Hymec:
             await self._fill_missing_cells()
             if not result.remote_checked:
                 return
-        except (ClientError, OSError, ValueError, IndexError, RuntimeError) as err:
+        except (ClientError, *PRODUCT_FILE_ERRORS) as err:
+            self._update_errors.record(err)
             if not self._failed:
-                _LOGGER.warning("Could not update HymecNG: %s", err)
+                _LOGGER.log(update_failure_level(err), "Could not update HymecNG: %s", err)
             self._failed = True
         else:
             if self._failed:
@@ -109,21 +112,26 @@ class Hymec:
     async def _accept(self, result: FetchResult) -> None:
         cells = tuple(set(self._listeners.values()))
         values = await self._decoder.async_decode_cells(result, cells)
-        if self._latest and result.timestamp < self._latest.timestamp:
+        timestamp = values[cells[0]].values[0].timestamp
+        latest_timestamp = self._latest.timestamp if self._latest else None
+        if latest_timestamp is not None and timestamp < latest_timestamp:
             return
         if result.downloaded:
             await self._storage.async_store_product(result)
-            await self._storage.async_delete_old_files(HYMEC, result.valid_until)
+            await self._storage.async_delete_old_files(HYMEC, values[cells[0]].values[-1].valid_until)
         self._latest = result
         self._publish(values, replace=True)
 
     def diagnostics(self, state: State | None) -> dict[str, object]:
         """Expose analysis freshness without station coordinates."""
         latest = self._latest
+        timestamp = latest.timestamp if latest else None
         return {
-            "last_product_timestamp": latest.timestamp.isoformat() if latest else None,
+            "age_seconds": age_seconds(timestamp),
+            "last_product_timestamp": timestamp.isoformat() if timestamp else None,
             "fresh": state.is_product_fresh(HYMEC) if state else None,
             "update_failed": self._failed,
+            "update_errors": self._update_errors.snapshot(),
         }
 
     async def shutdown(self) -> None:

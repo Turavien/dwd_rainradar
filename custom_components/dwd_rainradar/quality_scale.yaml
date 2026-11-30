@@ -149,15 +149,15 @@ rules:
       Sensor entities use Home Assistant device-class icons where appropriate.
       The precipitation-active binary sensor uses an icon translation because
       no binary-sensor device class accurately represents active precipitation.
-      The HymecNG enum publishes the current precipitation icon with its state.
+      The precipitation type and outlook sensors map their enum states in icons.json.
 
   reconfiguration-flow: done
 
   repair-issues:
-    status: todo
+    status: done
     comment: |
-      Conflicting archive files can require user intervention. Setup reports the
-      path and retries; a dedicated repair issue has not been implemented.
+      Archive path and content conflicts raise a shared repair issue with
+      recovery instructions. Successful migration clears the issue.
 
   stale-devices:
     status: done
@@ -173,14 +173,12 @@ rules:
       h5py is synchronous and is therefore executed through the Home Assistant executor.
       Network access itself is fully asynchronous.
 
-  inject-websession:
-    status: exempt
-    comment: |
-      Network access is implemented directly in the integration and uses
-      Home Assistant's shared aiohttp client session.
+  inject-websession: done
 
   strict-typing:
     status: todo
     comment: |
-      Type annotations are extensively used, but strict static type checking
-      has not yet been completed for the whole integration.
+      Strict mypy checks every integration module against both supported test versions in CI.
+      Config entries have typed runtime data. Community h5py stubs omit the
+      supported file-like constructor, covered by a scoped exception and tests.
+      This custom integration is outside Core's strict-typing manifest.

@@ -40,16 +40,39 @@ _RS_T_C = (
 _PROJ_X0 = 543196.83521776402
 _PROJ_Y0 = 3622588.8619310022
 
-_LL_LON = 3.5669946350078914
-_LL_LAT = 45.696425377390064
+LL_LON = 3.5669946350078914
+LL_LAT = 45.696425377390064
 
 _GRID_ROWS = 1200
 _GRID_COLS = 1100
+GRID_SHAPE = (_GRID_ROWS, _GRID_COLS)
 
-_GRID_SIZE = 1000.0
+GRID_SIZE = 1000.0
 
 
-def _lonlat_to_xy(lon, lat):
+def matches_projection(definition: str) -> bool:
+    """Match the numeric parameters used to convert station coordinates."""
+    parameters = {}
+    for token in definition.split():
+        if token.startswith("+") and "=" in token:
+            key, value = token[1:].split("=", 1)
+            if key in parameters:
+                return False
+            parameters[key] = value
+    expected = {
+        "lat_0": 90.0, "lat_ts": math.degrees(_RS_LAT_TS), "lon_0": _RS_LON_0,
+        "a": _RS_A, "b": _RS_B, "x_0": _PROJ_X0, "y_0": _PROJ_Y0,
+    }
+    if parameters.get("proj") != "stere" or parameters.get("units") != "m":
+        return False
+    try:
+        return all(math.isclose(float(parameters[key]), value, rel_tol=1e-10, abs_tol=1e-7)
+                   for key, value in expected.items())
+    except (KeyError, ValueError):
+        return False
+
+
+def _lonlat_to_xy(lon: float, lat: float) -> tuple[float, float]:
     """Convert WGS84 coordinates to DWD stereographic."""
 
     phi = math.radians(lat)
@@ -93,8 +116,8 @@ def get_dwd_grid_cell(
     """Return the DWD raster cell for WGS84 coordinates."""
 
     x_ll, y_ll = _lonlat_to_xy(
-        _LL_LON,
-        _LL_LAT,
+        LL_LON,
+        LL_LAT,
     )
 
     x_pt, y_pt = _lonlat_to_xy(
@@ -105,7 +128,7 @@ def get_dwd_grid_cell(
     col = int(
         round(
             (x_pt - x_ll)
-            / _GRID_SIZE
+            / GRID_SIZE
         )
     )
 
@@ -114,7 +137,7 @@ def get_dwd_grid_cell(
         - 1
         - round(
             (y_pt - y_ll)
-            / _GRID_SIZE
+            / GRID_SIZE
         )
     )
 

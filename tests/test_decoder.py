@@ -235,11 +235,8 @@ def test_decode_tar_sorts_values_and_uses_full_interval() -> None:
         2.0,
     )
 
-    decoder._extractor.extract = MagicMock(
-        return_value={
-            "a_later.h5": b"later",
-            "z_earlier.h5": b"earlier",
-        },
+    decoder._extractor.iter_frames = MagicMock(
+        return_value=(b"later", b"earlier"),
     )
 
     decoder._parser.read_cells = MagicMock(
@@ -278,8 +275,8 @@ def test_decode_tar_rejects_empty_archive() -> None:
         MagicMock(),
     )
 
-    decoder._extractor.extract = MagicMock(
-        return_value={},
+    decoder._extractor.iter_frames = MagicMock(
+        return_value=(),
     )
 
     with pytest.raises(
@@ -431,7 +428,7 @@ def test_decode_cells_rejects_missing_data() -> None:
 def test_decode_cells_tar_opens_each_member_once() -> None:
     """Both stations receive every forecast from a single archive pass."""
     decoder = Decoder(MagicMock())
-    decoder._extractor.extract = MagicMock(return_value={"a": b"a", "b": b"b"})
+    decoder._extractor.iter_frames = MagicMock(return_value=(b"a", b"b"))
     decoder._parser.read_cells = MagicMock(side_effect=[
         {cell: _value(5, 10, i + 1) for i, cell in enumerate(GRID_CELLS)},
         {cell: _value(0, 5, i + 3) for i, cell in enumerate(GRID_CELLS)},
@@ -439,7 +436,7 @@ def test_decode_cells_tar_opens_each_member_once() -> None:
     result = FetchResult(RV, True, None, data=b"test")
     decoded = decoder.decode_cells(result, GRID_CELLS)
     assert [[v.value for v in decoded[c].values] for c in GRID_CELLS] == [[3, 1], [4, 2]]
-    decoder._extractor.extract.assert_called_once_with(b"test")
+    decoder._extractor.iter_frames.assert_called_once_with(b"test")
     assert decoder._parser.read_cells.call_count == 2
 
 

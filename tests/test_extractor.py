@@ -59,14 +59,7 @@ def _build_tar() -> bytes:
 def test_extract_returns_only_regular_files() -> None:
     """Test regular TAR members are returned and directories ignored."""
 
-    extracted = Extractor().extract(
-        _build_tar(),
-    )
-
-    assert extracted == {
-        "first.h5": b"first",
-        "nested/second.h5": b"second",
-    }
+    assert list(Extractor().iter_frames(_build_tar())) == [b"first", b"second"]
 
 
 def test_extract_ignores_member_without_file_object() -> None:
@@ -85,12 +78,10 @@ def test_extract_ignores_member_without_file_object() -> None:
             .__enter__.return_value
         )
 
-        archive.getmembers.return_value = [
+        archive.__iter__.return_value = [
             member,
         ]
 
         archive.extractfile.return_value = None
 
-        assert Extractor().extract(
-            b"test",
-        ) == {}
+        assert list(Extractor().iter_frames(b"test")) == []

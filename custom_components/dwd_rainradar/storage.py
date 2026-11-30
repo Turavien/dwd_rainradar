@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 import json
 import logging
 import os
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from pathlib import Path
-from threading import RLock
+from threading import Lock, RLock
 
 from homeassistant.core import HomeAssistant
 
@@ -18,7 +19,7 @@ from .models import (
     FetchResult,
     ProductMetadata,
 )
-from .products import Product
+from .products import RS, RV, RUN_CLOCK_TOLERANCE, Product
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -68,6 +69,7 @@ class Storage:
         ] = {}
 
         self._cache_lock = RLock()
+        self._write_lock = Lock()
 
     def get_product_directory(
         self,
@@ -154,20 +156,15 @@ class Storage:
     async def async_store_file(
         self,
         result: FetchResult,
+        *,
+        overwrite: bool = True,
     ) -> Path:
         """Store one original DWD file."""
-
-        if (
-            result.valid_from is None
-            or result.valid_until is None
-        ):
-            raise ValueError(
-                "Validity interval missing."
-            )
 
         return await self._hass.async_add_executor_job(
             self._store_file,
             result,
+            overwrite,
         )
 
     async def async_list_intervals(
@@ -185,6 +182,8 @@ class Storage:
         self,
         product: Product,
         valid_from: datetime,
+        *,
+        include_metadata: bool = True,
     ) -> FetchResult:
         """Read one stored DWD file."""
 
@@ -192,6 +191,7 @@ class Storage:
             self._read_product,
             product,
             valid_from,
+            include_metadata,
         )
 
     async def async_read_latest_product(
@@ -250,17 +250,9 @@ class Storage:
     ) -> None:
         """Store one downloaded product."""
 
-        if (
-            result.valid_from is None
-            or result.valid_until is None
-        ):
-            raise ValueError(
-                "Validity interval missing."
-            )
-
-        await self.async_store_file(
-            result,
-        )
+        # Historical RW downloads fill gaps. A live revision may arrive while
+        # the backfill is downloading the same interval.
+        await self.async_store_file(result, overwrite=update_metadata)
 
         if update_metadata:
             await self.async_write_metadata(
@@ -450,8 +442,17 @@ class Storage:
     def _store_file(
         self,
         result: FetchResult,
+        overwrite: bool = True,
     ) -> Path:
         """Store one original DWD file."""
+
+        if (
+            result.valid_from is None
+            or result.valid_until is None
+        ):
+            raise ValueError(
+                "Validity interval missing."
+            )
 
         if result.data is None:
             raise ValueError(
@@ -470,37 +471,7 @@ class Storage:
 
         file_path = directory / filename
 
-        temporary_path = file_path.with_suffix(
-            f"{file_path.suffix}.tmp"
-        )
-
-        try:
-
-            with temporary_path.open(
-                "wb",
-            ) as file:
-
-                file.write(
-                    result.data,
-                )
-
-                file.flush()
-
-                os.fsync(
-                    file.fileno(),
-                )
-
-            temporary_path.replace(
-                file_path,
-            )
-
-        except Exception:
-
-            temporary_path.unlink(
-                missing_ok=True,
-            )
-
-            raise
+        self._atomic_write(file_path, result.data, overwrite=overwrite)
 
         _LOGGER.debug(
             "Storage[%s]: stored %s (%s -> %s)",
@@ -521,7 +492,7 @@ class Storage:
         product: Product,
         *,
         skip_invalid: bool = False,
-    ):
+    ) -> Iterator[tuple[Path, datetime, datetime]]:
         """Yield stored files together with their validity interval."""
 
         for file_path in self._list_files(
@@ -570,6 +541,7 @@ class Storage:
         self,
         product: Product,
         valid_from: datetime,
+        include_metadata: bool = True,
     ) -> FetchResult:
         """Read one stored DWD file."""
 
@@ -591,9 +563,7 @@ class Storage:
             valid_from,
             valid_until,
             file_path.read_bytes(),
-            self._read_metadata(
-                product.key,
-            ),
+            self._read_metadata(product.key) if include_metadata else ProductMetadata(),
         )
 
     def _read_latest_product(
@@ -606,7 +576,11 @@ class Storage:
             product,
         )
 
-        if not index:
+        latest_end = datetime.now(UTC) + RUN_CLOCK_TOLERANCE
+        if product in (RS, RV):
+            latest_end += timedelta(hours=2)
+        candidates = [item for item in index.items() if item[1][1] <= latest_end]
+        if not candidates:
             raise FileNotFoundError(
                 f"No stored file for {product.key}"
             )
@@ -615,7 +589,7 @@ class Storage:
             file_path,
             valid_until,
         ) = max(
-            index.items(),
+            candidates,
             key=lambda item: item[1][1],
         )
 
@@ -728,10 +702,6 @@ class Storage:
             / _METADATA_FILENAME
         )
 
-        temporary_path = metadata_path.with_suffix(
-            ".tmp",
-        )
-
         content = json.dumps(
             {
                 "etag": metadata.etag,
@@ -741,34 +711,23 @@ class Storage:
             sort_keys=True,
         )
 
-        try:
+        self._atomic_write(metadata_path, content.encode("utf-8"))
 
-            with temporary_path.open(
-                "w",
-                encoding="utf-8",
-            ) as file:
-
-                file.write(
-                    content,
-                )
-
-                file.flush()
-
-                os.fsync(
-                    file.fileno(),
-                )
-
-            temporary_path.replace(
-                metadata_path,
-            )
-
-        except Exception:
-
-            temporary_path.unlink(
-                missing_ok=True,
-            )
-
-            raise
+    def _atomic_write(self, path: Path, data: bytes, *, overwrite: bool = True) -> None:
+        """Publish one complete file, preserving an existing interval during backfill."""
+        with self._write_lock:
+            if not overwrite and path.exists():
+                return
+            temporary = path.with_suffix(f"{path.suffix}.tmp")
+            try:
+                with temporary.open("wb") as file:
+                    file.write(data)
+                    file.flush()
+                    os.fsync(file.fileno())
+                temporary.replace(path)
+            except OSError:
+                temporary.unlink(missing_ok=True)
+                raise
 
     def _build_cached_result(
         self,
@@ -797,6 +756,8 @@ class Storage:
     ) -> None:
         """Delete all products older than the cutoff timestamp."""
 
+        # Stored filenames encode validity to the minute. Keep the cutoff frame.
+        cutoff = cutoff.replace(second=0, microsecond=0)
         deleted = 0
 
         try:

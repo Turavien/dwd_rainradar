@@ -1,0 +1,389 @@
+"""Exercise product outages across downloads, the on-disk cache and HA entities."""
+
+from collections import Counter
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
+import tarfile
+from unittest.mock import AsyncMock, MagicMock
+
+from aiohttp import ClientResponseError
+import h5py
+import pytest
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.dwd_rainradar.const import DEFAULT_SENSOR_GROUPS, DOMAIN
+from custom_components.dwd_rainradar.engine import Engine
+from custom_components.dwd_rainradar.fetcher import Fetcher
+from custom_components.dwd_rainradar.models import FetchResult, ProductMetadata
+from custom_components.dwd_rainradar.products import FileType, HYMEC, RS, RV, RW
+
+CELL = (0, 0)
+PRODUCTS = (RS, RV, RW)
+
+
+def _frame(product, stamp):
+    """Build a small ODIM product with the same wrapper used by the downloader."""
+    start = stamp - product.interval if product == RW else stamp
+    end = stamp if product == HYMEC else start + product.interval
+    buffer = BytesIO()
+    with h5py.File(buffer, "w") as f:
+        f.create_group("what").attrs.update(date=stamp.strftime("%Y%m%d"), time=stamp.strftime("%H%M%S"))
+        f["what"].attrs["object"] = "COMP"
+        f.create_group("where").attrs.update(
+            ysize=1200, xsize=1100, yscale=1000, xscale=1000, projdef=(
+                "+proj=stere +lat_0=90 +lat_ts=60 +lon_0=10 +a=6378137 +b=6356752.31424518 "
+                "+x_0=543196.835217764 +y_0=3622588.861931002 +units=m"
+            ),
+            LL_lat=45.69642538, LL_lon=3.566994635,
+        )
+        dataset = f.create_group("dataset1")
+        dataset.create_group("what").attrs.update(
+            startdate=start.strftime("%Y%m%d"), starttime=start.strftime("%H%M%S"),
+            enddate=end.strftime("%Y%m%d"), endtime=end.strftime("%H%M%S"),
+            prodname="HymecNG_top_view" if product == HYMEC else ("RW" if product == RW else f"{product.key.upper()}_top_view"),
+        )
+        data = dataset.create_group("data1")
+        data.create_group("what").attrs.update(quantity="CLASS" if product == HYMEC else "ACRR", gain=1, offset=0, nodata=255, undetect=254)
+        shape = (1200, 1100)
+        raster = data.create_dataset("data", shape, chunks=(1, 2), dtype="u1")
+        raster[0, :2] = [3, 7]
+    if product.file_type == FileType.HDF5:
+        return buffer.getvalue()
+    archive = BytesIO()
+    with tarfile.open(fileobj=archive, mode="w") as tar:
+        member = tarfile.TarInfo("frame.hdf5")
+        member.size = len(buffer.getvalue())
+        buffer.seek(0)
+        tar.addfile(member, buffer)
+    return archive.getvalue()
+
+
+@pytest.fixture
+def radar(hass, tmp_path, monkeypatch):
+    hass.config.config_dir = str(tmp_path)
+    failures = set()
+    requests = Counter()
+    stamp = (datetime.now(UTC) - timedelta(minutes=1)).replace(second=17, microsecond=0)
+    frames = {p: _frame(p, stamp) for p in (*PRODUCTS, HYMEC)}
+
+    async def download(self, product, url, metadata=None):
+        requests[product] += 1
+        if product in failures:
+            raise ClientResponseError(MagicMock(real_url=url), (), status=503, message="Unavailable")
+        return FetchResult(product, True, None, data=frames[product], metadata=ProductMetadata(etag="1"))
+
+    monkeypatch.setattr(Fetcher, "_async_download", download)
+    monkeypatch.setattr(Fetcher, "async_list_remote_products", AsyncMock(return_value=[]))
+    return failures, requests, frames, stamp
+
+
+@pytest.mark.parametrize("offline", [(RS,), (RV,), (RW,), (RS, RV), PRODUCTS], ids=["rs", "rv", "rw", "rs-rv", "all"])
+async def test_first_setup_partial_outage_and_recovery(hass, radar, offline):
+    failures, requests, _, _ = radar
+    failures.update(offline)
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Radar", version=1, minor_version=6,
+        data={"grid_cell": CELL}, options={"sensor_groups": DEFAULT_SENSOR_GROUPS},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    try:
+        coordinator = entry.runtime_data.coordinator
+        engine = coordinator._engine
+        await engine.hymec._task
+        await coordinator.async_refresh()
+        assert coordinator.last_update_success
+        entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+
+        def state(key):
+            entity, = (row for row in entities if row.translation_key == key)
+            return hass.states.get(entity.entity_id).state
+
+        assert state("precipitation_type") == "rain"
+        for product, key in [(RS, "precipitation_next_1h"), (RV, "intensity_now"), (RW, "precipitation_last_1h")]:
+            assert (state(key) == "unavailable") == (product in failures)
+            assert requests[product] == 1
+
+        failures.clear()
+        engine._fetcher._last_remote_checks.clear()  # next scheduled retry
+        await coordinator.async_refresh()
+        assert float(state("precipitation_next_1h")) == 3
+        assert float(state("intensity_now")) == 36
+        assert float(state("precipitation_last_1h")) == 3
+        assert not engine._failed_products
+        for product in offline:
+            assert engine.get_diagnostics(coordinator.data)["update_errors"][product.key]["errors"] >= 1
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_restart_uses_disk_during_outage_and_rejects_damaged_download(hass, radar):
+    failures, requests, frames, stamp = radar
+    first = Engine(hass)
+    first.register_grid_cell(CELL)
+    await first.async_update(CELL)
+    await first.async_shutdown()
+
+    failures.update(PRODUCTS)
+    restarted = Engine(hass)
+    restarted.register_grid_cell(CELL)
+    state = await restarted.async_update(CELL)
+    assert all(state.is_product_fresh(p) for p in PRODUCTS)
+    later = state.with_reference_time(stamp + timedelta(minutes=14))
+    assert not later.is_product_fresh(RS) and not later.is_product_fresh(RV)
+    assert later.is_product_fresh(RW)
+    restarted.register_grid_cell((0, 1))
+    assert (await restarted.async_update((0, 1))).precipitation_last_1h == 7
+    assert all(requests[p] == 2 for p in PRODUCTS)
+    await restarted.async_shutdown()
+
+    failures.clear()
+    frames[RV] = b"damaged TAR"
+    third = Engine(hass)
+    third.register_grid_cell(CELL)
+    state = await third.async_update(CELL)
+    assert state.intensity_now == 36
+    assert third._failed_products == {RV.key}
+    await third.async_shutdown()
+
+
+async def test_rw_history_failure_keeps_hourly_value_and_forecasts(hass, radar, monkeypatch):
+    engine = Engine(hass)
+    engine.register_grid_cell(CELL)
+    summaries = AsyncMock(side_effect=[OSError("history read failed"), {CELL: {"rw_2h": 6}}])
+    monkeypatch.setattr(engine._history, "rolling_summaries_cells", summaries)
+    state = await engine.async_update(CELL)
+    assert state.intensity_now == 36
+    assert state.precipitation_last_1h == 3
+    assert state.precipitation_last_2h is None
+    assert state.is_product_fresh(RS)
+    monkeypatch.setattr(engine._fetcher, "async_download", AsyncMock(side_effect=[
+        FetchResult(p, False, None) for p in PRODUCTS
+    ]))
+    assert (await engine.async_update(CELL)).precipitation_last_2h == 6
+    assert not engine._failed_products
+    await engine.async_shutdown()
+
+
+async def test_throttled_missing_cache_recovers_on_not_modified(hass, radar, monkeypatch):
+    engine = Engine(hass)
+    engine.register_grid_cell(CELL)
+    remote = engine._fetcher.async_download
+    checked = False
+
+    async def conditional(product, *args, force=False):
+        if product == RS and not force:
+            return FetchResult(product, False, None, remote_checked=checked)
+        return await remote(product, *args, force=force)
+
+    monkeypatch.setattr(engine._fetcher, "async_download", conditional)
+    assert not (await engine.async_update(CELL)).is_product_fresh(RS)
+    checked = True
+    assert (await engine.async_update(CELL)).is_product_fresh(RS)
+    assert radar[1][RS] == 1
+    await engine.async_shutdown()
+
+
+async def test_timeout_retry_is_measured_from_failure(hass, freezer, monkeypatch):
+    fetcher = Fetcher(MagicMock())
+    started = datetime.now(UTC)
+
+    async def timeout(**kwargs):
+        freezer.move_to(started + timedelta(seconds=31))
+        raise TimeoutError("request timed out")
+
+    monkeypatch.setattr(fetcher, "_async_download", timeout)
+    with pytest.raises(TimeoutError):
+        await fetcher.async_download(RS)
+    assert not (await fetcher.async_download(RS)).remote_checked
+
+
+async def test_new_location_after_partial_rw_write_uses_one_revision(hass, radar, monkeypatch):
+    engine = Engine(hass)
+    engine.register_grid_cell(CELL)
+    first = await engine.async_update(CELL)
+    assert first.precipitation_last_1h == 3
+    _, _, _, stamp = radar
+    revised = BytesIO(_frame(RW, stamp))
+    with h5py.File(revised, "r+") as archive:
+        archive["dataset1/data1/data"][0, :2] = [9, 5]
+    revision = FetchResult(RW, True, None, data=revised.getvalue(), metadata=ProductMetadata(etag="2"))
+    monkeypatch.setattr(engine._history, "prune", AsyncMock(side_effect=OSError("prune failed")))
+    monkeypatch.setattr(engine._fetcher, "async_download", AsyncMock(side_effect=[
+        FetchResult(RS, False, None), FetchResult(RV, False, None), revision,
+        *(FetchResult(p, False, None, remote_checked=False) for p in PRODUCTS),
+        *(FetchResult(p, False, None, remote_checked=False) for p in PRODUCTS),
+    ]))
+    assert (await engine.async_update(CELL)).precipitation_last_1h == 3
+    engine.register_grid_cell((0, 1))
+    assert (await engine.async_update((0, 1))).precipitation_last_1h == 5
+    assert (await engine.async_update(CELL)).precipitation_last_1h == 9
+    assert engine._metadata_cache[RW.key] == revision.metadata
+    await engine.async_shutdown()
+
+
+@pytest.mark.parametrize("product", PRODUCTS)
+async def test_older_download_preserves_accepted_run(hass, radar, product):
+    _, _, _, stamp = radar
+    engine = Engine(hass)
+    engine.register_grid_cell(CELL)
+    try:
+        await engine.async_update(CELL)
+        accepted = engine._snapshots[product.key]
+        previous = await engine._storage.async_read_latest_product(product)
+        late = FetchResult(product, True, None, data=_frame(product, stamp - timedelta(minutes=5)))
+        with pytest.raises(ValueError, match="predates"):
+            await engine._async_product_cells(product, late, (CELL,))
+        assert engine._snapshots[product.key] is accepted
+        assert (await engine._storage.async_read_latest_product(product)).data == previous.data
+    finally:
+        await engine.async_shutdown()
+
+
+@pytest.mark.parametrize("product", PRODUCTS)
+async def test_first_download_after_restart_preserves_newer_archive(hass, radar, product):
+    _, _, frames, stamp = radar
+    first = Engine(hass)
+    first.register_grid_cell(CELL)
+    await first.async_update(CELL)
+    await first.async_shutdown()
+
+    frames[product] = _frame(product, stamp - timedelta(minutes=5))
+    restarted = Engine(hass)
+    restarted.register_grid_cell(CELL)
+    try:
+        await restarted.async_update(CELL)
+        assert restarted._latest_product_timestamps[product.key] == stamp
+        assert product.key in restarted._failed_products
+    finally:
+        await restarted.async_shutdown()
+
+
+async def test_future_rw_never_prunes_good_history(hass, radar):
+    _, _, frames, stamp = radar
+    engine = Engine(hass)
+    engine.register_grid_cell(CELL)
+    try:
+        await engine.async_update(CELL)
+        accepted = await engine._history.read_latest()
+        future = stamp + timedelta(days=3)
+        frames[RW] = _frame(RW, future)
+        with pytest.raises(ValueError, match="future"):
+            await engine._async_product_cells(RW, FetchResult(RW, True, None, data=frames[RW]), (CELL,))
+        assert (await engine._history.read_latest()).data == accepted.data
+        # Simulate an old installation that already wrote such a file.
+        await engine._storage.async_store_file(FetchResult(
+            RW, True, future, future - timedelta(hours=1), future, frames[RW],
+        ))
+        await engine._history.prune()
+        assert (await engine._history.read_latest()).data == accepted.data
+        correction = FetchResult(RW, True, None, data=_frame(RW, stamp + timedelta(minutes=1)))
+        await engine._async_product_cells(RW, correction, (CELL,))
+        assert engine._latest_product_timestamps[RW.key] == stamp + timedelta(minutes=1)
+    finally:
+        await engine.async_shutdown()
+
+
+async def test_damaged_rw_keeps_short_windows_and_repairs_only_bad_revision(hass, radar, monkeypatch):
+    from custom_components.dwd_rainradar.models import RemoteProduct
+
+    _, _, _, stamp = radar
+    stamp = stamp.replace(second=0)
+    engine = Engine(hass)
+    hour = timedelta(hours=1)
+    cells = (CELL,)
+    archive = engine._history
+    raw = {}
+    for age in range(48):
+        end = stamp - age * hour
+        raw[end] = _frame(RW, end)
+        result = FetchResult(RW, True, end, end-hour, end, raw[end], ProductMetadata(etag="live"))
+        if age == 30:
+            result.data = b"damaged"
+        await archive.store(result)
+    latest = await engine._decoder.async_decode_cells(await archive.read_latest(), cells)
+    with monkeypatch.context() as patch:
+        def unexpected_metadata_read(*args):
+            pytest.fail("rolling totals must not reread live HTTP metadata")
+        patch.setattr(engine._storage, "_read_metadata", unexpected_metadata_read)
+        sums = (await archive.rolling_summaries_cells(latest))[CELL]
+    assert sums["rw_24h"] == 72 and sums["rw_36h"] is None
+    assert archive.unreadable_count == 1
+    missing = stamp - 30 * hour
+    remote = RemoteProduct(RW, missing, "historical")
+    engine._fetcher.async_list_remote_products = AsyncMock(return_value=[remote])
+    historical = FetchResult(RW, True, missing, missing-hour, missing, raw[missing])
+    engine._fetcher.async_download_remote = AsyncMock(return_value=historical)
+    assert await engine._backfill.async_backfill(stamp - 49 * hour) == (True, True)
+    assert archive.unreadable_count == 0
+    assert (await archive.rolling_summaries_cells(latest))[CELL]["rw_48h"] == 144
+    assert (await engine._storage.async_read_metadata(RW.key)).etag == "live"
+    # Mark it bad once more, then let a live correction win before backfill stores.
+    await archive.store(FetchResult(RW, True, missing, missing-hour, missing, b"wrong"))
+    await archive.rolling_summaries_cells(latest)
+    correction = BytesIO(raw[missing])
+    with h5py.File(correction, "r+") as f:
+        f["dataset1/data1/data"][CELL] = 9
+    revised = FetchResult(RW, True, missing, missing-hour, missing, correction.getvalue(), ProductMetadata(etag="revision"))
+    await archive.store(revised)
+    await archive.store(historical, update_metadata=False)
+    stored = await engine._storage.async_read_product(RW, missing-hour)
+    assert stored.data == revised.data and stored.metadata == revised.metadata
+
+
+async def test_restart_skips_unusable_archives_and_drops_their_validators(hass, radar):
+    _, _, _, stamp = radar
+    engine = Engine(hass)
+    engine.register_grid_cell(CELL)
+    for age in (2, 1, 0):
+        run = stamp - timedelta(hours=age)
+        data = b"bad" if age < 2 else _frame(RW, run)
+        await engine._storage.async_store_product(FetchResult(
+            RW, True, run, run - timedelta(hours=1), run, data, ProductMetadata(etag=str(age)),
+        ))
+    cached = await engine._async_product_cells(RW, None, (CELL,))
+    assert cached[CELL].values[0].timestamp == stamp - timedelta(hours=2)
+    assert cached[CELL].metadata == ProductMetadata()
+    # When no valid predecessor remains, keep the outage local to RW.
+    newest = stamp - timedelta(hours=2)
+    await engine._storage.async_store_file(FetchResult(RW, True, newest, newest - timedelta(hours=1), newest, b"bad"))
+    restarted = Engine(hass)
+    assert await restarted._async_product_cells(RW, None, (CELL,)) == {}
+
+
+async def test_added_location_cannot_merge_an_older_disk_run(hass, radar):
+    _, _, _, stamp = radar
+    engine = Engine(hass)
+    engine.register_grid_cell(CELL)
+    await engine.async_update(CELL)
+    try:
+        path = next(engine._storage.get_product_directory("rv").glob("*.tar"))
+        path.unlink()
+        old_stamp = stamp - timedelta(minutes=5)
+        old = FetchResult(RV, True, None, data=_frame(RV, old_stamp))
+        await engine._decoder.async_decode_cells(old, (CELL,))
+        await engine._storage.async_store_product(old)
+        other = (0, 1)
+        cached = await engine._async_product_cells(RV, None, (CELL, other))
+        assert cached[CELL].values[0].timestamp == stamp and other not in cached
+    finally:
+        await engine.async_shutdown()
+
+
+async def test_connection_transitions_log_once_and_product_errors_warn(hass, caplog):
+    import logging
+
+    engine = Engine(hass)
+    caplog.set_level(logging.INFO, logger="custom_components.dwd_rainradar.engine")
+    engine._update_failed("rs", TimeoutError("timeout"))
+    engine._update_failed("rs", TimeoutError("timeout"))
+    engine._update_resumed("rs")
+    engine._update_resumed("rs")
+    engine._update_failed("rs", ValueError("invalid grid"))
+    messages = [(r.levelname, r.getMessage()) for r in caplog.records if r.name.endswith("dwd_rainradar.engine")]
+    assert messages == [
+        ("INFO", "Could not update rs: timeout"),
+        ("INFO", "rs updates resumed"),
+        ("WARNING", "Could not update rs: invalid grid"),
+    ]

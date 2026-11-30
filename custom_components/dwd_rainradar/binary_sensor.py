@@ -9,18 +9,17 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.config_entries import ConfigEntry
+from .runtime import RadarConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import (
     AddEntitiesCallback,
 )
 
 from .const import (
-    CONF_SENSOR_GROUPS,
-    DEFAULT_SENSOR_GROUPS,
     SENSOR_GROUP_EVENT,
 )
 from .coordinator import UpdateCoordinator
+from .entity_groups import enabled_sensor_groups
 from .entity import DwdRainRadarEntity
 from .products import (
     Product,
@@ -60,20 +59,12 @@ BINARY_SENSORS = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RadarConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up binary sensors."""
 
-    enabled_groups = set(
-        entry.options.get(
-            CONF_SENSOR_GROUPS,
-            entry.data.get(
-                CONF_SENSOR_GROUPS,
-                DEFAULT_SENSOR_GROUPS,
-            ),
-        )
-    )
+    enabled_groups = enabled_sensor_groups(entry)
 
     coordinator = entry.runtime_data.coordinator
 
@@ -92,6 +83,8 @@ class DwdRainRadarBinarySensor(
     BinarySensorEntity,
 ):
     """DWD Rain Radar binary sensor."""
+
+    entity_description: RainBinarySensorDescription
 
     def __init__(
         self,

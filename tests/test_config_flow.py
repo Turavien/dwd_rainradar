@@ -311,7 +311,12 @@ async def test_options_flow_success(
     }
 
 
+@pytest.mark.parametrize(("latitude", "longitude", "grid_cell"), [
+    (48.137, 11.575, (935, 669)),
+    (TEST_LATITUDE, TEST_LONGITUDE, TEST_GRID_CELL),
+])
 async def test_reconfigure_flow_success(
+    latitude, longitude, grid_cell,
     hass: HomeAssistant,
     mock_dwd_connection: AsyncMock,
 ) -> None:
@@ -343,10 +348,10 @@ async def test_reconfigure_flow_success(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         user_input={
-            "name": "Munich",
+            "name": "Updated site",
             CONF_COORDS: {
-                "latitude": 48.137,
-                "longitude": 11.575,
+                "latitude": latitude,
+                "longitude": longitude,
             },
         },
     )
@@ -354,12 +359,12 @@ async def test_reconfigure_flow_success(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
 
-    assert entry.title == "Munich"
+    assert entry.title == "Updated site"
     assert entry.data == {
-        "name": "Munich",
-        "latitude": 48.137,
-        "longitude": 11.575,
-        "grid_cell": (935, 669),
+        "name": "Updated site",
+        "latitude": latitude,
+        "longitude": longitude,
+        "grid_cell": grid_cell,
     }
     assert entry.options == {
         CONF_SENSOR_GROUPS: DEFAULT_SENSOR_GROUPS,
@@ -498,6 +503,7 @@ async def test_sensor_group_menu_translations(hass, language, examples):
         payload = selector.serialize()["selector"]["select"]
         labels = {item["value"]: item["label"] for item in payload["options"]}
         assert set(labels) == set(DEFAULT_SENSOR_GROUPS)
+        assert labels[SENSOR_GROUP_TYPE].startswith("aktuelle Niederschlagsart" if language == "de" else "Current precipitation type")
         assert examples in labels[SENSOR_GROUP_TYPE]
         assert schema({CONF_SENSOR_GROUPS: [SENSOR_GROUP_TYPE]})[CONF_SENSOR_GROUPS] == [SENSOR_GROUP_TYPE]
 
@@ -507,4 +513,28 @@ async def test_sensor_group_menu_translations(hass, language, examples):
     assert examples in translations[prefix + SENSOR_GROUP_TYPE]
     for category, step in (("config", "sensor_groups"), ("options", "init")):
         form = await async_get_translations(hass, language, category, [DOMAIN])
+        assert ("Ausblick" if language == "de" else "Outlook") in form[f"component.{DOMAIN}.{category}.step.{step}.description"]
         assert "HymecNG" in form[f"component.{DOMAIN}.{category}.step.{step}.description"]
+
+
+async def test_duplicate_created_while_sensor_groups_form_is_open(hass, mock_dwd_connection):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    assert result["step_id"] == "sensor_groups"
+    MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA).add_to_hass(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_SENSOR_GROUPS: DEFAULT_SENSOR_GROUPS})
+    assert result["reason"] == "already_configured"
+
+
+async def test_missing_selector_translation_uses_group_key(hass, monkeypatch):
+    from custom_components.dwd_rainradar import config_flow
+
+    async def partial_translations(*args):
+        return {f"component.{DOMAIN}.selector.sensor_groups.options.current": "Intensitäten"}
+
+    monkeypatch.setattr(config_flow, "async_get_translations", partial_translations)
+    selector = await config_flow._sensor_group_selector(hass)
+    options = selector.serialize()["selector"]["select"]["options"]
+    labels = {item["value"]: item["label"] for item in options}
+    assert labels["current"] == "Intensitäten"
+    assert labels[SENSOR_GROUP_TYPE] == SENSOR_GROUP_TYPE

@@ -12,6 +12,7 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.dwd_rainradar import (
     MyData,
@@ -291,6 +292,7 @@ async def test_unload_last_entry_shuts_down_shared_engine(
         Engine,
     )
 
+    engine._grid_cell_references = {}
     engine.async_shutdown = AsyncMock()
 
     hass.data[
@@ -363,7 +365,53 @@ async def test_migration_error_is_retryable(hass: HomeAssistant, tmp_path: Path)
         engine.assert_not_called()
         assert raised.value.translation_key == "archive_migration_failed"
         assert "archive directory" in raised.value.translation_placeholders["reason"]
+        issue = ir.async_get(hass).async_get_issue(DOMAIN, "archive_migration_conflict")
+        assert issue.severity == ir.IssueSeverity.ERROR
+        assert str(source) in issue.translation_placeholders["reason"]
         assert source.read_text() == "conflict"
         source.unlink()
         assert await async_setup_entry(hass, MagicMock())
         engine.assert_called_once_with(hass)
+        assert ir.async_get(hass).async_get_issue(DOMAIN, "archive_migration_conflict") is None
+
+
+async def test_temporary_migration_error_has_no_repair(hass):
+    def unavailable(config_dir):
+        raise OSError("I/O error")
+
+    with (
+        patch("custom_components.dwd_rainradar.async_remove_disabled_entities", new_callable=AsyncMock),
+        patch("custom_components.dwd_rainradar.migrate_archive", new=unavailable),
+        pytest.raises(ConfigEntryNotReady),
+    ):
+        await async_setup_entry(hass, MagicMock())
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "archive_migration_conflict") is None
+
+
+async def test_unload_keeps_engine_for_entry_still_setting_up(hass):
+    engine = Engine(hass)
+    engine.register_grid_cell((1, 2))
+    hass.data[DOMAIN] = {"engine": engine}
+    entry = MagicMock()
+    with (
+        patch.object(engine, "async_shutdown", new_callable=AsyncMock) as shutdown,
+        patch.object(hass.config_entries, "async_unload_platforms", new=AsyncMock(return_value=True)),
+    ):
+        assert await async_unload_entry(hass, entry)
+        shutdown.assert_not_awaited()
+        assert hass.data[DOMAIN]["engine"] is engine
+
+
+async def test_platform_setup_failure_unregisters_coordinator(hass):
+    entry = MagicMock()
+    coordinator = MagicMock()
+    coordinator.async_config_entry_first_refresh = AsyncMock()
+    hass.data[DOMAIN] = {"engine": Engine(hass)}
+    with (
+        patch("custom_components.dwd_rainradar.async_remove_disabled_entities", new_callable=AsyncMock),
+        patch("custom_components.dwd_rainradar.UpdateCoordinator", return_value=coordinator),
+        patch.object(hass.config_entries, "async_forward_entry_setups", side_effect=RuntimeError("platform")),
+        pytest.raises(RuntimeError, match="platform"),
+    ):
+        await async_setup_entry(hass, entry)
+    coordinator.unregister_engine.assert_called_once_with()
