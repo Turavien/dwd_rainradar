@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock
 
-from homeassistant.helpers.device_registry import DeviceEntryType
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
 from custom_components.dwd_rainradar.binary_sensor import (
     BINARY_SENSORS,
@@ -61,24 +61,11 @@ def test_binary_sensor_unique_id_and_device_info() -> None:
 
     assert entity.has_entity_name is True
 
-    assert entity.device_info is not None
-
-    assert entity.device_info[
-        "entry_type"
-    ] is DeviceEntryType.SERVICE
-
-    assert entity.device_info[
-        "identifiers"
-    ] == {
-        (
-            DOMAIN,
-            "test-entry-id",
-        )
-    }
-
-    assert entity.device_info[
-        "name"
-    ] == "Berlin"
+    assert entity.device_info == DeviceInfo(
+        entry_type=DeviceEntryType.SERVICE,
+        identifiers={(DOMAIN, "test-entry-id")},
+        name="Berlin",
+    )
 
 
 async def test_binary_sensor_setup_uses_options() -> None:

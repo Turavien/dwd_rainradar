@@ -10,7 +10,7 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorStateClass,
 )
-from homeassistant.helpers.device_registry import DeviceEntryType
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
 from custom_components.dwd_rainradar.const import (
     CONF_SENSOR_GROUPS,
@@ -147,24 +147,11 @@ def test_sensor_unique_ids_and_device_info() -> None:
 
         assert entity.has_entity_name is True
 
-        assert entity.device_info is not None
-
-        assert entity.device_info[
-            "entry_type"
-        ] is DeviceEntryType.SERVICE
-
-        assert entity.device_info[
-            "identifiers"
-        ] == {
-            (
-                DOMAIN,
-                "test-entry-id",
-            )
-        }
-
-        assert entity.device_info[
-            "name"
-        ] == "Berlin"
+        assert entity.device_info == DeviceInfo(
+            entry_type=DeviceEntryType.SERVICE,
+            identifiers={(DOMAIN, "test-entry-id")},
+            name="Berlin",
+        )
 
 
 async def test_sensor_setup_uses_options() -> None:

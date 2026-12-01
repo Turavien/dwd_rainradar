@@ -158,14 +158,21 @@ jobs:
             runner: ubuntu-24.04
             python-version: "3.13.2"
             pytest-ha-version: "0.13.190"
-            ha-version: "2024.12.0"
+            ha-spec: "==2024.12.0"
 
           - role: dev
             name: dev - HA 2026.11.3 / Python 3.14.6
             runner: ubuntu-latest
             python-version: "3.14.6"
             pytest-ha-version: "0.13.375"
-            ha-version: "2026.11.3"
+            ha-spec: "==2026.11.3"
+
+          - role: december
+            name: HA 2026.12.0 (beta through final) / Python 3.14.6
+            runner: ubuntu-latest
+            python-version: "3.14.6"
+            pytest-ha-version: "0.13.375"
+            ha-spec: ">=2026.12.0b3,<=2026.12.0"
 
     env:
       PYTHONDONTWRITEBYTECODE: "1"
@@ -190,24 +197,27 @@ jobs:
               "pycares==4.5.0" \
               "h5py==3.16.0"
 
-      - name: Install dev test dependencies
-        if: matrix.role == 'dev'
+      - name: Install modern Core and its test dependencies
+        if: matrix.role != 'min'
         env:
-          HA_VERSION: ${{ matrix.ha-version }}
+          HA_SPEC: ${{ matrix.ha-spec }}
           UV_LINK_MODE: copy
           FIXTURE_VERSION: ${{ matrix.pytest-ha-version }}
         run: |
           python -m pip install "uv==0.13.9"
-          printf 'homeassistant==%s\n' "$HA_VERSION" > "$RUNNER_TEMP/ha-dev-override.txt"
-          uv pip install --python "$(command -v python)" \
-            --override "$RUNNER_TEMP/ha-dev-override.txt" \
+          export UV_PYTHON="$(command -v python)"
+          uv pip install "homeassistant$HA_SPEC"
+          # The test fixture pins older Core and SQLAlchemy releases. Keep the pair
+          # resolved by Core itself when installing the fixture on top.
+          uv pip freeze | grep -Ei '^(homeassistant|sqlalchemy)==' > "$RUNNER_TEMP/core-overrides.txt"
+          uv pip install --override "$RUNNER_TEMP/core-overrides.txt" \
             "pytest-homeassistant-custom-component==$FIXTURE_VERSION" \
             "h5py==3.16.0"
 
       # Fixture 0.13.375 targets Core 2026.10.4. In 2026.11 the logger
       # test helper moved to helpers.py. Remove this when the fixture catches up.
-      - name: Adapt dev test fixture to Core 2026.11
-        if: matrix.role == 'dev'
+      - name: Adapt the test fixture to the Core logger helper
+        if: matrix.role != 'min'
         run: |
           python - <<'PYTHON'
           from importlib.metadata import distribution
@@ -225,12 +235,13 @@ jobs:
 
       - name: Verify and show test environment
         env:
-          EXPECTED_HA: ${{ matrix.ha-version }}
+          EXPECTED_HA: ${{ matrix.ha-spec }}
         run: |
           python - <<'PY'
           import os
           import sys
           from importlib.metadata import version
+          from packaging.specifiers import SpecifierSet
 
 
           print(
@@ -239,7 +250,7 @@ jobs:
           )
 
           expected = os.environ["EXPECTED_HA"]
-          if version("homeassistant") != expected:
+          if version("homeassistant") not in SpecifierSet(expected):
               raise SystemExit(f"Expected Home Assistant {expected}, got {version('homeassistant')}")
 
           for package in (
@@ -248,6 +259,7 @@ jobs:
               "pytest",
               "pytest-cov",
               "h5py",
+              "sqlalchemy",
           ):
 
               print(

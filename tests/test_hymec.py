@@ -179,7 +179,7 @@ async def test_registered_sensor_opt_in_and_reload(hass, tmp_path, code, expecte
     """Start with the group disabled, enable the enum, and remove just that entity again."""
     from unittest.mock import patch
 
-    from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
     from custom_components.dwd_rainradar.const import CONF_SENSOR_GROUPS, DEFAULT_SENSOR_GROUPS, DOMAIN
@@ -203,6 +203,10 @@ async def test_registered_sensor_opt_in_and_reload(hass, tmp_path, code, expecte
         await hass.async_block_till_done()
         old = {e.entity_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
         assert len(old) == 19
+        (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        assert device.identifiers == {(DOMAIN, entry.entry_id)}
+        assert device.entry_type is dr.DeviceEntryType.SERVICE
+        assert device.name == entry.title
         download.assert_not_awaited()
 
         hass.config_entries.async_update_entry(entry, options={
@@ -215,6 +219,7 @@ async def test_registered_sensor_opt_in_and_reload(hass, tmp_path, code, expecte
         current = {e.entity_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
         entity_id, = current - old
         assert current == old | {entity_id}
+        assert {registry.async_get(eid).device_id for eid in current} == {device.id}
         assert hass.states.get(entity_id).state == expected
         entry_icons = (await async_get_icons(hass, "entity", {DOMAIN}))[DOMAIN]
         key = registry.async_get(entity_id).translation_key
