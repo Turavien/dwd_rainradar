@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "إعداد DWD Rain Radar",
+        "description": "حدّد الموقع واسمه.",
+        "data": {
+          "name": "الاسم",
+          "coordinates": "الإحداثيات"
+        },
+        "data_description": {
+          "name": "الاسم الذي يظهر به الموقع في Home Assistant.",
+          "coordinates": "الموقع الذي تُحلَّل له بيانات الرادار من DWD."
+        }
+      },
+      "sensor_groups": {
+        "title": "اختيار مجموعات المستشعرات",
+        "description": "اختر المجموعات لهذا الموقع. يعرض «نوع الهطول الحالي» نتيجة تحليل HymecNG قرب سطح الأرض. وينتمي «توقع الهطول» إلى مجموعة أحداث الهطول ويعتمد على توقعات RV. تستند المجاميع المتحركة إلى بيانات RADOLAN RW.",
+        "data": {
+          "sensor_groups": "مجموعات المستشعرات"
+        },
+        "data_description": {
+          "sensor_groups": "يحدّد مجموعات مستشعرات الهطول التي تُنشأ لهذا الموقع."
+        }
+      },
+      "reconfigure": {
+        "title": "إعادة تهيئة DWD Rain Radar",
+        "description": "غيّر اسم هذا الموقع أو إحداثياته.",
+        "data": {
+          "name": "الاسم",
+          "coordinates": "الإحداثيات"
+        },
+        "data_description": {
+          "name": "الاسم الذي يظهر به الموقع في Home Assistant.",
+          "coordinates": "الموقع الذي تُحلَّل له بيانات الرادار من DWD."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "الاسم غير صالح",
+      "invalid_coordinates": "الإحداثيات غير صالحة",
+      "outside_dwd_coverage": "يقع الموقع خارج نطاق تغطية رادار DWD.",
+      "cannot_connect": "تعذّر الاتصال بخدمة الرادار التابعة لـ DWD.",
+      "unknown": "حدث خطأ غير متوقع أثناء التحقق من خدمة الرادار التابعة لـ DWD."
+    },
+    "abort": {
+      "already_configured": "سبق إعداد هذا الموقع.",
+      "reconfigure_successful": "تم تحديث الإعدادات."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "اختيار مجموعات المستشعرات",
+        "description": "اختر المجموعات لهذا الموقع. يعرض «نوع الهطول الحالي» نتيجة تحليل HymecNG قرب سطح الأرض. وينتمي «توقع الهطول» إلى مجموعة أحداث الهطول ويعتمد على توقعات RV. تستند المجاميع المتحركة إلى بيانات RADOLAN RW.",
+        "data": {
+          "sensor_groups": "مجموعات المستشعرات"
+        },
+        "data_description": {
+          "sensor_groups": "يحدّد مجموعات مستشعرات الهطول التي تُنشأ لهذا الموقع."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "شدة الهطول (الآن وبعد 5 و10 و15 دقيقة، وأقصى شدة خلال الساعتين المقبلتين)",
+        "event": "أحداث الهطول (الهطول الآن، والوقت حتى الهطول التالي، وتوقع الهطول)",
+        "forecast": "الكميات المتوقعة (خلال الساعة المقبلة وخلال الساعتين المقبلتين)",
+        "history": "كمية الهطول خلال الساعة الماضية",
+        "rolling": "المجاميع المتحركة (فترات سابقة تتراوح بين ساعتين و48 ساعة)",
+        "precipitation_type": "نوع الهطول الحالي (مثل المطر أو الثلج أو البَرَد)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "حلّ تعارض في أرشيف الرادار",
+      "description": "يتعذّر نقل أرشيف الرادار بسبب تعارض في المسارات.\n\n{reason}\n\nاحفظ نسخة احتياطية من الملفات المعنية خارج مجلدات الأرشيف. قارن العناصر الموجودة في `dwd_rainradar` و`.cache/dwd_rainradar` داخل مجلد إعدادات Home Assistant. إذا اختلف محتوى الملفات، فاختر النسخة التي تريد الاحتفاظ بها. انقل العنصر المتعارض إلى خارج الأرشيف. يجب أن تشير مسارات الأرشيف إلى مجلدات لا تحتوي إلا على ملفات عادية ومجلدات فرعية. سيعيد Home Assistant محاولة الإعداد تلقائيًا."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "تعذّر نقل أرشيف الرادار: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "كمية الهطول خلال الساعة الماضية"
+      },
+      "precipitation_last_2h": {
+        "name": "كمية الهطول خلال الساعتين الماضيتين"
+      },
+      "precipitation_last_3h": {
+        "name": "كمية الهطول خلال آخر 3 ساعات"
+      },
+      "precipitation_last_6h": {
+        "name": "كمية الهطول خلال آخر 6 ساعات"
+      },
+      "precipitation_last_9h": {
+        "name": "كمية الهطول خلال آخر 9 ساعات"
+      },
+      "precipitation_last_12h": {
+        "name": "كمية الهطول خلال آخر 12 ساعة"
+      },
+      "precipitation_last_24h": {
+        "name": "كمية الهطول خلال آخر 24 ساعة"
+      },
+      "precipitation_last_36h": {
+        "name": "كمية الهطول خلال آخر 36 ساعة"
+      },
+      "precipitation_last_48h": {
+        "name": "كمية الهطول خلال آخر 48 ساعة"
+      },
+      "precipitation_next_1h": {
+        "name": "كمية الهطول خلال الساعة المقبلة"
+      },
+      "precipitation_next_2h": {
+        "name": "كمية الهطول خلال الساعتين المقبلتين"
+      },
+      "intensity_now": {
+        "name": "شدة الهطول الحالية"
+      },
+      "intensity_in_5min": {
+        "name": "شدة الهطول بعد 5 دقائق"
+      },
+      "intensity_in_10min": {
+        "name": "شدة الهطول بعد 10 دقائق"
+      },
+      "intensity_in_15min": {
+        "name": "شدة الهطول بعد 15 دقيقة"
+      },
+      "precipitation_start": {
+        "name": "الوقت المتبقي حتى الهطول التالي"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "أقصى شدة هطول خلال الساعتين المقبلتين"
+      },
+      "precipitation_type": {
+        "name": "نوع الهطول الحالي",
+        "state": {
+          "no_precipitation": "لا يوجد هطول",
+          "unclassified": "غير مصنّف",
+          "drizzle": "رذاذ",
+          "rain": "مطر",
+          "freezing_drizzle": "رذاذ يتجمد عند الملامسة",
+          "freezing_rain": "مطر يتجمد عند الملامسة",
+          "rain_and_snow": "مطر ممزوج بالثلج",
+          "snow": "ثلج",
+          "graupel": "كريات الثلج",
+          "small_hail": "بَرَد صغير الحبات",
+          "large_hail": "بَرَد كبير الحبات",
+          "no_precipitation_detected": "دون عتبة الكشف",
+          "no_precipitation_type": "لم يُرصد نوع للهطول"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "توقع الهطول",
+        "state": {
+          "active": "هطول الآن",
+          "expected": "هطول متوقع",
+          "none_expected": "لا يُتوقع هطول"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "هطول الآن"
+      }
+    }
+  }
+}

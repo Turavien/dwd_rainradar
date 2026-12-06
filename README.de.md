@@ -1,6 +1,16 @@
 # DWD Regenradar
 
-[English](README.md) · [![Aktuelles GitHub-Release](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
+[🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
+
+[![Benutzerdefiniertes HACS-Repository](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![Aktuelles Release](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
+[![Letzter Commit](https://img.shields.io/github/last-commit/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/commits/main/)
+[![Home Assistant ab 2024.12.0](https://img.shields.io/badge/Home%20Assistant-2024.12.0%2B-18BCF2?logo=homeassistant&logoColor=white)](hacs.json)
+[![Apache-Lizenz 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
+[![Testergebnisse](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
+
+[![Repository in HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+[![Einrichtung in Home Assistant starten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 Wann kommt der nächste Niederschlag und wie viel ist in den letzten 24 Stunden gefallen? DWD Regenradar beantwortet beides für einen Standort deiner Wahl in Home Assistant. Die unabhängige Integration nutzt die offenen Radardaten des Deutschen Wetterdienstes (DWD). Ein Standort entspricht einer Rasterzelle von etwa 1 × 1 km. Mehrere Standorte teilen sich die Downloads. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
 
@@ -12,10 +22,7 @@ Du brauchst Home Assistant ab **2024.12.0**, Internetzugang zum DWD und einen St
 2. Starte Home Assistant neu. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und suche nach **DWD Regenradar**.
 3. Vergib einen Namen, wähle den Standort auf der Karte oder gib seine Koordinaten ein. Wähle anschließend die gewünschten Sensorgruppen. Alle sechs sind vorausgewählt.
 
-[![Repository in HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
-[![Einrichtung in Home Assistant starten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
-
-In den **Optionen** eines Standorts kannst du Sensorgruppen an- oder abwählen. Home Assistant entfernt die Entitäten abgewählter Gruppen. Über **Neu konfigurieren** änderst du Name und Koordinaten.
+Über **Konfigurieren** (⚙) am Standort kannst du Sensorgruppen an- oder abwählen. Home Assistant entfernt die Entitäten abgewählter Gruppen. Über **Neu konfigurieren** änderst du den Namen oder die Koordinaten.
 
 [Standortwahl am Beispiel des Celler Schlosses](images/de/location.png) · [Sensorgruppen auswählen](images/de/options.png) · [Integrationsübersicht mit mehreren Standorten](images/de/integration.png)
 
@@ -28,7 +35,7 @@ In den **Optionen** eines Standorts kannst du Sensorgruppen an- oder abwählen. 
 | RADVOR RV | Erwartete Intensität in **mm/h** für das aktuelle Fünf-Minuten-Intervall und für +5, +10 und +15 Minuten. Höchstwert und Ausblick beziehen sich auf die verbleibende Vorhersage, maximal zwei Stunden ab Analysezeitpunkt. |
 | HymecNG | Analyse der **Niederschlagsart** in Bodennähe, etwa Sprühregen, Schnee oder Hagel. Sie ist unabhängig von der RV-Vorhersage. |
 
-**Nächster Niederschlag in** zählt die Minuten bis zum ersten nassen Intervall und zeigt bei laufendem Niederschlag `0`. Ist der Zeitpunkt unbekannt, hilft **Ausblick** weiter. Bei einer Datenlücke kann späterer Niederschlag bereits erkennbar sein. **Kein Niederschlag erwartet** erscheint nur, wenn der verbleibende Vorhersagezeitraum lückenlos trocken ist.
+**Nächster Niederschlag in** zählt die Minuten bis zum ersten nassen Intervall und zeigt bei laufendem Niederschlag `0`. **Ausblick** zeigt, ob Niederschlag gerade fällt oder später erwartet wird. Das ist auch dann möglich, wenn wegen einer Datenlücke der genaue Beginn offen ist. **Kein Niederschlag erwartet** erscheint nur, wenn der verbleibende Vorhersagezeitraum lückenlos trocken ist.
 
 <details>
 <summary>Alle 20 Entitäten nach Sensorgruppe und ein Beispiel mit Sprühregen</summary>
@@ -37,7 +44,7 @@ In den **Optionen** eines Standorts kannst du Sensorgruppen an- oder abwählen. 
 
 * Menge letzte 1 Std [mm]
 
-**Rollierende Mengen**
+**Rollierende Mengen (letzte 2–48 Std)**
 
 * Menge letzte 2 Std [mm]
 * Menge letzte 3 Std [mm]
@@ -48,12 +55,12 @@ In den **Optionen** eines Standorts kannst du Sensorgruppen an- oder abwählen. 
 * Menge letzte 36 Std [mm]
 * Menge letzte 48 Std [mm]
 
-**Vorhersagemengen**
+**Vorhersagemengen (nächste 1 und 2 Std)**
 
 * Menge nächste 1 Std [mm]
 * Menge nächste 2 Std [mm]
 
-**Intensitäten**
+**Intensitäten (jetzt, +5, +10, +15 Min, Maximum nächste 2 Std)**
 
 * Aktuelle Intensität [mm/h]
 * Intensität in 5 Min [mm/h]
@@ -61,11 +68,11 @@ In den **Optionen** eines Standorts kannst du Sensorgruppen an- oder abwählen. 
 * Intensität in 15 Min [mm/h]
 * Maximale Intensität nächste 2 Std [mm/h]
 
-**Niederschlagsart**
+**aktuelle Niederschlagsart (z. B. Regen, Schnee oder Hagel)**
 
 * aktuelle Niederschlagsart
 
-**Niederschlagsereignis**
+**Niederschlagsereignis (aktiv, nächster Niederschlag, Ausblick)**
 
 * Nächster Niederschlag in [min]
 * Niederschlag jetzt (Binärsensor)
@@ -81,7 +88,7 @@ Aktiviere für beide Beispiele die Gruppe **Niederschlagsereignis**. Kopiere die
 
 ### Eine Zeile für den nächsten Niederschlag
 
-Füge im Dashboard eine **Manuelle Karte** hinzu und setze das gesamte YAML ein. Die Karte zeigt beispielsweise **Jetzt**, **In 15 min** oder **Kein Niederschlag erwartet**. Ist nur der Zeitpunkt unklar, bleibt der Ausblick sichtbar.
+Füge im Dashboard eine Karte vom Typ **Manuell** hinzu und setze das gesamte YAML ein. Die Karte zeigt beispielsweise **Jetzt**, **In 15 min** oder **Kein Niederschlag erwartet**. Ist nur der Zeitpunkt unklar, bleibt der Ausblick sichtbar.
 
 ```yaml
 type: markdown
@@ -135,7 +142,7 @@ message: >-
   {% if windows %}Offene Fenster: {{ windows | join(', ') }}.{% endif %}
 ```
 
-**Für den Garten** kannst du vor dem nächsten Bewässerungszyklus **Menge letzte 24 Std** prüfen und die Laufzeit beispielsweise ab 24 mm verkürzen. Zum Pausieren bei einsetzendem Niederschlag nutze **Niederschlag jetzt**. **Menge nächste 1 Std** liefert dazu eine Prognose in mm für die Benachrichtigung. Damit Home Assistant die Laufzeit ändern oder einen laufenden Zyklus stoppen kann, muss deine Bewässerungssteuerung eingebunden sein.
+**Für den Garten** kannst du vor dem nächsten Bewässerungszyklus **Menge letzte 24 Std** prüfen und die Laufzeit beispielsweise ab 24 mm verkürzen. Zum Pausieren bei einsetzendem Niederschlag nutze **Niederschlag jetzt**. **Menge nächste 1 Std** liefert dazu eine Prognose in mm für die Benachrichtigung. Damit Home Assistant die Laufzeit ändern oder einen laufenden Zyklus pausieren kann, muss deine Bewässerungssteuerung eingebunden sein.
 
 ## Aktualisierung und Fehlerbehebung
 
@@ -145,9 +152,9 @@ Die Sensoren werden alle 30 Sekunden neu ausgewertet. DWD veröffentlicht RV, RS
 * **Eine Sensorgruppe fehlt oder ist nicht verfügbar.** Prüfe zunächst die Optionen des Standorts. Daten, die bei RW älter als 39 Minuten oder bei RS, RV und HymecNG älter als 13 Minuten sind, gelten als veraltet. Die betroffenen Sensoren werden *nicht verfügbar*. Über den Integrationseintrag kannst du Diagnosedaten mit Produktalter und Fehlern herunterladen. Standortname und Koordinaten werden darin ausgespart.
 * **Die 24- oder 48-Stunden-Menge ist unbekannt.** Fehlende Stunden lädt die Integration im Hintergrund nach. Ein Zeitfenster erhält erst dann einen Wert, wenn alle benötigten Stunden vorliegen. Eine unbekannte Menge kann also auch bei trockenem Wetter auftreten.
 * **Niederschlagsart und Intensität scheinen sich zu widersprechen.** HymecNG und RV werten unterschiedliche Daten aus. Liegt die Niederschlagsart unter der Nachweisgrenze, zeigt der Sensor bei gleichzeitig trockenem RV-Intervall *keine Niederschlagsart*, sonst *Unter der Nachweisgrenze*. *Kein Niederschlag* ist eine ausdrückliche Klassifizierung von HymecNG.
-* **Home Assistant meldet einen Archivkonflikt.** Unter **Einstellungen → System → Reparaturen** findest du die betroffenen Pfade und Hinweise zur Übernahme des bestehenden Radararchivs.
+* **Home Assistant meldet einen Archivkonflikt.** Unter **Einstellungen → System → Reparaturen** findest du die betroffenen Pfade und Hinweise zur Übernahme der lokal gespeicherten Radardaten.
 
-Zum Entfernen lösche den Standort über das Menü seines Integrationseintrags. Nach dem Entfernen des letzten Standorts kannst du das verbleibende Archiv `.cache/dwd_rainradar` im Home-Assistant-Konfigurationsverzeichnis bei Bedarf löschen.
+Zum Entfernen lösche den Standort über das Menü seines Integrationseintrags. Nach dem Entfernen des letzten Standorts kannst du das Verzeichnis mit den lokal gespeicherten Radardaten `.cache/dwd_rainradar` im Home-Assistant-Konfigurationsverzeichnis bei Bedarf löschen.
 
 ## Herkunft und Lizenz
 

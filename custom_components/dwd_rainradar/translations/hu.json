@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "A DWD Rain Radar beállítása",
+        "description": "Add meg a helyet és a nevét.",
+        "data": {
+          "name": "Név",
+          "coordinates": "Koordináták"
+        },
+        "data_description": {
+          "name": "A hely ezen a néven jelenik meg a Home Assistantban.",
+          "coordinates": "A hely, amelyre a DWD radaradatait ki kell értékelni."
+        }
+      },
+      "sensor_groups": {
+        "title": "Érzékelőcsoportok kiválasztása",
+        "description": "Válaszd ki a helyhez tartozó csoportokat. A „Jelenlegi csapadékfajta” a HymecNG felszín közeli elemzését mutatja. A „Csapadékkilátások” a csapadékesemények csoportjába tartozik, és az RV előrejelzésén alapul. A gördülő csapadékösszegek forrása a RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Érzékelőcsoportok"
+        },
+        "data_description": {
+          "sensor_groups": "Meghatározza, hogy mely csapadékérzékelő-csoportok jöjjenek létre az adott helyhez."
+        }
+      },
+      "reconfigure": {
+        "title": "A DWD Rain Radar újrakonfigurálása",
+        "description": "Módosítsd ennek a helynek a nevét vagy a koordinátáit.",
+        "data": {
+          "name": "Név",
+          "coordinates": "Koordináták"
+        },
+        "data_description": {
+          "name": "A hely ezen a néven jelenik meg a Home Assistantban.",
+          "coordinates": "A hely, amelyre a DWD radaradatait ki kell értékelni."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Érvénytelen név",
+      "invalid_coordinates": "Érvénytelen koordináták",
+      "outside_dwd_coverage": "A hely kívül esik a DWD radarjának lefedettségi területén.",
+      "cannot_connect": "Nem sikerült kapcsolódni a DWD radarszolgáltatásához.",
+      "unknown": "Váratlan hiba történt a DWD radarszolgáltatásának ellenőrzésekor."
+    },
+    "abort": {
+      "already_configured": "Ez a hely már be van állítva.",
+      "reconfigure_successful": "A konfiguráció frissült."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Érzékelőcsoportok kiválasztása",
+        "description": "Válaszd ki a helyhez tartozó csoportokat. A „Jelenlegi csapadékfajta” a HymecNG felszín közeli elemzését mutatja. A „Csapadékkilátások” a csapadékesemények csoportjába tartozik, és az RV előrejelzésén alapul. A gördülő csapadékösszegek forrása a RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Érzékelőcsoportok"
+        },
+        "data_description": {
+          "sensor_groups": "Meghatározza, hogy mely csapadékérzékelő-csoportok jöjjenek létre az adott helyhez."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Intenzitás (most, 5, 10 és 15 perc múlva, maximum a következő 2 órában)",
+        "event": "Csapadékesemények (jelenlegi csapadék, a következő csapadékig hátralévő idő, kilátások)",
+        "forecast": "Várható csapadékösszegek (a következő 1 és 2 órára)",
+        "history": "Csapadék az elmúlt 1 órában",
+        "rolling": "Gördülő csapadékösszegek (az elmúlt 2–48 órára)",
+        "precipitation_type": "Jelenlegi csapadékfajta (például eső, hó vagy jégeső)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Ütközés feloldása a radararchívumban",
+      "description": "Útvonalütközés miatt a radararchívum nem helyezhető át.\n\n{reason}\n\nKészíts biztonsági másolatot az érintett fájlokról az archívum könyvtárain kívül. Hasonlítsd össze a Home Assistant konfigurációs könyvtárán belül az `dwd_rainradar` és a `.cache/dwd_rainradar` tartalmát. Ha a fájlok tartalma eltér, válaszd ki a megtartandó változatot. Helyezd át az ütközést okozó elemet az archívumon kívülre. Az archívum útvonalainak olyan könyvtárakra kell mutatniuk, amelyek csak normál fájlokat és alkönyvtárakat tartalmaznak. A Home Assistant automatikusan újra megkísérli a beállítást."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Nem sikerült áthelyezni a radararchívumot: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Csapadék az elmúlt 1 órában"
+      },
+      "precipitation_last_2h": {
+        "name": "Csapadék az elmúlt 2 órában"
+      },
+      "precipitation_last_3h": {
+        "name": "Csapadék az elmúlt 3 órában"
+      },
+      "precipitation_last_6h": {
+        "name": "Csapadék az elmúlt 6 órában"
+      },
+      "precipitation_last_9h": {
+        "name": "Csapadék az elmúlt 9 órában"
+      },
+      "precipitation_last_12h": {
+        "name": "Csapadék az elmúlt 12 órában"
+      },
+      "precipitation_last_24h": {
+        "name": "Csapadék az elmúlt 24 órában"
+      },
+      "precipitation_last_36h": {
+        "name": "Csapadék az elmúlt 36 órában"
+      },
+      "precipitation_last_48h": {
+        "name": "Csapadék az elmúlt 48 órában"
+      },
+      "precipitation_next_1h": {
+        "name": "Csapadék a következő 1 órában"
+      },
+      "precipitation_next_2h": {
+        "name": "Csapadék a következő 2 órában"
+      },
+      "intensity_now": {
+        "name": "Jelenlegi intenzitás"
+      },
+      "intensity_in_5min": {
+        "name": "Intenzitás 5 perc múlva"
+      },
+      "intensity_in_10min": {
+        "name": "Intenzitás 10 perc múlva"
+      },
+      "intensity_in_15min": {
+        "name": "Intenzitás 15 perc múlva"
+      },
+      "precipitation_start": {
+        "name": "A következő csapadékig hátralévő idő"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Legnagyobb intenzitás a következő 2 órában"
+      },
+      "precipitation_type": {
+        "name": "Jelenlegi csapadékfajta",
+        "state": {
+          "no_precipitation": "Nincs csapadék",
+          "unclassified": "Nem besorolt",
+          "drizzle": "Szitálás",
+          "rain": "Eső",
+          "freezing_drizzle": "Ónos szitálás",
+          "freezing_rain": "Ónos eső",
+          "rain_and_snow": "Havas eső",
+          "snow": "Hó",
+          "graupel": "Hódara",
+          "small_hail": "Apró szemű jégeső",
+          "large_hail": "Nagy szemű jégeső",
+          "no_precipitation_detected": "Az érzékelési küszöb alatt",
+          "no_precipitation_type": "Nincs csapadékfajta"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Csapadékkilátások",
+        "state": {
+          "active": "Jelenleg van csapadék",
+          "expected": "Csapadék várható",
+          "none_expected": "Nem várható csapadék"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Jelenleg van csapadék"
+      }
+    }
+  }
+}

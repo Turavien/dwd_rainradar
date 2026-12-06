@@ -402,12 +402,17 @@ async def test_unload_keeps_engine_for_entry_still_setting_up(hass):
         assert hass.data[DOMAIN]["engine"] is engine
 
 
-async def test_platform_setup_failure_unregisters_coordinator(hass):
+@pytest.mark.parametrize("other_location", [False, True])
+async def test_platform_setup_failure_unregisters_coordinator(hass, other_location):
     entry = MagicMock()
     coordinator = MagicMock()
     coordinator.async_config_entry_first_refresh = AsyncMock()
-    hass.data[DOMAIN] = {"engine": Engine(hass)}
+    engine = Engine(hass)
+    if other_location:
+        engine.register_grid_cell((1, 2))
+    hass.data[DOMAIN] = {"engine": engine}
     with (
+        patch.object(engine, "async_shutdown", new_callable=AsyncMock) as shutdown,
         patch("custom_components.dwd_rainradar.async_remove_disabled_entities", new_callable=AsyncMock),
         patch("custom_components.dwd_rainradar.UpdateCoordinator", return_value=coordinator),
         patch.object(hass.config_entries, "async_forward_entry_setups", side_effect=RuntimeError("platform")),
@@ -415,3 +420,9 @@ async def test_platform_setup_failure_unregisters_coordinator(hass):
     ):
         await async_setup_entry(hass, entry)
     coordinator.unregister_engine.assert_called_once_with()
+    if other_location:
+        assert hass.data[DOMAIN]["engine"] is engine
+        shutdown.assert_not_awaited()
+    else:
+        assert "engine" not in hass.data[DOMAIN]
+        shutdown.assert_awaited_once_with()

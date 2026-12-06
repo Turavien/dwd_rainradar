@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "DWD Rain Radar’ı yapılandır",
+        "description": "Konumu ve adını belirtin.",
+        "data": {
+          "name": "Ad",
+          "coordinates": "Koordinatlar"
+        },
+        "data_description": {
+          "name": "Konumun Home Assistant’ta görüntüleneceği ad.",
+          "coordinates": "DWD radar verilerinin değerlendirileceği konum."
+        }
+      },
+      "sensor_groups": {
+        "title": "Sensör gruplarını seçin",
+        "description": "Bu konum için grupları seçin. “Güncel yağış türü” yere yakın HymecNG analizini gösterir. “Yağış beklentisi” yağış olayları grubundadır ve RV tahminini kullanır. Kayan zaman aralıklarındaki toplamlar RADOLAN RW verilerinden elde edilir.",
+        "data": {
+          "sensor_groups": "Sensör grupları"
+        },
+        "data_description": {
+          "sensor_groups": "Bu konum için hangi yağış sensörü gruplarının oluşturulacağını belirler."
+        }
+      },
+      "reconfigure": {
+        "title": "DWD Rain Radar’ı yeniden yapılandır",
+        "description": "Bu konumun adını veya koordinatlarını değiştirin.",
+        "data": {
+          "name": "Ad",
+          "coordinates": "Koordinatlar"
+        },
+        "data_description": {
+          "name": "Konumun Home Assistant’ta görüntüleneceği ad.",
+          "coordinates": "DWD radar verilerinin değerlendirileceği konum."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Geçersiz ad",
+      "invalid_coordinates": "Geçersiz koordinatlar",
+      "outside_dwd_coverage": "Konum DWD radarının kapsama alanı dışında.",
+      "cannot_connect": "DWD radar hizmetine bağlanılamadı.",
+      "unknown": "DWD radar hizmeti denetlenirken beklenmeyen bir hata oluştu."
+    },
+    "abort": {
+      "already_configured": "Bu konum zaten yapılandırılmış.",
+      "reconfigure_successful": "Yapılandırma güncellendi."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sensör gruplarını seçin",
+        "description": "Bu konum için grupları seçin. “Güncel yağış türü” yere yakın HymecNG analizini gösterir. “Yağış beklentisi” yağış olayları grubundadır ve RV tahminini kullanır. Kayan zaman aralıklarındaki toplamlar RADOLAN RW verilerinden elde edilir.",
+        "data": {
+          "sensor_groups": "Sensör grupları"
+        },
+        "data_description": {
+          "sensor_groups": "Bu konum için hangi yağış sensörü gruplarının oluşturulacağını belirler."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Yağış şiddeti (şimdi, 5, 10 ve 15 dakika sonra, önümüzdeki 2 saatte en yüksek değer)",
+        "event": "Yağış olayları (şu anda yağış, bir sonraki yağışa kalan süre ve yağış beklentisi)",
+        "forecast": "Beklenen toplamlar (önümüzdeki 1 ve 2 saat)",
+        "history": "Son 1 saatteki yağış",
+        "rolling": "Kayan zaman aralıklarındaki toplamlar (son 2–48 saat)",
+        "precipitation_type": "Güncel yağış türü (örneğin yağmur, kar veya dolu)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Radar arşivindeki çakışmayı giderin",
+      "description": "Dosya yolları çakıştığı için radar arşivi taşınamıyor.\n\n{reason}\n\nEtkilenen dosyaları arşiv dizinlerinin dışında bir yere yedekleyin. Home Assistant yapılandırma dizinindeki `dwd_rainradar` ve `.cache/dwd_rainradar` içeriklerini karşılaştırın. Dosya içerikleri farklıysa saklamak istediğiniz sürümü seçin. Çakışan öğeyi arşivin dışına taşıyın. Arşiv yolları yalnızca normal dosyalar ve alt dizinler içeren dizinler olmalıdır. Home Assistant kurulumu otomatik olarak yeniden deneyecektir."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Radar arşivi taşınamadı: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Son 1 saatteki yağış"
+      },
+      "precipitation_last_2h": {
+        "name": "Son 2 saatteki yağış"
+      },
+      "precipitation_last_3h": {
+        "name": "Son 3 saatteki yağış"
+      },
+      "precipitation_last_6h": {
+        "name": "Son 6 saatteki yağış"
+      },
+      "precipitation_last_9h": {
+        "name": "Son 9 saatteki yağış"
+      },
+      "precipitation_last_12h": {
+        "name": "Son 12 saatteki yağış"
+      },
+      "precipitation_last_24h": {
+        "name": "Son 24 saatteki yağış"
+      },
+      "precipitation_last_36h": {
+        "name": "Son 36 saatteki yağış"
+      },
+      "precipitation_last_48h": {
+        "name": "Son 48 saatteki yağış"
+      },
+      "precipitation_next_1h": {
+        "name": "Önümüzdeki 1 saatte beklenen yağış"
+      },
+      "precipitation_next_2h": {
+        "name": "Önümüzdeki 2 saatte beklenen yağış"
+      },
+      "intensity_now": {
+        "name": "Güncel yağış şiddeti"
+      },
+      "intensity_in_5min": {
+        "name": "5 dakika sonraki yağış şiddeti"
+      },
+      "intensity_in_10min": {
+        "name": "10 dakika sonraki yağış şiddeti"
+      },
+      "intensity_in_15min": {
+        "name": "15 dakika sonraki yağış şiddeti"
+      },
+      "precipitation_start": {
+        "name": "Bir sonraki yağışa kalan süre"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Önümüzdeki 2 saatte en yüksek yağış şiddeti"
+      },
+      "precipitation_type": {
+        "name": "Güncel yağış türü",
+        "state": {
+          "no_precipitation": "Yağış yok",
+          "unclassified": "Sınıflandırılmamış",
+          "drizzle": "Çisenti",
+          "rain": "Yağmur",
+          "freezing_drizzle": "Donan çisenti",
+          "freezing_rain": "Donan yağmur",
+          "rain_and_snow": "Karla karışık yağmur",
+          "snow": "Kar",
+          "graupel": "Kar paletleri (yuvarlak kar)",
+          "small_hail": "Küçük taneli dolu",
+          "large_hail": "İri taneli dolu",
+          "no_precipitation_detected": "Algılama eşiğinin altında",
+          "no_precipitation_type": "Yağış türü yok"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Yağış beklentisi",
+        "state": {
+          "active": "Şu anda yağış",
+          "expected": "Yağış bekleniyor",
+          "none_expected": "Yağış beklenmiyor"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Şu anda yağış"
+      }
+    }
+  }
+}

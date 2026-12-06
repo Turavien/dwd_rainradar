@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurar DWD Rain Radar",
+        "description": "Indique a localização e o respetivo nome.",
+        "data": {
+          "name": "Nome",
+          "coordinates": "Coordenadas"
+        },
+        "data_description": {
+          "name": "Nome apresentado para esta localização no Home Assistant.",
+          "coordinates": "Localização para a qual são avaliados os dados do radar do DWD."
+        }
+      },
+      "sensor_groups": {
+        "title": "Selecionar grupos de sensores",
+        "description": "Selecione os grupos para esta localização. «Tipo de precipitação atual» mostra a análise do HymecNG junto ao solo. «Previsão de precipitação» pertence ao grupo de episódios de precipitação e utiliza a previsão RV. Os acumulados em períodos móveis provêm de RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Grupos de sensores"
+        },
+        "data_description": {
+          "sensor_groups": "Define os grupos de sensores de precipitação a criar para esta localização."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurar DWD Rain Radar",
+        "description": "Altere o nome ou as coordenadas desta localização.",
+        "data": {
+          "name": "Nome",
+          "coordinates": "Coordenadas"
+        },
+        "data_description": {
+          "name": "Nome apresentado para esta localização no Home Assistant.",
+          "coordinates": "Localização para a qual são avaliados os dados do radar do DWD."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Nome inválido",
+      "invalid_coordinates": "Coordenadas inválidas",
+      "outside_dwd_coverage": "A localização está fora da cobertura do radar do DWD.",
+      "cannot_connect": "Não foi possível ligar ao serviço de radar do DWD.",
+      "unknown": "Erro inesperado ao verificar o serviço de radar do DWD."
+    },
+    "abort": {
+      "already_configured": "Esta localização já está configurada.",
+      "reconfigure_successful": "Configuração atualizada."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Selecionar grupos de sensores",
+        "description": "Selecione os grupos para esta localização. «Tipo de precipitação atual» mostra a análise do HymecNG junto ao solo. «Previsão de precipitação» pertence ao grupo de episódios de precipitação e utiliza a previsão RV. Os acumulados em períodos móveis provêm de RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Grupos de sensores"
+        },
+        "data_description": {
+          "sensor_groups": "Define os grupos de sensores de precipitação a criar para esta localização."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Intensidade (atual, daqui a 5, 10 e 15 min, máxima nas próximas 2 h)",
+        "event": "Episódios de precipitação (em curso, tempo até à próxima precipitação e previsão)",
+        "forecast": "Acumulados previstos (próxima hora e próximas 2 h)",
+        "history": "Precipitação acumulada na última hora",
+        "rolling": "Acumulados em períodos móveis (últimas 2–48 h)",
+        "precipitation_type": "Tipo de precipitação atual (por exemplo, chuva, neve ou granizo)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Resolver um conflito entre diretórios de dados de radar",
+      "description": "Um conflito de caminhos impede a migração dos dados de radar.\n\n{reason}\n\nFaça uma cópia de segurança dos ficheiros afetados fora dos diretórios de dados de radar. Compare os elementos em `dwd_rainradar` e `.cache/dwd_rainradar` no diretório de configuração do Home Assistant. Se os conteúdos dos ficheiros forem diferentes, escolha a versão que quer manter. Mova o elemento em conflito para fora dos diretórios de dados de radar. Ambos os caminhos devem ser diretórios que contenham apenas ficheiros normais e subdiretórios. O Home Assistant volta a tentar a configuração automaticamente."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Não foi possível migrar os dados de radar: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Precipitação acumulada na última hora"
+      },
+      "precipitation_last_2h": {
+        "name": "Precipitação acumulada nas últimas 2 h"
+      },
+      "precipitation_last_3h": {
+        "name": "Precipitação acumulada nas últimas 3 h"
+      },
+      "precipitation_last_6h": {
+        "name": "Precipitação acumulada nas últimas 6 h"
+      },
+      "precipitation_last_9h": {
+        "name": "Precipitação acumulada nas últimas 9 h"
+      },
+      "precipitation_last_12h": {
+        "name": "Precipitação acumulada nas últimas 12 h"
+      },
+      "precipitation_last_24h": {
+        "name": "Precipitação acumulada nas últimas 24 h"
+      },
+      "precipitation_last_36h": {
+        "name": "Precipitação acumulada nas últimas 36 h"
+      },
+      "precipitation_last_48h": {
+        "name": "Precipitação acumulada nas últimas 48 h"
+      },
+      "precipitation_next_1h": {
+        "name": "Precipitação prevista na próxima hora"
+      },
+      "precipitation_next_2h": {
+        "name": "Precipitação prevista nas próximas 2 h"
+      },
+      "intensity_now": {
+        "name": "Intensidade atual"
+      },
+      "intensity_in_5min": {
+        "name": "Intensidade daqui a 5 min"
+      },
+      "intensity_in_10min": {
+        "name": "Intensidade daqui a 10 min"
+      },
+      "intensity_in_15min": {
+        "name": "Intensidade daqui a 15 min"
+      },
+      "precipitation_start": {
+        "name": "Tempo até à próxima precipitação"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Intensidade máxima nas próximas 2 h"
+      },
+      "precipitation_type": {
+        "name": "Tipo de precipitação atual",
+        "state": {
+          "no_precipitation": "Sem precipitação",
+          "unclassified": "Não classificado",
+          "drizzle": "Chuvisco",
+          "rain": "Chuva",
+          "freezing_drizzle": "Chuvisco gelante",
+          "freezing_rain": "Chuva gelante",
+          "rain_and_snow": "Chuva e neve",
+          "snow": "Neve",
+          "graupel": "Neve granulada (graupel)",
+          "small_hail": "Granizo de pequenas dimensões",
+          "large_hail": "Granizo de grandes dimensões",
+          "no_precipitation_detected": "Abaixo do limiar de deteção",
+          "no_precipitation_type": "Nenhum tipo de precipitação"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Previsão de precipitação",
+        "state": {
+          "active": "Precipitação em curso",
+          "expected": "Prevê-se precipitação",
+          "none_expected": "Não se prevê precipitação"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Precipitação em curso"
+      }
+    }
+  }
+}

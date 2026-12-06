@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Konfiguruj DWD Rain Radar",
+        "description": "Podaj lokalizację i jej nazwę.",
+        "data": {
+          "name": "Nazwa",
+          "coordinates": "Współrzędne"
+        },
+        "data_description": {
+          "name": "Nazwa, pod którą lokalizacja jest wyświetlana w Home Assistant.",
+          "coordinates": "Lokalizacja, dla której przetwarzane są dane radarowe DWD."
+        }
+      },
+      "sensor_groups": {
+        "title": "Wybierz grupy czujników",
+        "description": "Wybierz grupy dla tej lokalizacji. „Bieżący rodzaj opadu” pokazuje wynik analizy HymecNG przy powierzchni ziemi. „Prognoza wystąpienia opadu” należy do grupy zdarzeń opadowych i korzysta z prognozy RV. Sumy za okresy ruchome pochodzą z RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Grupy czujników"
+        },
+        "data_description": {
+          "sensor_groups": "Określa, które grupy czujników opadów mają zostać utworzone dla tej lokalizacji."
+        }
+      },
+      "reconfigure": {
+        "title": "Zmień konfigurację DWD Rain Radar",
+        "description": "Zmień nazwę lub współrzędne tej lokalizacji.",
+        "data": {
+          "name": "Nazwa",
+          "coordinates": "Współrzędne"
+        },
+        "data_description": {
+          "name": "Nazwa, pod którą lokalizacja jest wyświetlana w Home Assistant.",
+          "coordinates": "Lokalizacja, dla której przetwarzane są dane radarowe DWD."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Nieprawidłowa nazwa",
+      "invalid_coordinates": "Nieprawidłowe współrzędne",
+      "outside_dwd_coverage": "Lokalizacja jest poza zasięgiem radaru DWD.",
+      "cannot_connect": "Nie udało się połączyć z usługą radarową DWD.",
+      "unknown": "Nieoczekiwany błąd podczas sprawdzania usługi radarowej DWD."
+    },
+    "abort": {
+      "already_configured": "Ta lokalizacja jest już skonfigurowana.",
+      "reconfigure_successful": "Zaktualizowano konfigurację."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Wybierz grupy czujników",
+        "description": "Wybierz grupy dla tej lokalizacji. „Bieżący rodzaj opadu” pokazuje wynik analizy HymecNG przy powierzchni ziemi. „Prognoza wystąpienia opadu” należy do grupy zdarzeń opadowych i korzysta z prognozy RV. Sumy za okresy ruchome pochodzą z RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Grupy czujników"
+        },
+        "data_description": {
+          "sensor_groups": "Określa, które grupy czujników opadów mają zostać utworzone dla tej lokalizacji."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Natężenie (teraz, za 5, 10 i 15 min, maksimum w najbliższych 2 godz.)",
+        "event": "Zdarzenia opadowe (opad teraz, czas do następnego opadu i prognoza)",
+        "forecast": "Prognozowane sumy (na najbliższą godzinę i na najbliższe 2 godz.)",
+        "history": "Suma opadu za ostatnią godzinę",
+        "rolling": "Sumy za okresy ruchome (ostatnie 2–48 godz.)",
+        "precipitation_type": "Bieżący rodzaj opadu (np. deszcz, śnieg lub grad)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Rozwiąż konflikt w archiwum radarowym",
+      "description": "Konflikt ścieżek uniemożliwia przeniesienie archiwum radarowego.\n\n{reason}\n\nUtwórz kopię zapasową plików, których dotyczy konflikt, poza katalogami archiwum. Porównaj zawartość `dwd_rainradar` i `.cache/dwd_rainradar` w katalogu konfiguracji Home Assistant. Jeśli zawartość plików się różni, wybierz wersję do zachowania. Przenieś element powodujący konflikt poza archiwum. Ścieżki archiwum muszą prowadzić do katalogów zawierających wyłącznie zwykłe pliki i podkatalogi. Home Assistant automatycznie ponowi próbę konfiguracji."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Nie udało się przenieść archiwum radarowego: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Suma opadu za ostatnią godzinę"
+      },
+      "precipitation_last_2h": {
+        "name": "Suma opadu za ostatnie 2 godz."
+      },
+      "precipitation_last_3h": {
+        "name": "Suma opadu za ostatnie 3 godz."
+      },
+      "precipitation_last_6h": {
+        "name": "Suma opadu za ostatnich 6 godz."
+      },
+      "precipitation_last_9h": {
+        "name": "Suma opadu za ostatnich 9 godz."
+      },
+      "precipitation_last_12h": {
+        "name": "Suma opadu za ostatnich 12 godz."
+      },
+      "precipitation_last_24h": {
+        "name": "Suma opadu za ostatnie 24 godz."
+      },
+      "precipitation_last_36h": {
+        "name": "Suma opadu za ostatnich 36 godz."
+      },
+      "precipitation_last_48h": {
+        "name": "Suma opadu za ostatnich 48 godz."
+      },
+      "precipitation_next_1h": {
+        "name": "Suma opadu na najbliższą godzinę"
+      },
+      "precipitation_next_2h": {
+        "name": "Suma opadu na najbliższe 2 godz."
+      },
+      "intensity_now": {
+        "name": "Bieżące natężenie"
+      },
+      "intensity_in_5min": {
+        "name": "Natężenie za 5 min"
+      },
+      "intensity_in_10min": {
+        "name": "Natężenie za 10 min"
+      },
+      "intensity_in_15min": {
+        "name": "Natężenie za 15 min"
+      },
+      "precipitation_start": {
+        "name": "Czas do następnego opadu"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Maksymalne natężenie w najbliższych 2 godz."
+      },
+      "precipitation_type": {
+        "name": "Bieżący rodzaj opadu",
+        "state": {
+          "no_precipitation": "Brak opadu",
+          "unclassified": "Niesklasyfikowany",
+          "drizzle": "Mżawka",
+          "rain": "Deszcz",
+          "freezing_drizzle": "Marznąca mżawka",
+          "freezing_rain": "Marznący deszcz",
+          "rain_and_snow": "Deszcz ze śniegiem",
+          "snow": "Śnieg",
+          "graupel": "Krupa śnieżna",
+          "small_hail": "Drobny grad",
+          "large_hail": "Duży grad",
+          "no_precipitation_detected": "Poniżej progu wykrywalności",
+          "no_precipitation_type": "Brak rodzaju opadu"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Prognoza wystąpienia opadu",
+        "state": {
+          "active": "Opad teraz",
+          "expected": "Spodziewany opad",
+          "none_expected": "Opad nie jest spodziewany"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Opad teraz"
+      }
+    }
+  }
+}

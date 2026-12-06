@@ -26,7 +26,7 @@
       },
       "reconfigure": {
         "title": "DWD Regenradar neu konfigurieren",
-        "description": "Name und Standort der Integration ändern.",
+        "description": "Ändere den Namen oder die Koordinaten dieses Standorts.",
         "data": {
           "name": "Name",
           "coordinates": "Koordinaten"

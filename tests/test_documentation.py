@@ -1,4 +1,4 @@
-"""Exercise the examples in both READMEs with Home Assistant."""
+"""Check integration translations and exercise the README examples."""
 
 import json
 from pathlib import Path
@@ -6,6 +6,7 @@ import re
 
 from homeassistant.components import persistent_notification
 from homeassistant.core import callback
+from homeassistant.generated.languages import LANGUAGES
 from homeassistant.helpers.template import Template
 from homeassistant.setup import async_setup_component
 import pytest
@@ -13,6 +14,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 TRANSLATIONS = ROOT / "custom_components" / "dwd_rainradar" / "translations"
+READMES = sorted(ROOT.glob("README*.md"))
 
 
 def _placeholders(tree):
@@ -22,9 +24,35 @@ def _placeholders(tree):
     return sorted(re.findall(r"{\w+}", tree))
 
 
-def test_translation_keys_and_placeholders_match():
-    en, de = (json.loads((TRANSLATIONS / f"{lang}.json").read_text()) for lang in ("en", "de"))
-    assert _placeholders(en) == _placeholders(de)
+def test_readme_and_translation_languages_match():
+    readme_languages = {"en" if path.name == "README.md" else path.name.split(".")[1] for path in READMES}
+    translation_languages = {path.stem for path in TRANSLATIONS.glob("*.json")}
+    assert translation_languages == readme_languages
+    assert translation_languages <= LANGUAGES
+    expected_links = {path.name for path in READMES}
+    for path in READMES:
+        links = re.findall(r'\]\((README(?:\.[\w-]+)?\.md) "[^"]+"\)', path.read_text())
+        assert sorted(links) == sorted(expected_links), path.name
+
+
+@pytest.mark.parametrize("language", sorted(path.stem for path in TRANSLATIONS.glob("*.json")))
+def test_translation_and_documented_entity_names(language):
+    baseline = json.loads((TRANSLATIONS / "en.json").read_text())
+    translated = json.loads((TRANSLATIONS / f"{language}.json").read_text())
+    assert _placeholders(translated) == _placeholders(baseline)
+    filename = "README.md" if language == "en" else f"README.{language}.md"
+    documentation = (ROOT / filename).read_text()
+    group_names = translated["selector"]["sensor_groups"]["options"].values()
+    for group_name in group_names:
+        assert f"**{group_name}**" in documentation.splitlines()
+    bullets = {line[2:] for line in documentation.splitlines() if line.startswith("* ")}
+    for platform in translated["entity"].values():
+        for entity in platform.values():
+            name = entity["name"]
+            assert name and any(line == name or line.startswith((name + " [", name + " (")) for line in bullets)
+            if states := entity.get("state"):
+                assert all(states.values())
+                assert len(set(states.values())) == len(states)
 
 
 def _examples(documentation):
@@ -32,52 +60,58 @@ def _examples(documentation):
     return [yaml.safe_load(block) for block in re.findall(r"```yaml\n(.*?)```", documentation, re.S)]
 
 
-@pytest.mark.parametrize(("lang", "filename", "now", "dry", "expected", "unknown", "unavailable"), [
-    ("de", "README.de.md", "Jetzt", "Kein Niederschlag erwartet", "Niederschlag erwartet", "Unbekannt", "Nicht verfügbar"),
-    ("en", "README.md", "Now", "No precipitation expected", "Precipitation expected", "Unknown", "Unavailable"),
-])
-async def test_documented_entity_names_and_dashboard(hass, lang, filename, now, dry, expected, unknown, unavailable):
-    documentation = (ROOT / filename).read_text()
-    entities = json.loads((TRANSLATIONS / f"{lang}.json").read_text())["entity"]
-    bullets = [line[2:] for line in documentation.splitlines() if line.startswith("* ")]
-    for platform in entities.values():
-        for entity in platform.values():
-            name = entity["name"]
-            assert any(line == name or line.startswith((name + " [", name + " (")) for line in bullets)
-
+@pytest.mark.parametrize("path", READMES, ids=lambda path: path.name)
+async def test_documented_dashboard(hass, path):
+    documentation = path.read_text()
+    language = "en" if path.name == "README.md" else path.name.split(".")[1]
+    translated = json.loads((TRANSLATIONS / f"{language}.json").read_text())
+    outlook_labels = translated["entity"]["sensor"]["precipitation_outlook"]["state"]
+    # The Arabic preview isolates the Latin duration for right-to-left readers.
+    preview = documentation.replace('<bdi dir="ltr">', "").replace("</bdi>", "")
     card, _, _ = _examples(documentation)
     assert card["type"] == "markdown"
     template = Template(card["content"], hass)
     outlook, timer = re.findall(r"'(sensor\.[a-z_]+)'", card["content"])
-    for outlook_state, time, label in (
-        ("active", "0", now),
-        ("expected", "15", "In 15 min"),
-        ("none_expected", "unknown", dry),
-        ("expected", "unknown", expected),
-        ("expected", "unavailable", expected),
-        ("unknown", "unknown", unknown),
-        ("unavailable", "unavailable", unavailable),
+    results = {}
+    for outlook_state, time in (
+        ("active", "0"), ("expected", "15"), ("none_expected", "unknown"),
+        ("expected", "unknown"), ("expected", "unavailable"),
+        ("unknown", "unknown"), ("unavailable", "unavailable"),
     ):
         hass.states.async_set(outlook, outlook_state)
         hass.states.async_set(timer, time, {"unit_of_measurement": "min"})
-        assert template.async_render(parse_result=False) == label
+        result = template.async_render(parse_result=False)
+        assert result.strip()
+        results[outlook_state, time] = result
         if outlook_state == "expected":
             assert template.async_render_to_info().entities == {outlook, timer}
+    for scenario in (("active", "0"), ("expected", "15"), ("none_expected", "unknown")):
+        assert f"**{results[scenario]}**" in preview
+    assert "15 min" in results["expected", "15"]
+    assert results["none_expected", "unknown"] == outlook_labels["none_expected"]
+    assert results["expected", "unknown"] == results["expected", "unavailable"] == outlook_labels["expected"]
+    assert len(set(results.values())) == 6
+    fallback_labels = {
+        "de": ("Unbekannt", "Nicht verfügbar"),
+        "en": ("Unknown", "Unavailable"),
+        "eo": ("Nekonata", "Nedisponebla"),
+    }
+    if language in fallback_labels:
+        assert (results["unknown", "unknown"], results["unavailable", "unavailable"]) == fallback_labels[language]
 
 
-@pytest.mark.parametrize(("filename", "message", "window_label"), [
-    ("README.md", "Precipitation expected in about {} min.", "Open windows"),
-    ("README.de.md", "Niederschlag in etwa {} min erwartet.", "Offene Fenster"),
-])
+@pytest.mark.parametrize("path", READMES, ids=lambda path: path.name)
 @pytest.mark.parametrize("with_windows", [False, True])
-async def test_documented_automation(hass, filename, message, window_label, with_windows):
+async def test_documented_automation(hass, path, with_windows):
     """Drive the published trigger and check notifications actually created by HA."""
-    card, automation, window_message = _examples((ROOT / filename).read_text())
+    card, automation, window_message = _examples(path.read_text())
     trigger = automation["triggers"][0]["value_template"]
     (timer,) = re.findall(r"'(sensor\.[a-z_]+)'", trigger)
     assert timer in card["content"]
+    action_data = automation["actions"][0]["data"]
+    plain_forecast = Template(action_data["message"], hass)
     if with_windows:
-        automation["actions"][0]["data"].update(window_message)
+        action_data.update(window_message)
     kitchen, office = re.findall(r"'(binary_sensor\.[a-z_]+)'", window_message["message"])
     hass.states.async_set(kitchen, "off", {"friendly_name": "A"})
     hass.states.async_set(office, "unavailable", {"friendly_name": "B"})
@@ -103,17 +137,29 @@ async def test_documented_automation(hass, filename, message, window_label, with
     assert received == []
     for value in ("15", "14", "1", "0"):
         await set_minutes(value)
-    assert received == [message.format(15)]
+    assert len(received) == 1
+    first_message = received[0]
+    assert first_message.count("15") == 1
+    assert first_message == plain_forecast.async_render(
+        {"trigger": {"to_state": {"state": "15"}}}, parse_result=False
+    )
 
     hass.states.async_set(office, "on", {"friendly_name": "B"})
     await set_minutes("23")
     await set_minutes("12")
-    one_window = f" {window_label}: B." if with_windows else ""
-    expected = [message.format(15), message.format(12) + one_window]
-    assert received == expected
+    assert len(received) == 2
+    second_forecast = first_message.replace("15", "12")
+    if with_windows:
+        assert received[1].startswith(second_forecast + " ")
+        window_text = received[1][len(second_forecast):]
+        assert window_text.endswith("B.")
+    else:
+        assert received[1] == second_forecast
+        window_text = ""
 
     hass.states.async_set(kitchen, "on", {"friendly_name": "A"})
     await set_minutes("unknown")
     await set_minutes("1")
-    two_windows = f" {window_label}: A, B." if with_windows else ""
-    assert received == [*expected, message.format(1) + two_windows]
+    expected = first_message.replace("15", "1") + window_text.replace("B.", "A, B.")
+    assert len(received) == 3
+    assert received[2] == expected

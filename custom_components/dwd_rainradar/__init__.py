@@ -98,6 +98,10 @@ async def async_setup_entry(
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except BaseException:
         coordinator.unregister_engine()
+        if not engine.has_registered_cells:
+            # Setups waiting for archive migration still share this dictionary.
+            domain_data.pop("engine")
+            await engine.async_shutdown()
         raise
 
     entry.async_on_unload(entry.add_update_listener(update_listener))

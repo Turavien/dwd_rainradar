@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nastavit DWD Rain Radar",
+        "description": "Zadejte místo a jeho název.",
+        "data": {
+          "name": "Název",
+          "coordinates": "Souřadnice"
+        },
+        "data_description": {
+          "name": "Název, pod kterým se místo zobrazuje v Home Assistantu.",
+          "coordinates": "Místo, pro které se vyhodnocují radarová data DWD."
+        }
+      },
+      "sensor_groups": {
+        "title": "Vyberte skupiny senzorů",
+        "description": "Vyberte skupiny pro toto místo. „Aktuální druh srážek“ zobrazuje výsledek analýzy HymecNG u zemského povrchu. „Výhled srážek“ patří do skupiny srážkových událostí a využívá předpověď RV. Klouzavé úhrny pocházejí z RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Skupiny senzorů"
+        },
+        "data_description": {
+          "sensor_groups": "Určuje, které skupiny srážkových senzorů se pro dané místo vytvoří."
+        }
+      },
+      "reconfigure": {
+        "title": "Přenastavit DWD Rain Radar",
+        "description": "Změňte název nebo souřadnice tohoto místa.",
+        "data": {
+          "name": "Název",
+          "coordinates": "Souřadnice"
+        },
+        "data_description": {
+          "name": "Název, pod kterým se místo zobrazuje v Home Assistantu.",
+          "coordinates": "Místo, pro které se vyhodnocují radarová data DWD."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Neplatný název",
+      "invalid_coordinates": "Neplatné souřadnice",
+      "outside_dwd_coverage": "Místo je mimo dosah radaru DWD.",
+      "cannot_connect": "Připojení k radarové službě DWD se nezdařilo.",
+      "unknown": "Při kontrole radarové služby DWD nastala neočekávaná chyba."
+    },
+    "abort": {
+      "already_configured": "Toto místo je již nastaveno.",
+      "reconfigure_successful": "Nastavení bylo aktualizováno."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vyberte skupiny senzorů",
+        "description": "Vyberte skupiny pro toto místo. „Aktuální druh srážek“ zobrazuje výsledek analýzy HymecNG u zemského povrchu. „Výhled srážek“ patří do skupiny srážkových událostí a využívá předpověď RV. Klouzavé úhrny pocházejí z RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Skupiny senzorů"
+        },
+        "data_description": {
+          "sensor_groups": "Určuje, které skupiny srážkových senzorů se pro dané místo vytvoří."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Intenzita (nyní, za 5, 10 a 15 min, maximum v příštích 2 h)",
+        "event": "Srážkové události (srážky nyní, čas do dalších srážek a výhled)",
+        "forecast": "Předpovídané úhrny (na příští hodinu a na příští 2 h)",
+        "history": "Úhrn za poslední hodinu",
+        "rolling": "Klouzavé úhrny (za poslední 2–48 h)",
+        "precipitation_type": "Aktuální druh srážek (např. déšť, sníh nebo kroupy)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Vyřešte konflikt v radarovém archivu",
+      "description": "Konflikt cest brání přesunu radarového archivu.\n\n{reason}\n\nZálohujte dotčené soubory mimo adresáře archivu. Porovnejte položky v `dwd_rainradar` a `.cache/dwd_rainradar` v konfiguračním adresáři Home Assistantu. Pokud se obsah souborů liší, vyberte verzi, kterou chcete zachovat. Přesuňte konfliktní položku mimo archiv. Cesty archivu musí vést do adresářů obsahujících pouze běžné soubory a podadresáře. Home Assistant nastavení automaticky zopakuje."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Radarový archiv se nepodařilo přesunout: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Úhrn za poslední hodinu"
+      },
+      "precipitation_last_2h": {
+        "name": "Úhrn za poslední 2 h"
+      },
+      "precipitation_last_3h": {
+        "name": "Úhrn za poslední 3 h"
+      },
+      "precipitation_last_6h": {
+        "name": "Úhrn za posledních 6 h"
+      },
+      "precipitation_last_9h": {
+        "name": "Úhrn za posledních 9 h"
+      },
+      "precipitation_last_12h": {
+        "name": "Úhrn za posledních 12 h"
+      },
+      "precipitation_last_24h": {
+        "name": "Úhrn za posledních 24 h"
+      },
+      "precipitation_last_36h": {
+        "name": "Úhrn za posledních 36 h"
+      },
+      "precipitation_last_48h": {
+        "name": "Úhrn za posledních 48 h"
+      },
+      "precipitation_next_1h": {
+        "name": "Úhrn na příští hodinu"
+      },
+      "precipitation_next_2h": {
+        "name": "Úhrn na příští 2 h"
+      },
+      "intensity_now": {
+        "name": "Aktuální intenzita"
+      },
+      "intensity_in_5min": {
+        "name": "Intenzita za 5 min"
+      },
+      "intensity_in_10min": {
+        "name": "Intenzita za 10 min"
+      },
+      "intensity_in_15min": {
+        "name": "Intenzita za 15 min"
+      },
+      "precipitation_start": {
+        "name": "Čas do dalších srážek"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Nejvyšší intenzita v příštích 2 h"
+      },
+      "precipitation_type": {
+        "name": "Aktuální druh srážek",
+        "state": {
+          "no_precipitation": "Beze srážek",
+          "unclassified": "Nezařazeno",
+          "drizzle": "Mrholení",
+          "rain": "Déšť",
+          "freezing_drizzle": "Mrznoucí mrholení",
+          "freezing_rain": "Mrznoucí déšť",
+          "rain_and_snow": "Déšť se sněhem",
+          "snow": "Sníh",
+          "graupel": "Sněhové krupky",
+          "small_hail": "Malé kroupy",
+          "large_hail": "Velké kroupy",
+          "no_precipitation_detected": "Pod mezí detekce",
+          "no_precipitation_type": "Žádný druh srážek"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Výhled srážek",
+        "state": {
+          "active": "Srážky nyní",
+          "expected": "Očekávají se srážky",
+          "none_expected": "Srážky se neočekávají"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Srážky nyní"
+      }
+    }
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurer DWD Rain Radar",
+        "description": "Définissez l’emplacement et son nom.",
+        "data": {
+          "name": "Nom",
+          "coordinates": "Coordonnées"
+        },
+        "data_description": {
+          "name": "Nom affiché pour cet emplacement dans Home Assistant.",
+          "coordinates": "Emplacement pour lequel les données radar du DWD sont évaluées."
+        }
+      },
+      "sensor_groups": {
+        "title": "Sélectionner les groupes de capteurs",
+        "description": "Sélectionnez les groupes pour cet emplacement. « Type de précipitations actuel » indique le résultat de l’analyse HymecNG près du sol. « Tendance » fait partie du groupe des épisodes de précipitations et utilise la prévision RV. Les cumuls glissants proviennent de RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Groupes de capteurs"
+        },
+        "data_description": {
+          "sensor_groups": "Détermine quels groupes de capteurs de précipitations sont créés pour cet emplacement."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurer DWD Rain Radar",
+        "description": "Modifiez le nom ou les coordonnées de cet emplacement.",
+        "data": {
+          "name": "Nom",
+          "coordinates": "Coordonnées"
+        },
+        "data_description": {
+          "name": "Nom affiché pour cet emplacement dans Home Assistant.",
+          "coordinates": "Emplacement pour lequel les données radar du DWD sont évaluées."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Nom non valide",
+      "invalid_coordinates": "Coordonnées non valides",
+      "outside_dwd_coverage": "L’emplacement est hors de la zone de couverture du radar du DWD.",
+      "cannot_connect": "Connexion au service radar du DWD impossible.",
+      "unknown": "Erreur inattendue lors de la vérification du service radar du DWD."
+    },
+    "abort": {
+      "already_configured": "Cet emplacement est déjà configuré.",
+      "reconfigure_successful": "Configuration mise à jour."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sélectionner les groupes de capteurs",
+        "description": "Sélectionnez les groupes pour cet emplacement. « Type de précipitations actuel » indique le résultat de l’analyse HymecNG près du sol. « Tendance » fait partie du groupe des épisodes de précipitations et utilise la prévision RV. Les cumuls glissants proviennent de RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Groupes de capteurs"
+        },
+        "data_description": {
+          "sensor_groups": "Détermine quels groupes de capteurs de précipitations sont créés pour cet emplacement."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Intensité (actuelle, à +5, +10 et +15 min, maximum dans les 2 prochaines heures)",
+        "event": "Épisodes de précipitations (en cours, délai avant les prochaines précipitations, tendance)",
+        "forecast": "Cumuls prévus (prochaine heure et 2 prochaines heures)",
+        "history": "Cumul de la dernière heure",
+        "rolling": "Cumuls glissants (2 à 48 dernières heures)",
+        "precipitation_type": "Type de précipitations actuel (pluie, neige ou grêle, par exemple)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Résoudre un conflit dans les archives radar",
+      "description": "Un conflit de chemins empêche la migration des archives radar.\n\n{reason}\n\nSauvegardez les fichiers concernés en dehors des répertoires d’archives. Comparez les éléments sous `dwd_rainradar` et `.cache/dwd_rainradar` dans le répertoire de configuration de Home Assistant. Si les fichiers diffèrent, choisissez la version à conserver. Déplacez l’élément en conflit hors des archives. Les chemins d’archives doivent désigner des répertoires contenant uniquement des fichiers ordinaires et des sous-répertoires. Home Assistant relance automatiquement la configuration."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Impossible de migrer les archives radar : {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Cumul de la dernière heure"
+      },
+      "precipitation_last_2h": {
+        "name": "Cumul des 2 dernières heures"
+      },
+      "precipitation_last_3h": {
+        "name": "Cumul des 3 dernières heures"
+      },
+      "precipitation_last_6h": {
+        "name": "Cumul des 6 dernières heures"
+      },
+      "precipitation_last_9h": {
+        "name": "Cumul des 9 dernières heures"
+      },
+      "precipitation_last_12h": {
+        "name": "Cumul des 12 dernières heures"
+      },
+      "precipitation_last_24h": {
+        "name": "Cumul des 24 dernières heures"
+      },
+      "precipitation_last_36h": {
+        "name": "Cumul des 36 dernières heures"
+      },
+      "precipitation_last_48h": {
+        "name": "Cumul des 48 dernières heures"
+      },
+      "precipitation_next_1h": {
+        "name": "Cumul prévu pour la prochaine heure"
+      },
+      "precipitation_next_2h": {
+        "name": "Cumul prévu sur 2 h"
+      },
+      "intensity_now": {
+        "name": "Intensité actuelle"
+      },
+      "intensity_in_5min": {
+        "name": "Intensité dans 5 min"
+      },
+      "intensity_in_10min": {
+        "name": "Intensité dans 10 min"
+      },
+      "intensity_in_15min": {
+        "name": "Intensité dans 15 min"
+      },
+      "precipitation_start": {
+        "name": "Délai avant les prochaines précipitations"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Intensité maximale dans les 2 prochaines heures"
+      },
+      "precipitation_type": {
+        "name": "Type de précipitations actuel",
+        "state": {
+          "no_precipitation": "Aucune précipitation",
+          "unclassified": "Non classé",
+          "drizzle": "Bruine",
+          "rain": "Pluie",
+          "freezing_drizzle": "Bruine verglaçante",
+          "freezing_rain": "Pluie verglaçante",
+          "rain_and_snow": "Pluie et neige mêlées",
+          "snow": "Neige",
+          "graupel": "Neige roulée",
+          "small_hail": "Grêle de petite taille",
+          "large_hail": "Grêle de grande taille",
+          "no_precipitation_detected": "Sous le seuil de détection",
+          "no_precipitation_type": "Aucun type de précipitations"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Tendance",
+        "state": {
+          "active": "Précipitations en cours",
+          "expected": "Précipitations prévues",
+          "none_expected": "Aucune précipitation prévue"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Précipitations en cours"
+      }
+    }
+  }
+}

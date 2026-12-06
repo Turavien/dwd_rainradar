@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Agordu DWD Rain Radar",
+        "description": "Elektu lokon kaj donu al ĝi nomon.",
+        "data": {
+          "name": "Nomo",
+          "coordinates": "Koordinatoj"
+        },
+        "data_description": {
+          "name": "Nomo, sub kiu la loko aperos en Home Assistant.",
+          "coordinates": "Loko, por kiu la integraĵo analizos la radarajn datumojn de DWD."
+        }
+      },
+      "sensor_groups": {
+        "title": "Elektu grupojn de sensiloj",
+        "description": "Elektu la grupojn por ĉi tiu loko. «Nuna speco de precipitaĵo» montras la analizon de HymecNG apud la tersurfaco. «Precipitaĵoj nun kaj poste» apartenas al la grupo de precipitaĵaj eventoj kaj uzas la prognozon de RV. La sumoj por glitantaj periodoj devenas de RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Grupoj de sensiloj"
+        },
+        "data_description": {
+          "sensor_groups": "Elektu, kiujn grupojn de precipitaĵaj sensiloj krei por ĉi tiu loko."
+        }
+      },
+      "reconfigure": {
+        "title": "Reagordu DWD Rain Radar",
+        "description": "Ŝanĝu la nomon aŭ la koordinatojn de la loko.",
+        "data": {
+          "name": "Nomo",
+          "coordinates": "Koordinatoj"
+        },
+        "data_description": {
+          "name": "Nomo, sub kiu la loko aperos en Home Assistant.",
+          "coordinates": "Loko, por kiu la integraĵo analizos la radarajn datumojn de DWD."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Nevalida nomo",
+      "invalid_coordinates": "Nevalidaj koordinatoj",
+      "outside_dwd_coverage": "La loko estas ekster la kovra areo de la radaroj de DWD.",
+      "cannot_connect": "Ne eblis konektiĝi al la radarservo de DWD.",
+      "unknown": "Neatendita eraro dum la kontrolo de la radarservo de DWD."
+    },
+    "abort": {
+      "already_configured": "Ĉi tiu loko jam estas agordita.",
+      "reconfigure_successful": "La agordoj estas ĝisdatigitaj."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Elektu grupojn de sensiloj",
+        "description": "Elektu la grupojn por ĉi tiu loko. «Nuna speco de precipitaĵo» montras la analizon de HymecNG apud la tersurfaco. «Precipitaĵoj nun kaj poste» apartenas al la grupo de precipitaĵaj eventoj kaj uzas la prognozon de RV. La sumoj por glitantaj periodoj devenas de RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Grupoj de sensiloj"
+        },
+        "data_description": {
+          "sensor_groups": "Elektu, kiujn grupojn de precipitaĵaj sensiloj krei por ĉi tiu loko."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Intenseco (nun, post 5, 10 kaj 15 min, maksimumo dum la venontaj 2 h)",
+        "event": "Precipitaĵaj eventoj (nun, tempo ĝis la sekvaj precipitaĵoj kaj perspektivo)",
+        "forecast": "Prognozitaj kvantoj (por la venonta horo kaj la venontaj 2 h)",
+        "history": "Kvanto dum la pasinta horo",
+        "rolling": "Sumoj por glitantaj periodoj (pasintaj 2–48 h)",
+        "precipitation_type": "Nuna speco de precipitaĵo (ekzemple pluvo, neĝo aŭ hajlo)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Solvu konflikton inter dosierujoj de radaraj datumoj",
+      "description": "Konflikto inter dosiervojoj malebligas la migrigon de la radaraj datumoj.\n\n{reason}\n\nFaru sekurkopion de la koncernaj dosieroj ekster la dosierujoj de radaraj datumoj. Komparu la erojn en `dwd_rainradar` kaj `.cache/dwd_rainradar` en la agorda dosierujo de Home Assistant. Se la dosieroj enhavas malsamajn datumojn, elektu la version konservendan. Movu la konfliktan eron ekster la dosierujojn de radaraj datumoj. Ambaŭ dosiervojoj devas montri al dosierujoj enhavantaj nur ordinarajn dosierojn kaj subdosierujojn. Home Assistant aŭtomate reprovos la agordon."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Ne eblis migrigi la radarajn datumojn. Kialo: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Kvanto dum la pasinta horo"
+      },
+      "precipitation_last_2h": {
+        "name": "Kvanto dum la pasintaj 2 h"
+      },
+      "precipitation_last_3h": {
+        "name": "Kvanto dum la pasintaj 3 h"
+      },
+      "precipitation_last_6h": {
+        "name": "Kvanto dum la pasintaj 6 h"
+      },
+      "precipitation_last_9h": {
+        "name": "Kvanto dum la pasintaj 9 h"
+      },
+      "precipitation_last_12h": {
+        "name": "Kvanto dum la pasintaj 12 h"
+      },
+      "precipitation_last_24h": {
+        "name": "Kvanto dum la pasintaj 24 h"
+      },
+      "precipitation_last_36h": {
+        "name": "Kvanto dum la pasintaj 36 h"
+      },
+      "precipitation_last_48h": {
+        "name": "Kvanto dum la pasintaj 48 h"
+      },
+      "precipitation_next_1h": {
+        "name": "Kvanto dum la venonta horo"
+      },
+      "precipitation_next_2h": {
+        "name": "Kvanto dum la venontaj 2 h"
+      },
+      "intensity_now": {
+        "name": "Nuna intenseco"
+      },
+      "intensity_in_5min": {
+        "name": "Intenseco post 5 min"
+      },
+      "intensity_in_10min": {
+        "name": "Intenseco post 10 min"
+      },
+      "intensity_in_15min": {
+        "name": "Intenseco post 15 min"
+      },
+      "precipitation_start": {
+        "name": "Tempo ĝis la sekvaj precipitaĵoj"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Maksimuma intenseco dum la venontaj 2 h"
+      },
+      "precipitation_type": {
+        "name": "Nuna speco de precipitaĵo",
+        "state": {
+          "no_precipitation": "Neniuj precipitaĵoj",
+          "unclassified": "Neklasifikita",
+          "drizzle": "Nebulpluvo",
+          "rain": "Pluvo",
+          "freezing_drizzle": "Nebulpluvo frostiĝanta ĉe kontakto",
+          "freezing_rain": "Pluvo frostiĝanta ĉe kontakto",
+          "rain_and_snow": "Pluvo miksita kun neĝo",
+          "snow": "Neĝo",
+          "graupel": "Krupio (mola hajlo)",
+          "small_hail": "Etgrajna hajlo",
+          "large_hail": "Grandgrajna hajlo",
+          "no_precipitation_detected": "Sub la detekta sojlo",
+          "no_precipitation_type": "Neniu speco detektita"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Precipitaĵoj nun kaj poste",
+        "state": {
+          "active": "Precipitaĵoj nun",
+          "expected": "Precipitaĵoj atendataj",
+          "none_expected": "Neniuj precipitaĵoj atendataj"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Precipitaĵoj nun"
+      }
+    }
+  }
+}

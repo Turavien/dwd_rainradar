@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Opsæt DWD Rain Radar",
+        "description": "Angiv lokaliteten og dens navn.",
+        "data": {
+          "name": "Navn",
+          "coordinates": "Koordinater"
+        },
+        "data_description": {
+          "name": "Navnet, som lokaliteten vises med i Home Assistant.",
+          "coordinates": "Lokalitet, som DWD-radardataene vurderes for."
+        }
+      },
+      "sensor_groups": {
+        "title": "Vælg sensorgrupper",
+        "description": "Vælg grupper for denne lokalitet. »Aktuel nedbørstype« viser HymecNG-analysen nær jorden. »Nedbørsudsigt« hører til gruppen for nedbørshændelser og bruger RV-prognosen. De rullende summer kommer fra RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Sensorgrupper"
+        },
+        "data_description": {
+          "sensor_groups": "Bestemmer, hvilke grupper af nedbørssensorer der oprettes for lokaliteten."
+        }
+      },
+      "reconfigure": {
+        "title": "Genkonfigurer DWD Rain Radar",
+        "description": "Skift navn eller koordinater for denne lokalitet.",
+        "data": {
+          "name": "Navn",
+          "coordinates": "Koordinater"
+        },
+        "data_description": {
+          "name": "Navnet, som lokaliteten vises med i Home Assistant.",
+          "coordinates": "Lokalitet, som DWD-radardataene vurderes for."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Ugyldigt navn",
+      "invalid_coordinates": "Ugyldige koordinater",
+      "outside_dwd_coverage": "Lokaliteten ligger uden for DWD-radarens dækningsområde.",
+      "cannot_connect": "Kunne ikke oprette forbindelse til DWD’s radartjeneste.",
+      "unknown": "Uventet fejl under kontrol af DWD’s radartjeneste."
+    },
+    "abort": {
+      "already_configured": "Denne lokalitet er allerede konfigureret.",
+      "reconfigure_successful": "Konfigurationen er opdateret."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vælg sensorgrupper",
+        "description": "Vælg grupper for denne lokalitet. »Aktuel nedbørstype« viser HymecNG-analysen nær jorden. »Nedbørsudsigt« hører til gruppen for nedbørshændelser og bruger RV-prognosen. De rullende summer kommer fra RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Sensorgrupper"
+        },
+        "data_description": {
+          "sensor_groups": "Bestemmer, hvilke grupper af nedbørssensorer der oprettes for lokaliteten."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Intensitet (nu, om 5, 10 og 15 min, maksimum de næste 2 timer)",
+        "event": "Nedbørshændelser (nedbør nu, tid til næste nedbør og udsigt)",
+        "forecast": "Forventede mængder (den næste time og de næste 2 timer)",
+        "history": "Nedbør den seneste time",
+        "rolling": "Rullende summer (de seneste 2–48 timer)",
+        "precipitation_type": "Aktuel nedbørstype (fx regn, sne eller hagl)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Løs en konflikt i radararkivet",
+      "description": "En konflikt mellem stier forhindrer flytning af radararkivet.\n\n{reason}\n\nTag en sikkerhedskopi af de berørte filer uden for arkivmapperne. Sammenlign indholdet af `dwd_rainradar` og `.cache/dwd_rainradar` i Home Assistants konfigurationsmappe. Hvis filernes indhold er forskelligt, skal du vælge den version, du vil beholde. Flyt det element, der er i konflikt, ud af arkivet. Arkivstierne skal være mapper, som kun indeholder almindelige filer og undermapper. Home Assistant forsøger automatisk opsætningen igen."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Radararkivet kunne ikke flyttes: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Nedbør den seneste time"
+      },
+      "precipitation_last_2h": {
+        "name": "Nedbør de seneste 2 t"
+      },
+      "precipitation_last_3h": {
+        "name": "Nedbør de seneste 3 t"
+      },
+      "precipitation_last_6h": {
+        "name": "Nedbør de seneste 6 t"
+      },
+      "precipitation_last_9h": {
+        "name": "Nedbør de seneste 9 t"
+      },
+      "precipitation_last_12h": {
+        "name": "Nedbør de seneste 12 t"
+      },
+      "precipitation_last_24h": {
+        "name": "Nedbør de seneste 24 t"
+      },
+      "precipitation_last_36h": {
+        "name": "Nedbør de seneste 36 t"
+      },
+      "precipitation_last_48h": {
+        "name": "Nedbør de seneste 48 t"
+      },
+      "precipitation_next_1h": {
+        "name": "Nedbør den næste time"
+      },
+      "precipitation_next_2h": {
+        "name": "Nedbør de næste 2 t"
+      },
+      "intensity_now": {
+        "name": "Aktuel intensitet"
+      },
+      "intensity_in_5min": {
+        "name": "Intensitet om 5 min"
+      },
+      "intensity_in_10min": {
+        "name": "Intensitet om 10 min"
+      },
+      "intensity_in_15min": {
+        "name": "Intensitet om 15 min"
+      },
+      "precipitation_start": {
+        "name": "Tid til næste nedbør"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Maksimal intensitet de næste 2 t"
+      },
+      "precipitation_type": {
+        "name": "Aktuel nedbørstype",
+        "state": {
+          "no_precipitation": "Ingen nedbør",
+          "unclassified": "Ikke klassificeret",
+          "drizzle": "Finregn",
+          "rain": "Regn",
+          "freezing_drizzle": "Underafkølet finregn",
+          "freezing_rain": "Underafkølet regn",
+          "rain_and_snow": "Slud",
+          "snow": "Sne",
+          "graupel": "Snehagl",
+          "small_hail": "Små hagl",
+          "large_hail": "Store hagl",
+          "no_precipitation_detected": "Under detektionsgrænsen",
+          "no_precipitation_type": "Ingen nedbørstype"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Nedbørsudsigt",
+        "state": {
+          "active": "Nedbør nu",
+          "expected": "Nedbør forventes",
+          "none_expected": "Ingen nedbør forventes"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Nedbør nu"
+      }
+    }
+  }
+}

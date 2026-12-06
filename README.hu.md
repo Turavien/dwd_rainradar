@@ -1,0 +1,163 @@
+# DWD Rain Radar
+
+[🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
+
+[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![Legújabb kiadás](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
+[![Utolsó commit](https://img.shields.io/github/last-commit/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/commits/main/)
+[![Home Assistant ≥ 2024.12.0](https://img.shields.io/badge/Home%20Assistant-2024.12.0%2B-18BCF2?logo=homeassistant&logoColor=white)](hacs.json)
+[![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
+[![Teszteredmények](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
+
+[![Megnyitás HACS-ban](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+[![Beállítás indítása](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
+
+Mikor érkezik csapadék a kiválasztott helyre, és mennyi hullott az elmúlt 24 órában? A DWD Rain Radar mindkét kérdésre választ ad a Home Assistantban. Ez a független integráció a német nemzeti meteorológiai szolgálat, a Deutscher Wetterdienst (DWD) nyílt radaradatait használja. Minden helyhez egy körülbelül 1 × 1 km-es rácscella tartozik. A letöltött adatokat a helyek közösen használják. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+
+## Telepítés és beállítás
+
+Home Assistant **2024.12.0** vagy újabb verzió, internetkapcsolat a DWD eléréséhez és a radar lefedettségi területén belüli hely szükséges.
+
+1. Nyisd meg a tárolót a HACS gombbal, és töltsd le a **DWD Rain Radar** integrációt. Kézi hozzáadáskor a tároló címe `https://github.com/Turavien/dwd_rainradar`, típusa integráció.
+2. Indítsd újra a Home Assistantot. Nyisd meg a **Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása** menüpontot, és keress rá a **DWD Rain Radar** névre.
+3. Nevezd el a helyet, és válaszd ki a térképen, vagy add meg a koordinátáit. Alapértelmezésben mind a hat érzékelőcsoport ki van jelölve.
+
+Az érzékelőcsoportok módosításához válaszd a hely mellett a **Konfigurálás** (⚙) lehetőséget. A Home Assistant eltávolítja a kikapcsolt csoportok entitásait. A név vagy a koordináták módosításához válaszd a menüben az **Újrakonfigurálás** lehetőséget.
+
+[A cellei kastély a térképen (angolul)](images/en/location.png) · [Csoportválasztás (angolul)](images/en/options.png) · [A helyek áttekintése (angolul)](images/en/integration.png)
+
+## Mit mutatnak az érzékelők?
+
+| DWD-termék | Mit jelent az érték a kiválasztott helyen? |
+| --- | --- |
+| RADOLAN RW | Mért csapadékösszeg mm-ben a legutolsó elérhető órára és legfeljebb 48 órás időszakokra. Minden időszak az utolsó mérés időpontjában végződik. |
+| RADVOR RS | Várható csapadékösszeg mm-ben az elemzés időpontjától számított első egy, illetve két órára. Közzétételkor az első óra egy része már eltelt. |
+| RADVOR RV | Várható intenzitás mm/h-ban az aktuális ötperces időszakra, valamint 5, 10 és 15 perccel későbbre. A maximum és a kilátások a hátralévő időre vonatkoznak, legfeljebb az elemzéstől számított két óráig. |
+| HymecNG | A felszín közelében észlelt csapadékfajta, például szitálás, hó vagy jégeső elemzése. Független az RV-előrejelzéstől. |
+
+Az első csapadékos időszak kezdetéig hátralévő perceket a következő érzékelő mutatja: **A következő csapadékig hátralévő idő**. Csapadék idején az értéke 0. A **Csapadékkilátások** érzékelő akkor is jelzi, hogy hullik-e éppen csapadék, vagy várható-e később, ha a kezdet pontos ideje ismeretlen. A **Nem várható csapadék** állapothoz a teljes hátralévő időszakra megszakítás nélküli, száraz időt jelző adatsor kell.
+
+<details>
+<summary>Mind a 20 entitás érzékelőcsoportonként</summary>
+
+**Csapadék az elmúlt 1 órában**
+
+* Csapadék az elmúlt 1 órában [mm]
+
+**Gördülő csapadékösszegek (az elmúlt 2–48 órára)**
+
+* Csapadék az elmúlt 2 órában [mm]
+* Csapadék az elmúlt 3 órában [mm]
+* Csapadék az elmúlt 6 órában [mm]
+* Csapadék az elmúlt 9 órában [mm]
+* Csapadék az elmúlt 12 órában [mm]
+* Csapadék az elmúlt 24 órában [mm]
+* Csapadék az elmúlt 36 órában [mm]
+* Csapadék az elmúlt 48 órában [mm]
+
+**Várható csapadékösszegek (a következő 1 és 2 órára)**
+
+* Csapadék a következő 1 órában [mm]
+* Csapadék a következő 2 órában [mm]
+
+**Intenzitás (most, 5, 10 és 15 perc múlva, maximum a következő 2 órában)**
+
+* Jelenlegi intenzitás [mm/h]
+* Intenzitás 5 perc múlva [mm/h]
+* Intenzitás 10 perc múlva [mm/h]
+* Intenzitás 15 perc múlva [mm/h]
+* Legnagyobb intenzitás a következő 2 órában [mm/h]
+
+**Jelenlegi csapadékfajta (például eső, hó vagy jégeső)**
+
+* Jelenlegi csapadékfajta
+
+**Csapadékesemények (jelenlegi csapadék, a következő csapadékig hátralévő idő, kilátások)**
+
+* A következő csapadékig hátralévő idő [min]
+* Jelenleg van csapadék (Bináris érzékelő)
+* Csapadékkilátások
+
+![Az érzékelők értékei szitálás közben (angolul)](images/en/entities.png)
+
+</details>
+
+## Vezérlőpult és automatizálások
+
+Kapcsold be a csapadékesemények csoportját. A **Beállítások → Eszközök és szolgáltatások → Entitások** menüpontban másold ki a hely entitásazonosítóit, és használd őket a YAML-példákban szereplők helyett.
+
+### A következő csapadék egy sorban
+
+A vezérlőpulton válaszd a **Kézi** kártyatípust, és illeszd be a teljes YAML-kódot. A kártyán például ezek jelenhetnek meg: **Most**, **15 min múlva**, **Nem várható csapadék**. Ha csak a kezdési idő ismeretlen, a kártya a kilátásokat mutatja.
+
+```yaml
+type: markdown
+title: Csapadék
+content: |-
+  {% set outlook = states('sensor.example_outlook') %}
+  {% set timer = 'sensor.example_next_precipitation_in' %}
+  {% if outlook == 'active' %}
+    Most
+  {% elif outlook == 'none_expected' %}
+    Nem várható csapadék
+  {% elif outlook == 'expected' and is_number(states(timer)) %}
+    {{ states(timer, with_unit=true) }} múlva
+  {% elif outlook == 'expected' %}
+    Csapadék várható
+  {% elif outlook == 'unavailable' %}
+    Nem elérhető
+  {% else %}
+    Ismeretlen
+  {% endif %}
+```
+
+### Csapadékértesítés
+
+Hozz létre egy üres automatizálást, válaszd a **Szerkesztés YAML-ként** lehetőséget, és illeszd be a példát. A perceket ennél az érzékelőnél tartsd meg mértékegységként: **A következő csapadékig hátralévő idő**. Az értesítés akkor érkezik, amikor az idő az 1–15 perces tartományba kerül. Ha rögtön 12 percre ugrik, az üzenetben 12 szerepel. A visszaszámlálás a tartományon belül nem küld újabb értesítést.
+
+```yaml
+alias: DWD Rain Radar – Csapadékértesítés
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set minutes = states('sensor.example_next_precipitation_in') | float(0) %}
+      {{ 0 < minutes <= 15 }}
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Csapadék várható
+      message: >-
+        Körülbelül {{ trigger.to_state.state | int }} perc múlva csapadék várható.
+```
+
+Telefonos értesítéshez a `persistent_notification.create` helyett használd a Companion alkalmazás értesítési műveletét, például a `notify.mobile_app_my_phone` műveletet. [Mobilértesítések](https://companion.home-assistant.io/docs/notifications/notifications-basic/)
+
+Ha vannak ablaknyitás-érzékelőid, cseréld a `message` mezőt az alábbi blokkra, és írd be a saját azonosítóidat. A behúzása egyezzen meg a `title` mezőével. Ha minden ablak zárva van, csak az előrejelzés jelenik meg.
+
+```yaml
+message: >-
+  {% set windows = expand('binary_sensor.kitchen_window', 'binary_sensor.office_window')
+     | selectattr('state', 'eq', 'on') | map(attribute='name') | sort %}
+  Körülbelül {{ trigger.to_state.state | int }} perc múlva csapadék várható.
+  {% if windows %}Nyitott ablakok: {{ windows | join(', ') }}.{% endif %}
+```
+
+Öntözés előtt ellenőrizd a **Csapadék az elmúlt 24 órában** érzékelő értékét. Ha legalább 24 mm hullott, például lerövidítheted az öntözést. Ha a Home Assistant vezérelni tudja az öntözőrendszert, egy automatizálás a **Jelenleg van csapadék** érzékelő alapján szüneteltetheti az öntözést a csapadék kezdetekor. A **Csapadék a következő 1 órában** érzékelővel a várható mennyiséget is megadhatod az értesítésben, mm-ben.
+
+## Frissítés és hibaelhárítás
+
+Az érzékelők kiértékelése 30 másodpercenként történik. A DWD általában ötpercenként teszi közzé az RV, RS és HymecNG, tízpercenként pedig az RW adatait. Az integráció figyelembe veszi a közzétételi késést. Minden frissítéskor az összes hely ugyanazokat az egyes radartermékekhez letöltött adatokat használja.
+
+* **Sikertelen beállítás.** Ellenőrizd a radarlefedettséget és az `opendata.dwd.de` elérhetőségét.
+* **Hiányzó vagy elérhetetlen csoport.** Ellenőrizd a beállításokat. Az RW adatai 39 perc, az RS, RV és HymecNG adatai 13 perc után elavulnak. Az érintett érzékelők elérhetetlenné válnak. Az integráció letölthető diagnosztikája tartalmazza az adatok korát és a hibákat. A hely neve és koordinátái kimaradnak.
+* **Ismeretlen 24 vagy 48 órás összeg.** A hiányzó órák adatai a háttérben töltődnek le. Az összeg csak akkor jelenik meg, ha az időszak minden órájáról van adat, száraz időben is.
+* **A fajta és az intenzitás látszólag eltér.** A HymecNG és az RV különböző adatokat használ. Ha a HymecNG értéke a küszöb alatt van, és az aktuális, érvényes RV-időszak száraz, a kijelzett állapot **Nincs csapadékfajta**. Más küszöb alatti esetekben **Az érzékelési küszöb alatt** jelenik meg. A **Nincs csapadék** a HymecNG önálló, kifejezett besorolása.
+* **Archívumütközés.** A **Beállítások → Rendszer → Javítások** menüpontban találod az érintett elérési utakat és az adatkönyvtár áthelyezésének lépéseit.
+
+A helyet az integráció bejegyzésének menüjében távolíthatod el. Az utolsó hely eltávolítása után törölhető a Home Assistant konfigurációs könyvtárából a `.cache/dwd_rainradar` nevű, radaradatokat tartalmazó könyvtár.
+
+## Forrás és licenc
+
+Az adatokat a Deutscher Wetterdienst (DWD) szolgáltatja. A projekt Hoffmann77 **DWD Precipitation** projektjén alapul. Turavien 2026 óta jelentősen átdolgozta a származtatott fájlokat és ezt a README-t. A projekt Apache 2.0 licenc alatt érhető el, és megőrzi a korábbi wradlib-összetevők MIT licencközleményét. [Eredeti projekt](https://github.com/Hoffmann77/ha-dwd-precipitation) · [Apache 2.0](LICENSE) · [A wradlib licencközleménye](custom_components/dwd_rainradar/radar/LICENSE.txt)
+
+[Hiba bejelentése vagy fejlesztési javaslat küldése](https://github.com/Turavien/dwd_rainradar/issues) · [Tesztadatok és teljesítménymérések](tests/fixtures/dwd/README.md)

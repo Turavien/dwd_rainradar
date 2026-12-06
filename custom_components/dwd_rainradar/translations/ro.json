@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurează DWD Rain Radar",
+        "description": "Stabilește locația și numele acesteia.",
+        "data": {
+          "name": "Nume",
+          "coordinates": "Coordonate"
+        },
+        "data_description": {
+          "name": "Numele sub care apare locația în Home Assistant.",
+          "coordinates": "Locația pentru care se evaluează datele radar ale DWD."
+        }
+      },
+      "sensor_groups": {
+        "title": "Selectează grupurile de senzori",
+        "description": "Alege grupurile pentru această locație. „Tipul actual de precipitații” prezintă analiza HymecNG din apropierea solului. „Estimarea apariției precipitațiilor” aparține grupului de evenimente de precipitații și folosește prognoza RV. Cantitățile pe intervale mobile sunt calculate din datele RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Grupuri de senzori"
+        },
+        "data_description": {
+          "sensor_groups": "Stabilește ce grupuri de senzori de precipitații se creează pentru această locație."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurează DWD Rain Radar",
+        "description": "Schimbă numele sau coordonatele acestei locații.",
+        "data": {
+          "name": "Nume",
+          "coordinates": "Coordonate"
+        },
+        "data_description": {
+          "name": "Numele sub care apare locația în Home Assistant.",
+          "coordinates": "Locația pentru care se evaluează datele radar ale DWD."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Nume nevalid",
+      "invalid_coordinates": "Coordonate nevalide",
+      "outside_dwd_coverage": "Locația este în afara ariei de acoperire a radarului DWD.",
+      "cannot_connect": "Conectarea la serviciul radar al DWD a eșuat.",
+      "unknown": "Eroare neașteptată la verificarea serviciului radar al DWD."
+    },
+    "abort": {
+      "already_configured": "Această locație este deja configurată.",
+      "reconfigure_successful": "Configurarea a fost actualizată."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Selectează grupurile de senzori",
+        "description": "Alege grupurile pentru această locație. „Tipul actual de precipitații” prezintă analiza HymecNG din apropierea solului. „Estimarea apariției precipitațiilor” aparține grupului de evenimente de precipitații și folosește prognoza RV. Cantitățile pe intervale mobile sunt calculate din datele RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Grupuri de senzori"
+        },
+        "data_description": {
+          "sensor_groups": "Stabilește ce grupuri de senzori de precipitații se creează pentru această locație."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Intensitate (acum, peste 5, 10 și 15 min, maximă în următoarele 2 h)",
+        "event": "Evenimente de precipitații (precipitații în curs, timpul până la următoarele precipitații și estimarea apariției lor)",
+        "forecast": "Cantități prognozate (pentru următoarea oră și pentru următoarele 2 h)",
+        "history": "Cantitate în ultima oră",
+        "rolling": "Cantități pe intervale mobile (ultimele 2–48 h)",
+        "precipitation_type": "Tipul actual de precipitații (de exemplu ploaie, ninsoare sau grindină)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Rezolvă un conflict în arhiva radar",
+      "description": "Un conflict între căi împiedică migrarea arhivei radar.\n\n{reason}\n\nSalvează o copie de siguranță a fișierelor afectate în afara directoarelor arhivei. Compară elementele din `dwd_rainradar` și `.cache/dwd_rainradar` din directorul de configurare Home Assistant. Dacă fișierele au conținut diferit, alege versiunea pe care dorești să o păstrezi. Mută elementul aflat în conflict în afara arhivei. Căile arhivei trebuie să indice directoare care conțin numai fișiere obișnuite și subdirectoare. Home Assistant va reîncerca automat configurarea."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Nu s-a putut migra arhiva radar: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Cantitate în ultima oră"
+      },
+      "precipitation_last_2h": {
+        "name": "Cantitate în ultimele 2 h"
+      },
+      "precipitation_last_3h": {
+        "name": "Cantitate în ultimele 3 h"
+      },
+      "precipitation_last_6h": {
+        "name": "Cantitate în ultimele 6 h"
+      },
+      "precipitation_last_9h": {
+        "name": "Cantitate în ultimele 9 h"
+      },
+      "precipitation_last_12h": {
+        "name": "Cantitate în ultimele 12 h"
+      },
+      "precipitation_last_24h": {
+        "name": "Cantitate în ultimele 24 h"
+      },
+      "precipitation_last_36h": {
+        "name": "Cantitate în ultimele 36 h"
+      },
+      "precipitation_last_48h": {
+        "name": "Cantitate în ultimele 48 h"
+      },
+      "precipitation_next_1h": {
+        "name": "Cantitate în următoarea oră"
+      },
+      "precipitation_next_2h": {
+        "name": "Cantitate în următoarele 2 h"
+      },
+      "intensity_now": {
+        "name": "Intensitate actuală"
+      },
+      "intensity_in_5min": {
+        "name": "Intensitate peste 5 min"
+      },
+      "intensity_in_10min": {
+        "name": "Intensitate peste 10 min"
+      },
+      "intensity_in_15min": {
+        "name": "Intensitate peste 15 min"
+      },
+      "precipitation_start": {
+        "name": "Timp până la următoarele precipitații"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Intensitate maximă în următoarele 2 h"
+      },
+      "precipitation_type": {
+        "name": "Tipul actual de precipitații",
+        "state": {
+          "no_precipitation": "Fără precipitații",
+          "unclassified": "Neclasificat",
+          "drizzle": "Burniță",
+          "rain": "Ploaie",
+          "freezing_drizzle": "Burniță care îngheață la contact",
+          "freezing_rain": "Ploaie care îngheață la contact",
+          "rain_and_snow": "Lapoviță",
+          "snow": "Ninsoare",
+          "graupel": "Măzăriche moale",
+          "small_hail": "Grindină de dimensiuni mici",
+          "large_hail": "Grindină de dimensiuni mari",
+          "no_precipitation_detected": "Sub pragul de detecție",
+          "no_precipitation_type": "Niciun tip de precipitații"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Estimarea apariției precipitațiilor",
+        "state": {
+          "active": "Precipitații în curs",
+          "expected": "Se așteaptă precipitații",
+          "none_expected": "Nu se așteaptă precipitații"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Precipitații în curs"
+      }
+    }
+  }
+}

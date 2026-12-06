@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Postavite DWD Rain Radar",
+        "description": "Odredite lokaciju i njezin naziv.",
+        "data": {
+          "name": "Naziv",
+          "coordinates": "Koordinate"
+        },
+        "data_description": {
+          "name": "Naziv pod kojim se lokacija prikazuje u sustavu Home Assistant.",
+          "coordinates": "Lokacija za koju se obrađuju radarski podaci DWD-a."
+        }
+      },
+      "sensor_groups": {
+        "title": "Odaberite skupine senzora",
+        "description": "Odaberite skupine za ovu lokaciju. „Trenutačna vrsta oborine” prikazuje analizu proizvoda HymecNG pri tlu. Senzor „Izgledi za oborinu” pripada skupini događaja oborine i koristi prognozu RV. Količine u pomičnim razdobljima izračunavaju se iz podataka RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Skupine senzora"
+        },
+        "data_description": {
+          "sensor_groups": "Određuje koje se skupine senzora oborine stvaraju za lokaciju."
+        }
+      },
+      "reconfigure": {
+        "title": "Ponovno konfigurirajte DWD Rain Radar",
+        "description": "Promijenite naziv ili koordinate ove lokacije.",
+        "data": {
+          "name": "Naziv",
+          "coordinates": "Koordinate"
+        },
+        "data_description": {
+          "name": "Naziv pod kojim se lokacija prikazuje u sustavu Home Assistant.",
+          "coordinates": "Lokacija za koju se obrađuju radarski podaci DWD-a."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Neispravan naziv",
+      "invalid_coordinates": "Neispravne koordinate",
+      "outside_dwd_coverage": "Lokacija je izvan područja pokrivenosti radara DWD-a.",
+      "cannot_connect": "Povezivanje s radarskom uslugom DWD-a nije uspjelo.",
+      "unknown": "Neočekivana pogreška pri provjeri radarske usluge DWD-a."
+    },
+    "abort": {
+      "already_configured": "Ova lokacija već je postavljena.",
+      "reconfigure_successful": "Konfiguracija je ažurirana."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Odaberite skupine senzora",
+        "description": "Odaberite skupine za ovu lokaciju. „Trenutačna vrsta oborine” prikazuje analizu proizvoda HymecNG pri tlu. Senzor „Izgledi za oborinu” pripada skupini događaja oborine i koristi prognozu RV. Količine u pomičnim razdobljima izračunavaju se iz podataka RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Skupine senzora"
+        },
+        "data_description": {
+          "sensor_groups": "Određuje koje se skupine senzora oborine stvaraju za lokaciju."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Intenzitet (sada, za 5, 10 i 15 min, najveći u sljedeća 2 h)",
+        "event": "Događaji oborine (oborina sada, vrijeme do sljedeće oborine i izgledi)",
+        "forecast": "Prognozirane količine (za sljedeći sat i za sljedeća 2 h)",
+        "history": "Količina oborine u proteklom satu",
+        "rolling": "Količine u pomičnim razdobljima (posljednjih 2–48 h)",
+        "precipitation_type": "Trenutačna vrsta oborine (npr. kiša, snijeg ili tuča)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Riješite sukob u radarskoj arhivi",
+      "description": "Sukob putanja onemogućuje premještanje radarske arhive.\n\n{reason}\n\nSpremite sigurnosnu kopiju zahvaćenih datoteka izvan direktorija arhive. Usporedite stavke u `dwd_rainradar` i `.cache/dwd_rainradar` u konfiguracijskom direktoriju sustava Home Assistant. Ako se sadržaj datoteka razlikuje, odaberite verziju koju želite zadržati. Premjestite stavku koja uzrokuje sukob izvan arhive. Putanje arhive moraju voditi do direktorija koji sadrže samo obične datoteke i poddirektorije. Home Assistant automatski će ponoviti postavljanje."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Radarsku arhivu nije moguće premjestiti: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Količina oborine u proteklom satu"
+      },
+      "precipitation_last_2h": {
+        "name": "Količina oborine u protekla 2 sata"
+      },
+      "precipitation_last_3h": {
+        "name": "Količina oborine u protekla 3 sata"
+      },
+      "precipitation_last_6h": {
+        "name": "Količina oborine u proteklih 6 h"
+      },
+      "precipitation_last_9h": {
+        "name": "Količina oborine u proteklih 9 h"
+      },
+      "precipitation_last_12h": {
+        "name": "Količina oborine u proteklih 12 h"
+      },
+      "precipitation_last_24h": {
+        "name": "Količina oborine u proteklih 24 h"
+      },
+      "precipitation_last_36h": {
+        "name": "Količina oborine u proteklih 36 h"
+      },
+      "precipitation_last_48h": {
+        "name": "Količina oborine u proteklih 48 h"
+      },
+      "precipitation_next_1h": {
+        "name": "Količina oborine u sljedećem satu"
+      },
+      "precipitation_next_2h": {
+        "name": "Količina oborine u sljedeća 2 sata"
+      },
+      "intensity_now": {
+        "name": "Trenutačni intenzitet"
+      },
+      "intensity_in_5min": {
+        "name": "Intenzitet za 5 min"
+      },
+      "intensity_in_10min": {
+        "name": "Intenzitet za 10 min"
+      },
+      "intensity_in_15min": {
+        "name": "Intenzitet za 15 min"
+      },
+      "precipitation_start": {
+        "name": "Vrijeme do sljedeće oborine"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Najveći intenzitet u sljedeća 2 h"
+      },
+      "precipitation_type": {
+        "name": "Trenutačna vrsta oborine",
+        "state": {
+          "no_precipitation": "Bez oborine",
+          "unclassified": "Nerazvrstano",
+          "drizzle": "Rosulja",
+          "rain": "Kiša",
+          "freezing_drizzle": "Rosulja koja se smrzava pri dodiru",
+          "freezing_rain": "Kiša koja se smrzava pri dodiru",
+          "rain_and_snow": "Kiša i snijeg",
+          "snow": "Snijeg",
+          "graupel": "Solika",
+          "small_hail": "Sitna tuča",
+          "large_hail": "Krupna tuča",
+          "no_precipitation_detected": "Ispod praga detekcije",
+          "no_precipitation_type": "Nema vrste oborine"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Izgledi za oborinu",
+        "state": {
+          "active": "Oborina sada",
+          "expected": "Očekuje se oborina",
+          "none_expected": "Ne očekuje se oborina"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Oborina sada"
+      }
+    }
+  }
+}

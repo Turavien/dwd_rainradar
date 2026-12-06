@@ -1,0 +1,175 @@
+{
+  "title": "DWD Rain Radar",
+  "config": {
+    "step": {
+      "user": {
+        "title": "DWD Rain Radar instellen",
+        "description": "Stel de locatie en de naam in.",
+        "data": {
+          "name": "Naam",
+          "coordinates": "Coördinaten"
+        },
+        "data_description": {
+          "name": "Naam waaronder de locatie in Home Assistant wordt weergegeven.",
+          "coordinates": "Locatie waarvoor de radargegevens van DWD worden verwerkt."
+        }
+      },
+      "sensor_groups": {
+        "title": "Sensorgroepen selecteren",
+        "description": "Kies de groepen voor deze locatie. ‘Huidige neerslagsoort’ toont de HymecNG-analyse dicht bij de grond. ‘Neerslagverwachting’ hoort bij de groep neerslaggebeurtenissen en gebruikt de RV-verwachting. De voortschrijdende neerslagsommen komen van RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Sensorgroepen"
+        },
+        "data_description": {
+          "sensor_groups": "Bepaalt welke groepen neerslagsensoren voor deze locatie worden aangemaakt."
+        }
+      },
+      "reconfigure": {
+        "title": "DWD Rain Radar opnieuw configureren",
+        "description": "Wijzig de naam of de coördinaten van deze locatie.",
+        "data": {
+          "name": "Naam",
+          "coordinates": "Coördinaten"
+        },
+        "data_description": {
+          "name": "Naam waaronder de locatie in Home Assistant wordt weergegeven.",
+          "coordinates": "Locatie waarvoor de radargegevens van DWD worden verwerkt."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Ongeldige naam",
+      "invalid_coordinates": "Ongeldige coördinaten",
+      "outside_dwd_coverage": "De locatie ligt buiten het bereik van de DWD-radar.",
+      "cannot_connect": "Verbinding met de radardienst van DWD mislukt.",
+      "unknown": "Onverwachte fout bij het controleren van de radardienst van DWD."
+    },
+    "abort": {
+      "already_configured": "Deze locatie is al ingesteld.",
+      "reconfigure_successful": "Configuratie bijgewerkt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sensorgroepen selecteren",
+        "description": "Kies de groepen voor deze locatie. ‘Huidige neerslagsoort’ toont de HymecNG-analyse dicht bij de grond. ‘Neerslagverwachting’ hoort bij de groep neerslaggebeurtenissen en gebruikt de RV-verwachting. De voortschrijdende neerslagsommen komen van RADOLAN RW.",
+        "data": {
+          "sensor_groups": "Sensorgroepen"
+        },
+        "data_description": {
+          "sensor_groups": "Bepaalt welke groepen neerslagsensoren voor deze locatie worden aangemaakt."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sensor_groups": {
+      "options": {
+        "current": "Intensiteit (nu, over 5, 10 en 15 min, maximum komende 2 uur)",
+        "event": "Neerslaggebeurtenissen (neerslag nu, tijd tot de volgende neerslag en verwachting)",
+        "forecast": "Verwachte neerslagsommen (komend uur en komende 2 uur)",
+        "history": "Neerslagsom afgelopen uur",
+        "rolling": "Voortschrijdende neerslagsommen (afgelopen 2–48 uur)",
+        "precipitation_type": "Huidige neerslagsoort (bijvoorbeeld regen, sneeuw of hagel)"
+      }
+    }
+  },
+  "issues": {
+    "archive_migration_conflict": {
+      "title": "Een conflict in het radararchief oplossen",
+      "description": "Een conflict tussen paden verhindert de migratie van het radararchief.\n\n{reason}\n\nMaak een back-up van de betrokken bestanden buiten de archiefmappen. Vergelijk de inhoud van `dwd_rainradar` en `.cache/dwd_rainradar` in de configuratiemap van Home Assistant. Als bestanden van elkaar verschillen, kies dan de versie die je wilt bewaren. Verplaats het conflicterende item naar buiten het archief. De archiefpaden moeten mappen zijn die alleen gewone bestanden en submappen bevatten. Home Assistant probeert de integratie automatisch opnieuw in te stellen."
+    }
+  },
+  "exceptions": {
+    "archive_migration_failed": {
+      "message": "Het radararchief kon niet worden gemigreerd: {reason}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "precipitation_last_1h": {
+        "name": "Neerslagsom afgelopen uur"
+      },
+      "precipitation_last_2h": {
+        "name": "Neerslagsom afgelopen 2 uur"
+      },
+      "precipitation_last_3h": {
+        "name": "Neerslagsom afgelopen 3 uur"
+      },
+      "precipitation_last_6h": {
+        "name": "Neerslagsom afgelopen 6 uur"
+      },
+      "precipitation_last_9h": {
+        "name": "Neerslagsom afgelopen 9 uur"
+      },
+      "precipitation_last_12h": {
+        "name": "Neerslagsom afgelopen 12 uur"
+      },
+      "precipitation_last_24h": {
+        "name": "Neerslagsom afgelopen 24 uur"
+      },
+      "precipitation_last_36h": {
+        "name": "Neerslagsom afgelopen 36 uur"
+      },
+      "precipitation_last_48h": {
+        "name": "Neerslagsom afgelopen 48 uur"
+      },
+      "precipitation_next_1h": {
+        "name": "Neerslagsom komend uur"
+      },
+      "precipitation_next_2h": {
+        "name": "Neerslagsom komende 2 uur"
+      },
+      "intensity_now": {
+        "name": "Huidige intensiteit"
+      },
+      "intensity_in_5min": {
+        "name": "Intensiteit over 5 min"
+      },
+      "intensity_in_10min": {
+        "name": "Intensiteit over 10 min"
+      },
+      "intensity_in_15min": {
+        "name": "Intensiteit over 15 min"
+      },
+      "precipitation_start": {
+        "name": "Tijd tot de volgende neerslag"
+      },
+      "maximum_precipitation_intensity": {
+        "name": "Maximale intensiteit komende 2 uur"
+      },
+      "precipitation_type": {
+        "name": "Huidige neerslagsoort",
+        "state": {
+          "no_precipitation": "Geen neerslag",
+          "unclassified": "Niet geclassificeerd",
+          "drizzle": "Motregen",
+          "rain": "Regen",
+          "freezing_drizzle": "Onderkoelde motregen",
+          "freezing_rain": "Onderkoelde regen",
+          "rain_and_snow": "Regen en sneeuw",
+          "snow": "Sneeuw",
+          "graupel": "Korrelsneeuw",
+          "small_hail": "Kleine hagelstenen",
+          "large_hail": "Grote hagelstenen",
+          "no_precipitation_detected": "Onder de detectiegrens",
+          "no_precipitation_type": "Geen neerslagsoort"
+        }
+      },
+      "precipitation_outlook": {
+        "name": "Neerslagverwachting",
+        "state": {
+          "active": "Neerslag nu",
+          "expected": "Neerslag verwacht",
+          "none_expected": "Geen neerslag verwacht"
+        }
+      }
+    },
+    "binary_sensor": {
+      "precipitation_active": {
+        "name": "Neerslag nu"
+      }
+    }
+  }
+}
