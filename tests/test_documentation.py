@@ -35,6 +35,21 @@ def test_readme_and_translation_languages_match():
         assert sorted(links) == sorted(expected_links), path.name
 
 
+def test_readme_screenshots_match_languages():
+    """Require both localized screenshots and no obsolete PNG references."""
+    expected = set()
+    for path in READMES:
+        language = "en" if path.name == "README.md" else path.name.split(".")[1]
+        screenshots = {f"images/{language}/{name}.png" for name in ("options", "entities")}
+        references = re.findall(r"\]\((images/[^)\s]+\.png)\)", path.read_text(encoding="utf-8"))
+        assert sorted(references) == sorted(screenshots), path.name
+        for screenshot in screenshots:
+            assert (ROOT / screenshot).is_file(), screenshot
+        expected.update(screenshots)
+    actual = {path.relative_to(ROOT).as_posix() for path in (ROOT / "images").rglob("*.png")}
+    assert actual == expected
+
+
 @pytest.mark.parametrize("language", sorted(path.stem for path in TRANSLATIONS.glob("*.json")))
 def test_translation_and_documented_entity_names(language):
     baseline = json.loads((TRANSLATIONS / "en.json").read_text())

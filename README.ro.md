@@ -24,7 +24,7 @@ Ai nevoie de Home Assistant **2024.12.0** sau mai recent, acces la DWD prin inte
 
 Pentru a modifica grupurile de senzori, alege **Configurare** (⚙) în dreptul locației. Home Assistant elimină entitățile grupurilor deselectate. Pentru a schimba numele sau coordonatele, alege **Reconfigurare** (**Reconfigure** în 2024.12.0) din meniu.
 
-[Castelul Celle pe hartă (în engleză)](images/en/location.png) · [Alegerea grupurilor (în engleză)](images/en/options.png) · [Lista locațiilor (în engleză)](images/en/integration.png)
+[Alegerea grupurilor de senzori](images/ro/options.png)
 
 ## Ce arată senzorii?
 
@@ -78,7 +78,7 @@ Pentru a modifica grupurile de senzori, alege **Configurare** (⚙) în dreptul 
 * Precipitații în curs (Senzor binar)
 * Estimarea apariției precipitațiilor
 
-![Valorile senzorilor în timpul burniței (în engleză)](images/en/entities.png)
+![Valorile senzorilor pentru o locație](images/ro/entities.png)
 
 </details>
 

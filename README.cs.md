@@ -24,7 +24,7 @@ Potřebujete Home Assistant **2024.12.0** nebo novější, přístup k DWD přes
 
 Skupiny senzorů změníte volbou **Nastavit** (⚙) u daného místa. Home Assistant odstraní entity skupin, jejichž výběr zrušíte. Pro změnu názvu nebo souřadnic vyberte v nabídce **Přenastavit**.
 
-[Zámek Celle na mapě (anglicky)](images/en/location.png) · [Výběr skupin (anglicky)](images/en/options.png) · [Přehled míst (anglicky)](images/en/integration.png)
+[Výběr skupin senzorů](images/cs/options.png)
 
 ## Co ukazují senzory?
 
@@ -78,7 +78,7 @@ Skupiny senzorů změníte volbou **Nastavit** (⚙) u daného místa. Home Assi
 * Srážky nyní (Binární senzor)
 * Výhled srážek
 
-![Údaje senzorů při mrholení (anglicky)](images/en/entities.png)
+![Údaje senzorů pro jedno místo](images/cs/entities.png)
 
 </details>
 

@@ -24,7 +24,7 @@ Du behöver Home Assistant **2024.12.0** eller senare, internetåtkomst till DWD
 
 Välj **Konfigurera** (⚙) vid platsen för att ändra sensorgrupperna. Home Assistant tar bort entiteter för grupper som du väljer bort. Välj **Konfigurera om** i menyn för att ändra namn eller koordinater.
 
-[Slottet i Celle på kartan (engelska)](images/en/location.png) · [Val av sensorgrupper (engelska)](images/en/options.png) · [Översikt över platser (engelska)](images/en/integration.png)
+[Val av sensorgrupper](images/sv/options.png)
 
 ## Vad visar sensorerna?
 
@@ -78,7 +78,7 @@ Välj **Konfigurera** (⚙) vid platsen för att ändra sensorgrupperna. Home As
 * Nederbörd nu (Binär sensor)
 * Nederbördsutsikter
 
-![Sensorer på en plats med duggregn (engelska)](images/en/entities.png)
+![Sensorvärden för en plats](images/sv/entities.png)
 
 </details>
 

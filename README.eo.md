@@ -24,7 +24,7 @@ Vi bezonas Home Assistant **2024.12.0** aŭ pli novan version, retaliron al DWD 
 
 Por ŝanĝi la grupojn, elektu **Configure** (⚙) ĉe la loko. Home Assistant forigas la entojn de la grupoj, kies elekton vi nuligas. Por ŝanĝi la nomon aŭ la koordinatojn, elektu **Reconfigure**.
 
-[La kastelo de Celle sur la mapo (angle)](images/en/location.png) · [Elekto de sensilgrupoj (angle)](images/en/options.png) · [Superrigardo de pluraj lokoj (angle)](images/en/integration.png)
+[Elekto de sensilgrupoj](images/eo/options.png)
 
 ## Kion montras la sensiloj?
 
@@ -38,7 +38,7 @@ Por ŝanĝi la grupojn, elektu **Configure** (⚙) ĉe la loko. Home Assistant f
 **Tempo ĝis la sekvaj precipitaĵoj** montras la minutojn ĝis la unua intervalo kun precipitaĵoj. Dum jam falas precipitaĵoj, ĝi montras `0`. La sensilo **Precipitaĵoj nun kaj poste** povas indiki venontajn precipitaĵojn eĉ kiam mankas datumoj por determini la precizan komencon. **Neniuj precipitaĵoj atendataj** aperas nur se la datumoj indikas sekan veteron por ĉiu intervalo ĝis la fino de la prognozo.
 
 <details>
-<summary>Ĉiuj 20 entoj laŭ sensilgrupo, kun ekzemplo dum nebulpluvo</summary>
+<summary>Ĉiuj 20 entoj laŭ sensilgrupo, kun ekzempla vido</summary>
 
 **Kvanto dum la pasinta horo**
 
@@ -78,7 +78,7 @@ Por ŝanĝi la grupojn, elektu **Configure** (⚙) ĉe la loko. Home Assistant f
 * Precipitaĵoj nun (duuma sensilo)
 * Precipitaĵoj nun kaj poste
 
-![Sensiloj por unu loko dum nebulpluvo (angle)](images/en/entities.png)
+![Sensiloj por unu loko](images/eo/entities.png)
 
 </details>
 

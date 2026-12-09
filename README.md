@@ -24,7 +24,7 @@ You need Home Assistant **2024.12.0** or later, internet access to DWD and a loc
 
 Choose **Configure** (⚙) for the location to change its sensor groups. Home Assistant removes the entities for groups you deselect. Choose **Reconfigure** to change the name or coordinates.
 
-[Selecting Celle Castle on the map](images/en/location.png) · [Choosing sensor groups](images/en/options.png) · [Integration overview with multiple locations](images/en/integration.png)
+[Choosing sensor groups](images/en/options.png)
 
 ## What do the sensors tell me?
 
@@ -38,7 +38,7 @@ Choose **Configure** (⚙) for the location to change its sensor groups. Home As
 **Next precipitation in** counts the minutes until the first wet interval and reads `0` during precipitation. **Outlook** shows whether precipitation is active or expected. Even when a gap makes the start time uncertain, it can indicate precipitation later on. **No precipitation expected** requires continuous dry coverage to the end of the forecast.
 
 <details>
-<summary>All 20 entities by sensor group, with an example showing drizzle</summary>
+<summary>All 20 entities by sensor group, with an example view</summary>
 
 **Amount last 1 h**
 
@@ -78,7 +78,7 @@ Choose **Configure** (⚙) for the location to change its sensor groups. Home As
 * Precipitation now (binary sensor)
 * Outlook
 
-![Sensors for one location during drizzle, including forecast amounts, intensity and outlook](images/en/entities.png)
+![Sensors for one location, including precipitation amounts, intensity and outlook](images/en/entities.png)
 
 </details>
 
@@ -151,7 +151,7 @@ The sensors are evaluated every 30 seconds. DWD normally publishes RV, RS and Hy
 * **Setup fails.** Check that the location is within DWD radar coverage and that Home Assistant can reach `opendata.dwd.de`.
 * **A sensor group is missing or unavailable.** Check the location’s options first. Data older than 39 minutes for RW or 13 minutes for RS, RV and HymecNG is stale. The affected sensors become *unavailable*. Download diagnostics from the integration entry to see product age and errors. The location name and coordinates are omitted.
 * **The 24- or 48-hour amount is unknown.** The integration downloads missing hours in the background. A total appears once the entire period has data. An unknown total is possible even in dry weather.
-* **Precipitation type and intensity seem to disagree.** HymecNG and RV use different data. When the type is below the detection threshold and the current RV interval is dry, the sensor shows *No precipitation type*. Otherwise a below-threshold reading shows *Below detection threshold*. *No precipitation* is an explicit HymecNG classification.
+* **Precipitation type and intensity seem to disagree.** HymecNG and RV use different data. When the HymecNG reading is below the detection threshold and the current RV interval is dry and based on fresh RV data, the sensor shows *No precipitation type*. Otherwise a below-threshold reading shows *Below detection threshold*. *No precipitation* is an explicit HymecNG classification.
 * **Home Assistant reports an archive conflict.** Open **Settings → System → Repairs** for the affected paths and instructions on migrating the locally stored radar data.
 
 To remove a location, delete it from its integration entry menu. Once the last location has been removed, you can delete the local radar data folder `.cache/dwd_rainradar` in the Home Assistant configuration directory.

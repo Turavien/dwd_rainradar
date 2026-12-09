@@ -24,7 +24,7 @@ Il faut Home Assistant **2024.12.0** ou une version ultérieure, un accès Inter
 
 Pour choisir les groupes de capteurs, sélectionnez **Configurer** (⚙) pour l’emplacement. Home Assistant supprime les entités des groupes désélectionnés. Pour modifier le nom ou les coordonnées, choisissez **Reconfigurer** dans le menu.
 
-[Emplacement du château de Celle (en anglais)](images/en/location.png) · [Choix des groupes (en anglais)](images/en/options.png) · [Vue d’ensemble (en anglais)](images/en/integration.png)
+[Choix des groupes de capteurs](images/fr/options.png)
 
 ## Que mesurent les capteurs ?
 
@@ -78,7 +78,7 @@ Le capteur **Délai avant les prochaines précipitations** compte les minutes ju
 * Précipitations en cours (Capteur binaire)
 * Tendance
 
-![Capteurs d’un emplacement pendant un épisode de bruine (en anglais)](images/en/entities.png)
+![Valeurs des capteurs pour un emplacement](images/fr/entities.png)
 
 </details>
 
@@ -151,7 +151,7 @@ Les capteurs sont évalués toutes les 30 secondes. Le DWD publie généralement
 * **Échec de la configuration.** Vérifiez la couverture radar et l’accès à `opendata.dwd.de`.
 * **Groupe absent ou indisponible.** Vérifiez les options. Les données de plus de 39 min pour RW ou 13 min pour RS, RV et HymecNG sont périmées. Les capteurs concernés deviennent indisponibles. Téléchargez le diagnostic depuis l’intégration pour consulter l’âge des données et les erreurs. Le nom et les coordonnées de l’emplacement y sont omis.
 * **Cumul sur 24 ou 48 h inconnu.** Les heures manquantes sont téléchargées en arrière-plan. Le cumul ne s’affiche qu’une fois toutes les heures disponibles, même par temps sec.
-* **Type et intensité différents.** HymecNG et RV sont indépendants. Sous le seuil de détection de HymecNG, un intervalle RV actuel et sec donne **Aucun type de précipitations**. Dans les autres cas, le capteur indique **Sous le seuil de détection**. L’état **Aucune précipitation** est une classification explicite de HymecNG.
+* **Type et intensité différents.** HymecNG et RV sont indépendants. Lorsque la valeur de HymecNG est sous le seuil de détection et que l’intervalle RV actuel est sec et repose sur des données RV encore valides, le capteur affiche **Aucun type de précipitations**. Dans les autres cas où la valeur de HymecNG est sous le seuil, il affiche **Sous le seuil de détection**. L’état **Aucune précipitation** est une classification explicite de HymecNG.
 * **Conflit d’archives.** Ouvrez **Paramètres → Système → Corrections** pour trouver les chemins concernés et les consignes de migration.
 
 Supprimez l’emplacement depuis le menu de l’intégration. Après la suppression du dernier emplacement, vous pouvez effacer le dossier de données radar `.cache/dwd_rainradar` du répertoire de configuration de Home Assistant.

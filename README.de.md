@@ -24,7 +24,7 @@ Du brauchst Home Assistant ab **2024.12.0**, Internetzugang zum DWD und einen St
 
 Über **Konfigurieren** (⚙) am Standort kannst du Sensorgruppen an- oder abwählen. Home Assistant entfernt die Entitäten abgewählter Gruppen. Über **Neu konfigurieren** änderst du den Namen oder die Koordinaten.
 
-[Standortwahl am Beispiel des Celler Schlosses](images/de/location.png) · [Sensorgruppen auswählen](images/de/options.png) · [Integrationsübersicht mit mehreren Standorten](images/de/integration.png)
+[Sensorgruppen auswählen](images/de/options.png)
 
 ## Was zeigen die Sensoren?
 
@@ -38,7 +38,7 @@ Du brauchst Home Assistant ab **2024.12.0**, Internetzugang zum DWD und einen St
 **Nächster Niederschlag in** zählt die Minuten bis zum ersten nassen Intervall und zeigt bei laufendem Niederschlag `0`. **Ausblick** zeigt, ob Niederschlag gerade fällt oder später erwartet wird. Das ist auch dann möglich, wenn wegen einer Datenlücke der genaue Beginn offen ist. **Kein Niederschlag erwartet** erscheint nur, wenn der verbleibende Vorhersagezeitraum lückenlos trocken ist.
 
 <details>
-<summary>Alle 20 Entitäten nach Sensorgruppe und ein Beispiel mit Sprühregen</summary>
+<summary>Alle 20 Entitäten nach Sensorgruppe und eine Beispielansicht</summary>
 
 **Menge letzte 1 Std**
 
@@ -78,7 +78,7 @@ Du brauchst Home Assistant ab **2024.12.0**, Internetzugang zum DWD und einen St
 * Niederschlag jetzt (Binärsensor)
 * Ausblick
 
-![Sensoren eines Standorts bei Sprühregen mit Intensität, Vorhersagemengen und Ausblick](images/de/entities.png)
+![Sensoren eines Standorts mit Intensität, Niederschlagsmengen und Ausblick](images/de/entities.png)
 
 </details>
 
@@ -151,7 +151,7 @@ Die Sensoren werden alle 30 Sekunden neu ausgewertet. DWD veröffentlicht RV, RS
 * **Einrichtung schlägt fehl.** Prüfe, ob der Standort im DWD-Radargebiet liegt und Home Assistant `opendata.dwd.de` erreichen kann.
 * **Eine Sensorgruppe fehlt oder ist nicht verfügbar.** Prüfe zunächst die Optionen des Standorts. Daten, die bei RW älter als 39 Minuten oder bei RS, RV und HymecNG älter als 13 Minuten sind, gelten als veraltet. Die betroffenen Sensoren werden *nicht verfügbar*. Über den Integrationseintrag kannst du Diagnosedaten mit Produktalter und Fehlern herunterladen. Standortname und Koordinaten werden darin ausgespart.
 * **Die 24- oder 48-Stunden-Menge ist unbekannt.** Fehlende Stunden lädt die Integration im Hintergrund nach. Ein Zeitfenster erhält erst dann einen Wert, wenn alle benötigten Stunden vorliegen. Eine unbekannte Menge kann also auch bei trockenem Wetter auftreten.
-* **Niederschlagsart und Intensität scheinen sich zu widersprechen.** HymecNG und RV werten unterschiedliche Daten aus. Liegt die Niederschlagsart unter der Nachweisgrenze, zeigt der Sensor bei gleichzeitig trockenem RV-Intervall *keine Niederschlagsart*, sonst *Unter der Nachweisgrenze*. *Kein Niederschlag* ist eine ausdrückliche Klassifizierung von HymecNG.
+* **Niederschlagsart und Intensität scheinen sich zu widersprechen.** HymecNG und RV werten unterschiedliche Daten aus. Liegt der HymecNG-Wert unter der Nachweisgrenze und ist das aktuelle RV-Intervall trocken, zeigt der Sensor bei noch gültigen RV-Daten *keine Niederschlagsart*. In den übrigen Fällen unterhalb der Nachweisgrenze zeigt er *Unter der Nachweisgrenze*. *Kein Niederschlag* ist eine ausdrückliche Klassifizierung von HymecNG.
 * **Home Assistant meldet einen Archivkonflikt.** Unter **Einstellungen → System → Reparaturen** findest du die betroffenen Pfade und Hinweise zur Übernahme der lokal gespeicherten Radardaten.
 
 Zum Entfernen lösche den Standort über das Menü seines Integrationseintrags. Nach dem Entfernen des letzten Standorts kannst du das Verzeichnis mit den lokal gespeicherten Radardaten `.cache/dwd_rainradar` im Home-Assistant-Konfigurationsverzeichnis bei Bedarf löschen.

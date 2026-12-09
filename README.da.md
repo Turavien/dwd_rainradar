@@ -24,7 +24,7 @@ Du skal bruge Home Assistant **2024.12.0** eller nyere, internetadgang til DWD o
 
 Vælg **Konfigurér** (⚙) ved lokaliteten for at ændre sensorgrupperne. Home Assistant fjerner entiteter for fravalgte grupper. Vælg **Genkonfigurér** i menuen for at ændre navn eller koordinater.
 
-[Celle Slot på kortet (engelsk)](images/en/location.png) · [Valg af sensorgrupper (engelsk)](images/en/options.png) · [Oversigt over lokaliteter (engelsk)](images/en/integration.png)
+[Valg af sensorgrupper](images/da/options.png)
 
 ## Hvad viser sensorerne?
 
@@ -78,7 +78,7 @@ Vælg **Konfigurér** (⚙) ved lokaliteten for at ændre sensorgrupperne. Home 
 * Nedbør nu (Binær sensor)
 * Nedbørsudsigt
 
-![Sensorer under finregn (engelsk)](images/en/entities.png)
+![Sensorværdier for en lokalitet](images/da/entities.png)
 
 </details>
 

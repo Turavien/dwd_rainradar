@@ -24,7 +24,7 @@ Quando chegará a precipitação à sua localização e qual foi a quantidade de
 
 Para alterar os grupos de sensores, selecione **Configurar** (⚙) junto da localização. O Home Assistant remove as entidades dos grupos desmarcados. Para alterar o nome ou as coordenadas, escolha **Reconfigurar** no menu.
 
-[Castelo de Celle no mapa (em inglês)](images/en/location.png) · [Seleção de grupos (em inglês)](images/en/options.png) · [Vista das localizações (em inglês)](images/en/integration.png)
+[Seleção de grupos de sensores](images/pt/options.png)
 
 ## O que indicam os sensores?
 
@@ -78,7 +78,7 @@ Para alterar os grupos de sensores, selecione **Configurar** (⚙) junto da loca
 * Precipitação em curso (Sensor binário)
 * Previsão de precipitação
 
-![Sensores de uma localização durante um episódio de chuvisco (em inglês)](images/en/entities.png)
+![Valores dos sensores de uma localização](images/pt/entities.png)
 
 </details>
 

@@ -24,7 +24,7 @@ Wymagany jest Home Assistant **2024.12.0** lub nowszy, dostęp do DWD przez inte
 
 Aby zmienić grupy czujników, wybierz **Konfiguruj** (⚙) przy lokalizacji. Home Assistant usuwa encje należące do odznaczonych grup. Aby zmienić nazwę lub współrzędne, wybierz w menu **Rekonfiguracja**.
 
-[Zamek w Celle na mapie (po angielsku)](images/en/location.png) · [Wybór grup (po angielsku)](images/en/options.png) · [Przegląd lokalizacji (po angielsku)](images/en/integration.png)
+[Wybór grup czujników](images/pl/options.png)
 
 ## Co pokazują czujniki?
 
@@ -78,7 +78,7 @@ Aby zmienić grupy czujników, wybierz **Konfiguruj** (⚙) przy lokalizacji. Ho
 * Opad teraz (Czujnik binarny)
 * Prognoza wystąpienia opadu
 
-![Wskazania czujników podczas mżawki (po angielsku)](images/en/entities.png)
+![Wskazania czujników dla jednej lokalizacji](images/pl/entities.png)
 
 </details>
 

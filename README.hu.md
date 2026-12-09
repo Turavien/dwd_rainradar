@@ -24,7 +24,7 @@ Home Assistant **2024.12.0** vagy újabb verzió, internetkapcsolat a DWD elér�
 
 Az érzékelőcsoportok módosításához válaszd a hely mellett a **Konfigurálás** (⚙) lehetőséget. A Home Assistant eltávolítja a kikapcsolt csoportok entitásait. A név vagy a koordináták módosításához válaszd a menüben az **Újrakonfigurálás** lehetőséget.
 
-[A cellei kastély a térképen (angolul)](images/en/location.png) · [Csoportválasztás (angolul)](images/en/options.png) · [A helyek áttekintése (angolul)](images/en/integration.png)
+[Érzékelőcsoportok kiválasztása](images/hu/options.png)
 
 ## Mit mutatnak az érzékelők?
 
@@ -78,7 +78,7 @@ Az első csapadékos időszak kezdetéig hátralévő perceket a következő ér
 * Jelenleg van csapadék (Bináris érzékelő)
 * Csapadékkilátások
 
-![Az érzékelők értékei szitálás közben (angolul)](images/en/entities.png)
+![Egy helyhez tartozó érzékelők értékei](images/hu/entities.png)
 
 </details>
 

@@ -24,7 +24,7 @@ Home Assistant **2024.12.0** veya üzeri, DWD’ye internet erişimi ve radar ka
 
 Sensör gruplarını değiştirmek için konumun yanındaki **Yapılandır** (⚙) seçeneğini kullanın. Home Assistant seçimi kaldırılan grupların varlıklarını siler. Adı veya koordinatları değiştirmek için menüden **Yeniden Yapılandır** seçeneğini seçin.
 
-[Haritada Celle Şatosu (İngilizce)](images/en/location.png) · [Sensör grupları (İngilizce)](images/en/options.png) · [Konumlara genel bakış (İngilizce)](images/en/integration.png)
+[Sensör gruplarını seçme](images/tr/options.png)
 
 ## Sensörler neyi gösterir?
 
@@ -78,7 +78,7 @@ Sensör gruplarını değiştirmek için konumun yanındaki **Yapılandır** (�
 * Şu anda yağış (İkili sensör)
 * Yağış beklentisi
 
-![Çisenti sırasında bir konumun sensörleri (İngilizce)](images/en/entities.png)
+![Bir konuma ait sensör değerleri](images/tr/entities.png)
 
 </details>
 

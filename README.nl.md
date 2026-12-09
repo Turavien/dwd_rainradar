@@ -24,7 +24,7 @@ Je hebt Home Assistant **2024.12.0** of nieuwer nodig, internettoegang tot DWD e
 
 Kies bij de locatie **Configureer** (⚙) om de sensorgroepen te wijzigen. Home Assistant verwijdert de entiteiten van uitgeschakelde groepen. Kies **Herconfigureer** in het menu om de naam of de coördinaten te wijzigen.
 
-[Slot Celle op de kaart (Engels)](images/en/location.png) · [Sensorgroepen kiezen (Engels)](images/en/options.png) · [Overzicht van locaties (Engels)](images/en/integration.png)
+[Sensorgroepen kiezen](images/nl/options.png)
 
 ## Wat meten de sensoren?
 
@@ -78,7 +78,7 @@ Kies bij de locatie **Configureer** (⚙) om de sensorgroepen te wijzigen. Home 
 * Neerslag nu (Binaire sensor)
 * Neerslagverwachting
 
-![Sensoren op een locatie tijdens motregen (Engels)](images/en/entities.png)
+![Sensorwaarden voor een locatie](images/nl/entities.png)
 
 </details>
 

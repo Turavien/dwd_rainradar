@@ -24,7 +24,7 @@ Necesitas Home Assistant **2024.12.0** o posterior, acceso a Internet para conec
 
 Para cambiar los grupos de sensores, selecciona **Configurar** (⚙) en la ubicación. Home Assistant elimina las entidades de los grupos que desmarques. Para cambiar el nombre o las coordenadas, elige **Reconfigurar** en el menú.
 
-[Castillo de Celle en el mapa (en inglés)](images/en/location.png) · [Selección de grupos (en inglés)](images/en/options.png) · [Vista de las ubicaciones (en inglés)](images/en/integration.png)
+[Selección de grupos de sensores](images/es/options.png)
 
 ## Qué indican los sensores
 
@@ -78,7 +78,7 @@ Para cambiar los grupos de sensores, selecciona **Configurar** (⚙) en la ubica
 * Precipitación en curso (Sensor binario)
 * Previsión de precipitación
 
-![Sensores de una ubicación durante un episodio de llovizna (en inglés)](images/en/entities.png)
+![Lecturas de los sensores de una ubicación](images/es/entities.png)
 
 </details>
 

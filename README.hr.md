@@ -24,7 +24,7 @@ Potreban je Home Assistant **2024.12.0** ili noviji, pristup DWD-u putem interne
 
 Za promjenu skupina senzora odaberite **Konfiguriraj** (⚙) uz lokaciju. Home Assistant uklanja entitete skupina čiji odabir poništite. Za promjenu naziva ili koordinata u izborniku odaberite **Ponovno konfiguriraj**.
 
-[Dvorac u Celleu na karti (engleski)](images/en/location.png) · [Odabir skupina (engleski)](images/en/options.png) · [Pregled lokacija (engleski)](images/en/integration.png)
+[Odabir skupina senzora](images/hr/options.png)
 
 ## Što pokazuju senzori?
 
@@ -78,7 +78,7 @@ Za promjenu skupina senzora odaberite **Konfiguriraj** (⚙) uz lokaciju. Home A
 * Oborina sada (Binarni senzor)
 * Izgledi za oborinu
 
-![Očitanja senzora za vrijeme rosulje (engleski)](images/en/entities.png)
+![Očitanja senzora za jednu lokaciju](images/hr/entities.png)
 
 </details>
 
