@@ -132,9 +132,10 @@ jobs:
 
       - name: Check Python syntax
         run: |
-          python -m compileall -q \
+          python -W error::SyntaxWarning -m compileall -f -q \
               custom_components/dwd_rainradar \
-              tests
+              tests \
+              tools
 
 
   tests:
@@ -171,7 +172,6 @@ jobs:
 
     env:
       PYTHONDONTWRITEBYTECODE: "1"
-      PYTHONWARNINGS: "ignore::SyntaxWarning"
 
     steps:
 
@@ -270,17 +270,21 @@ jobs:
 
       - name: Check Python syntax
         run: |
-          python -m compileall -q \
+          python -W error::SyntaxWarning -m compileall -f -q \
               custom_components/dwd_rainradar \
-              tests
+              tests \
+              tools
 
       - name: Run tests with statement and branch coverage
         env:
           COVERAGE_FILE: /tmp/dwd-rainradar.coverage
         run: |
-          # Core registers its HTTP client alias before pytest loads plugins.
-          python -c 'import homeassistant, pytest; raise SystemExit(pytest.main())' \
+          # Initialize Core after assertion rewriting is configured,
+          # but before pytest automatically loads third-party plugins.
+          python -m pytest \
+              -p tools.pytest_bootstrap \
               -p no:cacheprovider \
+              -W error::pytest.PytestAssertRewriteWarning \
               --basetemp=/tmp/dwd-rainradar-pytest \
               --cov=custom_components.dwd_rainradar \
               --cov-branch \
