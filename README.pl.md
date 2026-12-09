@@ -24,7 +24,12 @@ Wymagany jest Home Assistant **2024.12.0** lub nowszy, dostęp do DWD przez inte
 
 Aby zmienić grupy czujników, wybierz **Konfiguruj** (⚙) przy lokalizacji. Home Assistant usuwa encje należące do odznaczonych grup. Aby zmienić nazwę lub współrzędne, wybierz w menu **Rekonfiguracja**.
 
-[Wybór grup czujników](images/pl/options.png)
+<details>
+<summary>Wybór grup czujników</summary>
+
+![Wybór grup czujników](images/pl/options.png)
+
+</details>
 
 ## Co pokazują czujniki?
 

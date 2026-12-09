@@ -24,7 +24,12 @@ Il faut Home Assistant **2024.12.0** ou une version ultérieure, un accès Inter
 
 Pour choisir les groupes de capteurs, sélectionnez **Configurer** (⚙) pour l’emplacement. Home Assistant supprime les entités des groupes désélectionnés. Pour modifier le nom ou les coordonnées, choisissez **Reconfigurer** dans le menu.
 
-[Choix des groupes de capteurs](images/fr/options.png)
+<details>
+<summary>Choix des groupes de capteurs</summary>
+
+![Choix des groupes de capteurs](images/fr/options.png)
+
+</details>
 
 ## Que mesurent les capteurs ?
 

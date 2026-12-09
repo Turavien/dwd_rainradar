@@ -24,7 +24,12 @@ Vi bezonas Home Assistant **2024.12.0** aŭ pli novan version, retaliron al DWD 
 
 Por ŝanĝi la grupojn, elektu **Configure** (⚙) ĉe la loko. Home Assistant forigas la entojn de la grupoj, kies elekton vi nuligas. Por ŝanĝi la nomon aŭ la koordinatojn, elektu **Reconfigure**.
 
-[Elekto de sensilgrupoj](images/eo/options.png)
+<details>
+<summary>Elekto de sensilgrupoj</summary>
+
+![Elekto de sensilgrupoj](images/eo/options.png)
+
+</details>
 
 ## Kion montras la sensiloj?
 

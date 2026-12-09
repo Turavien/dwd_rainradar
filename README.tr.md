@@ -24,7 +24,12 @@ Home Assistant **2024.12.0** veya üzeri, DWD’ye internet erişimi ve radar ka
 
 Sensör gruplarını değiştirmek için konumun yanındaki **Yapılandır** (⚙) seçeneğini kullanın. Home Assistant seçimi kaldırılan grupların varlıklarını siler. Adı veya koordinatları değiştirmek için menüden **Yeniden Yapılandır** seçeneğini seçin.
 
-[Sensör gruplarını seçme](images/tr/options.png)
+<details>
+<summary>Sensör gruplarını seçme</summary>
+
+![Sensör gruplarını seçme](images/tr/options.png)
+
+</details>
 
 ## Sensörler neyi gösterir?
 

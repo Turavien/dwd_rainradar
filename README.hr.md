@@ -24,7 +24,12 @@ Potreban je Home Assistant **2024.12.0** ili noviji, pristup DWD-u putem interne
 
 Za promjenu skupina senzora odaberite **Konfiguriraj** (⚙) uz lokaciju. Home Assistant uklanja entitete skupina čiji odabir poništite. Za promjenu naziva ili koordinata u izborniku odaberite **Ponovno konfiguriraj**.
 
-[Odabir skupina senzora](images/hr/options.png)
+<details>
+<summary>Odabir skupina senzora</summary>
+
+![Odabir skupina senzora](images/hr/options.png)
+
+</details>
 
 ## Što pokazuju senzori?
 

@@ -24,7 +24,12 @@ Potřebujete Home Assistant **2024.12.0** nebo novější, přístup k DWD přes
 
 Skupiny senzorů změníte volbou **Nastavit** (⚙) u daného místa. Home Assistant odstraní entity skupin, jejichž výběr zrušíte. Pro změnu názvu nebo souřadnic vyberte v nabídce **Přenastavit**.
 
-[Výběr skupin senzorů](images/cs/options.png)
+<details>
+<summary>Výběr skupin senzorů</summary>
+
+![Výběr skupin senzorů](images/cs/options.png)
+
+</details>
 
 ## Co ukazují senzory?
 

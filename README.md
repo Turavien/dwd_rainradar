@@ -24,7 +24,12 @@ You need Home Assistant **2024.12.0** or later, internet access to DWD and a loc
 
 Choose **Configure** (⚙) for the location to change its sensor groups. Home Assistant removes the entities for groups you deselect. Choose **Reconfigure** to change the name or coordinates.
 
-[Choosing sensor groups](images/en/options.png)
+<details>
+<summary>Choosing sensor groups</summary>
+
+![Choosing sensor groups](images/en/options.png)
+
+</details>
 
 ## What do the sensors tell me?
 

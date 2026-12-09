@@ -24,7 +24,12 @@ Du skal bruge Home Assistant **2024.12.0** eller nyere, internetadgang til DWD o
 
 Vælg **Konfigurér** (⚙) ved lokaliteten for at ændre sensorgrupperne. Home Assistant fjerner entiteter for fravalgte grupper. Vælg **Genkonfigurér** i menuen for at ændre navn eller koordinater.
 
-[Valg af sensorgrupper](images/da/options.png)
+<details>
+<summary>Valg af sensorgrupper</summary>
+
+![Valg af sensorgrupper](images/da/options.png)
+
+</details>
 
 ## Hvad viser sensorerne?
 

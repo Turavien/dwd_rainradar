@@ -24,7 +24,12 @@ Servono Home Assistant **2024.12.0** o successivo, accesso a Internet per raggiu
 
 Per cambiare i gruppi di sensori, seleziona **Configura** (⚙) per la località. Home Assistant rimuove le entità dei gruppi deselezionati. Per cambiare il nome o le coordinate, scegli **Riconfigura** dal menu.
 
-[Selezione dei gruppi di sensori](images/it/options.png)
+<details>
+<summary>Selezione dei gruppi di sensori</summary>
+
+![Selezione dei gruppi di sensori](images/it/options.png)
+
+</details>
 
 ## Cosa indicano i sensori
 

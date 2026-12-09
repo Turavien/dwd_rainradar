@@ -24,7 +24,12 @@ Du brauchst Home Assistant ab **2024.12.0**, Internetzugang zum DWD und einen St
 
 Über **Konfigurieren** (⚙) am Standort kannst du Sensorgruppen an- oder abwählen. Home Assistant entfernt die Entitäten abgewählter Gruppen. Über **Neu konfigurieren** änderst du den Namen oder die Koordinaten.
 
-[Sensorgruppen auswählen](images/de/options.png)
+<details>
+<summary>Sensorgruppen auswählen</summary>
+
+![Sensorgruppen auswählen](images/de/options.png)
+
+</details>
 
 ## Was zeigen die Sensoren?
 

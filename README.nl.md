@@ -24,7 +24,12 @@ Je hebt Home Assistant **2024.12.0** of nieuwer nodig, internettoegang tot DWD e
 
 Kies bij de locatie **Configureer** (⚙) om de sensorgroepen te wijzigen. Home Assistant verwijdert de entiteiten van uitgeschakelde groepen. Kies **Herconfigureer** in het menu om de naam of de coördinaten te wijzigen.
 
-[Sensorgroepen kiezen](images/nl/options.png)
+<details>
+<summary>Sensorgroepen kiezen</summary>
+
+![Sensorgroepen kiezen](images/nl/options.png)
+
+</details>
 
 ## Wat meten de sensoren?
 

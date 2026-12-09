@@ -24,7 +24,12 @@ Home Assistant **2024.12.0** vagy újabb verzió, internetkapcsolat a DWD elér�
 
 Az érzékelőcsoportok módosításához válaszd a hely mellett a **Konfigurálás** (⚙) lehetőséget. A Home Assistant eltávolítja a kikapcsolt csoportok entitásait. A név vagy a koordináták módosításához válaszd a menüben az **Újrakonfigurálás** lehetőséget.
 
-[Érzékelőcsoportok kiválasztása](images/hu/options.png)
+<details>
+<summary>Érzékelőcsoportok kiválasztása</summary>
+
+![Érzékelőcsoportok kiválasztása](images/hu/options.png)
+
+</details>
 
 ## Mit mutatnak az érzékelők?
 

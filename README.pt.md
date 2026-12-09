@@ -24,7 +24,12 @@ Quando chegará a precipitação à sua localização e qual foi a quantidade de
 
 Para alterar os grupos de sensores, selecione **Configurar** (⚙) junto da localização. O Home Assistant remove as entidades dos grupos desmarcados. Para alterar o nome ou as coordenadas, escolha **Reconfigurar** no menu.
 
-[Seleção de grupos de sensores](images/pt/options.png)
+<details>
+<summary>Seleção de grupos de sensores</summary>
+
+![Seleção de grupos de sensores](images/pt/options.png)
+
+</details>
 
 ## O que indicam os sensores?
 

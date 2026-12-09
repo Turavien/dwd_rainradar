@@ -36,13 +36,17 @@ def test_readme_and_translation_languages_match():
 
 
 def test_readme_screenshots_match_languages():
-    """Require both localized screenshots and no obsolete PNG references."""
+    """Require both localized screenshots in separate collapsed sections."""
     expected = set()
     for path in READMES:
         language = "en" if path.name == "README.md" else path.name.split(".")[1]
         screenshots = {f"images/{language}/{name}.png" for name in ("options", "entities")}
-        references = re.findall(r"\]\((images/[^)\s]+\.png)\)", path.read_text(encoding="utf-8"))
+        documentation = path.read_text(encoding="utf-8")
+        references = re.findall(r"\]\((images/[^)\s]+\.png)\)", documentation)
         assert sorted(references) == sorted(screenshots), path.name
+        sections = re.findall(r"<details>\s*<summary>[^<]+</summary>(.*?)</details>", documentation, re.S)
+        embedded = [re.findall(r"!\[[^\]\n]+\]\((images/[^)\s]+\.png)\)", section) for section in sections]
+        assert embedded == [[f"images/{language}/options.png"], [f"images/{language}/entities.png"]], path.name
         for screenshot in screenshots:
             assert (ROOT / screenshot).is_file(), screenshot
         expected.update(screenshots)

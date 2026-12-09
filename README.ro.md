@@ -24,7 +24,12 @@ Ai nevoie de Home Assistant **2024.12.0** sau mai recent, acces la DWD prin inte
 
 Pentru a modifica grupurile de senzori, alege **Configurare** (⚙) în dreptul locației. Home Assistant elimină entitățile grupurilor deselectate. Pentru a schimba numele sau coordonatele, alege **Reconfigurare** (**Reconfigure** în 2024.12.0) din meniu.
 
-[Alegerea grupurilor de senzori](images/ro/options.png)
+<details>
+<summary>Alegerea grupurilor de senzori</summary>
+
+![Alegerea grupurilor de senzori](images/ro/options.png)
+
+</details>
 
 ## Ce arată senzorii?
 
