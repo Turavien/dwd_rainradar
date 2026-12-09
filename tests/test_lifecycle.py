@@ -426,3 +426,37 @@ async def test_platform_setup_failure_unregisters_coordinator(hass, other_locati
     else:
         assert "engine" not in hass.data[DOMAIN]
         shutdown.assert_awaited_once_with()
+
+
+async def test_failed_migration_is_shared_by_parallel_entries(hass: HomeAssistant) -> None:
+    """Both waiting entries fail cleanly and the migration can be retried."""
+    pending = hass.loop.create_future()
+    coordinator = MagicMock()
+    coordinator.async_config_entry_first_refresh = AsyncMock()
+    with (
+        patch("custom_components.dwd_rainradar.async_remove_disabled_entities", new_callable=AsyncMock),
+        patch.object(hass, "async_add_executor_job", return_value=pending) as submit,
+        patch("custom_components.dwd_rainradar.Engine") as engine,
+        patch("custom_components.dwd_rainradar.UpdateCoordinator", return_value=coordinator),
+        patch.object(hass.config_entries, "async_forward_entry_setups", new_callable=AsyncMock),
+    ):
+        entries = [asyncio.create_task(async_setup_entry(hass, MagicMock())) for _ in range(2)]
+        await asyncio.sleep(0)
+        submit.assert_called_once()
+        pending.set_exception(OSError("I/O error"))
+        results = await asyncio.gather(*entries, return_exceptions=True)
+
+        for result in results:
+            assert isinstance(result, ConfigEntryNotReady)
+            assert result.translation_key == "archive_migration_failed"
+            assert result.translation_placeholders == {"reason": "I/O error"}
+        engine.assert_not_called()
+        assert "archive_migration" not in hass.data[DOMAIN]
+        assert "engine" not in hass.data[DOMAIN]
+
+        retry = hass.loop.create_future()
+        retry.set_result(None)
+        submit.return_value = retry
+        assert await async_setup_entry(hass, MagicMock())
+        assert submit.call_count == 2
+        engine.assert_called_once_with(hass)

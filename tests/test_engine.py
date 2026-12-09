@@ -1486,3 +1486,39 @@ async def test_shared_snapshots_only_decode_changed_products(hass, count):
     for cell in cells:
         engine.unregister_grid_cell(cell)
     assert all(not values for values in engine._snapshots.values())
+
+
+async def test_rolling_update_retries_backfill_when_already_running(hass: HomeAssistant) -> None:
+    """Do not advance the backfill anchor until a new task can start."""
+    engine = Engine(hass)
+    start = datetime(2026, 8, 29, 10, 0, tzinfo=UTC)
+    end = start + RW.interval
+    rw = {
+        GRID_CELL: DecodedProduct(
+            product=RW,
+            metadata=ProductMetadata(),
+            values=(ParsedValue(timestamp=end, valid_from=start, valid_until=end, value=1.0),),
+        ),
+    }
+    engine._history = MagicMock()
+    engine._history.rolling_summaries_cells = AsyncMock(return_value={GRID_CELL: {}})
+    engine._history.unreadable_count = 0
+
+    # Simulate the task registration of an already running backfill.
+    active = MagicMock(spec=asyncio.Task)
+    engine._backfill_tasks.add(active)
+    previous_anchor = end - RW.interval
+    engine._backfill_anchor = previous_anchor
+    try:
+        await engine._async_update_rolling(rw)
+        assert engine._backfill_anchor == previous_anchor
+        assert engine._backfill_tasks == {active}
+        engine._history.rolling_summaries_cells.assert_awaited_once_with(latest_rw=rw)
+    finally:
+        engine._backfill_tasks.discard(active)
+
+    with patch.object(engine, "_start_backfill", return_value=True) as start_backfill:
+        await engine._async_update_rolling(rw)
+        start_backfill.assert_called_once_with(end - RW.retention + RW.interval / 2)
+        assert engine._backfill_anchor == end
+        engine._history.rolling_summaries_cells.assert_awaited_once()

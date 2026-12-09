@@ -538,3 +538,18 @@ def test_precipitation_start_requires_coverage_up_to_first_wet_interval(unknown,
     state = _state(BASE_TIME + timedelta(minutes=3), values)
     assert state.precipitation_outlook == "expected"
     assert state.precipitation_start == minutes
+
+
+def test_maximum_precipitation_intensity_keeps_earlier_peak() -> None:
+    """Later equal or lower values must not replace the forecast peak."""
+    state = _state(
+        BASE_TIME,
+        (
+            _rv_value(0, 5, 0.2),
+            _rv_value(5, 10, 0.6),
+            _rv_value(10, 15, 0.6),
+            _rv_value(15, 20, 0.1),
+        ),
+    )
+
+    assert state.maximum_precipitation_intensity == pytest.approx(7.2)

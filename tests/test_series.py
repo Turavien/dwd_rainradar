@@ -17,6 +17,7 @@ from custom_components.dwd_rainradar.models import (
 )
 from custom_components.dwd_rainradar.products import RW
 from custom_components.dwd_rainradar.series import Series
+from custom_components.dwd_rainradar.storage import Storage
 
 
 BASE_TIME = datetime(
@@ -294,4 +295,26 @@ async def test_partially_failed_prune_reloads_intervals():
     with pytest.raises(OSError, match="prune interrupted"):
         await series.prune(timedelta(hours=2))
     storage.async_list_intervals.return_value = []
+    assert await series.intervals() == []
+
+
+async def test_store_rejects_missing_valid_from_and_invalidates_cache(hass, tmp_path) -> None:
+    """Invalid intervals must fail in real storage without clearing unreadable markers."""
+    hass.config.config_dir = str(tmp_path)
+    series = Series(Storage(hass), MagicMock(), RW)
+    series._intervals = [TimeInterval(BASE_TIME, BASE_TIME + RW.interval)]
+    series._unreadable.add(BASE_TIME)
+    result = FetchResult(
+        product=RW,
+        downloaded=True,
+        timestamp=BASE_TIME + RW.interval,
+        valid_until=BASE_TIME + RW.interval,
+        data=b"test",
+    )
+
+    with pytest.raises(ValueError, match="Validity interval missing"):
+        await series.store(result)
+
+    assert series._intervals is None
+    assert series._unreadable == {BASE_TIME}
     assert await series.intervals() == []
