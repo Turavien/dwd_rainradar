@@ -517,3 +517,14 @@ async def test_incomplete_success_status_cannot_validate_cache(status):
     fetcher = _fetcher(_FakeSession(response))
     with pytest.raises(ValueError, match=f"HTTP status {status}"):
         await fetcher._async_download(RW, RW.download_url())
+
+
+def test_build_headers_without_etag() -> None:
+    """Last-Modified remains usable even if the server provides no ETag."""
+    fetcher = object.__new__(Fetcher)
+    modified = "Sat, 29 Aug 2026 14:35:42 GMT"
+
+    assert fetcher._build_headers(ProductMetadata(last_modified=modified)) == {
+        "If-Modified-Since": modified,
+    }
+    assert fetcher._build_headers(ProductMetadata()) == {}

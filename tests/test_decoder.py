@@ -465,3 +465,18 @@ def test_decode_cells_rejects_empty_values() -> None:
             ),
             GRID_CELLS,
         )
+
+
+async def test_async_decode_cells_rejects_missing_payload(hass: HomeAssistant) -> None:
+    """Missing payloads fail in the executor and are recorded in diagnostics."""
+    decoder = Decoder(hass)
+    result = FetchResult(product=RW, downloaded=False, timestamp=None)
+
+    with pytest.raises(ValueError, match="FetchResult contains no data"):
+        await decoder.async_decode_cells(result, GRID_CELLS)
+
+    operation = decoder._metrics.snapshot()[f"{RW.key}.decode"]
+    assert operation["calls"] == 1
+    assert operation["errors"] == 1
+    assert operation["last_error_type"] == "ValueError"
+    assert operation["last_payload_bytes"] is None

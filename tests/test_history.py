@@ -468,3 +468,13 @@ async def test_rolling_summaries_empty_or_missing_latest_values() -> None:
             OTHER_GRID_CELL: empty,
         }
     ) == {}
+
+
+async def test_intervals_before_stops_at_oldest_available_interval() -> None:
+    """A continuous but short archive returns only the available intervals."""
+    history = _history()
+    oldest = _interval(-2)
+    recent = _interval(-1)
+    history._series.intervals.return_value = [oldest, recent]
+
+    assert await history.intervals_before(BASE_TIME, 3) == [oldest, recent]
