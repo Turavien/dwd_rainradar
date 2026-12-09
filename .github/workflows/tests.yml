@@ -6,6 +6,8 @@ on:
       - main
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *'
 
 permissions:
   contents: read
@@ -156,19 +158,10 @@ jobs:
             pytest-ha-version: "0.13.190"
             ha-spec: "==2024.12.0"
 
-          - role: dev
-            name: dev - HA 2026.11.3 / Python 3.14.6
+          - role: stable
+            name: stable - latest HA / upstream Python
             runner: ubuntu-latest
-            python-version: "3.14.6"
             pytest-ha-version: "0.13.375"
-            ha-spec: "==2026.11.3"
-
-          - role: december
-            name: HA 2026.12.0 / Python 3.14.6
-            runner: ubuntu-latest
-            python-version: "3.14.6"
-            pytest-ha-version: "0.13.375"
-            ha-spec: "==2026.12.0"
 
     env:
       PYTHONDONTWRITEBYTECODE: "1"
@@ -178,10 +171,36 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
+      - name: Resolve current stable Home Assistant and Python
+        if: matrix.role == 'stable'
+        id: stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ha_version="$(gh api repos/home-assistant/core/releases/latest \
+              --jq 'select(.draft == false and .prerelease == false) | .tag_name')"
+          if ! [[ "$ha_version" =~ ^[0-9]{4}\.[0-9]{1,2}\.[0-9]+$ ]]; then
+              echo "Invalid stable Home Assistant version: $ha_version" >&2
+              exit 1
+          fi
+
+          python_version="$(gh api --method GET \
+              -H 'Accept: application/vnd.github.raw+json' \
+              repos/home-assistant/core/contents/.python-version \
+              -f ref="$ha_version")"
+          if ! [[ "$python_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Invalid upstream Python version: $python_version" >&2
+              exit 1
+          fi
+
+          printf 'ha-spec===%s\npython-version=%s\n' \
+              "$ha_version" "$python_version" >> "$GITHUB_OUTPUT"
+          echo "Stable Home Assistant: $ha_version / Python $python_version"
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: ${{ matrix.python-version || steps.stable.outputs.python-version }}
 
       - name: Install minimum-version test dependencies
         if: matrix.role == 'min'
@@ -192,10 +211,10 @@ jobs:
               "pycares==4.5.0" \
               "h5py==3.16.0"
 
-      - name: Install modern Core and its test dependencies
-        if: matrix.role != 'min'
+      - name: Install stable Core and its test dependencies
+        if: matrix.role == 'stable'
         env:
-          HA_SPEC: ${{ matrix.ha-spec }}
+          HA_SPEC: ${{ steps.stable.outputs.ha-spec }}
           UV_LINK_MODE: copy
           FIXTURE_VERSION: ${{ matrix.pytest-ha-version }}
         run: |
@@ -212,7 +231,7 @@ jobs:
       # Fixture 0.13.375 targets Core 2026.10.4. In 2026.11 the logger
       # test helper moved to helpers.py. Remove this when the fixture catches up.
       - name: Adapt the test fixture to the Core logger helper
-        if: matrix.role != 'min'
+        if: matrix.role == 'stable'
         run: |
           python - <<'PYTHON'
           from importlib.metadata import distribution
@@ -224,18 +243,20 @@ jobs:
           old = "    _clear_logger_overwrites,\n)"
           new = ")\nfrom homeassistant.components.logger.helpers import _clear_logger_overwrites"
           if fixture.version != "0.13.375" or original.count(old) != 1:
-              raise SystemExit("Review the dev fixture compatibility step")
+              raise SystemExit("Review the stable fixture compatibility step")
           path.write_text(original.replace(old, new))
           PYTHON
 
       - name: Verify and show test environment
         env:
-          EXPECTED_HA: ${{ matrix.ha-spec }}
+          EXPECTED_HA: ${{ matrix.ha-spec || steps.stable.outputs.ha-spec }}
+          EXPECTED_PYTHON: ${{ matrix.python-version || steps.stable.outputs.python-version }}
         run: |
           python - <<'PY'
           import os
           import sys
           from importlib.metadata import version
+          from platform import python_version
           from packaging.specifiers import SpecifierSet
 
 
@@ -243,6 +264,10 @@ jobs:
               "Python:",
               sys.version,
           )
+
+          expected_python = os.environ["EXPECTED_PYTHON"]
+          if python_version() != expected_python:
+              raise SystemExit(f"Expected Python {expected_python}, got {python_version()}")
 
           expected = os.environ["EXPECTED_HA"]
           if version("homeassistant") not in SpecifierSet(expected):
