@@ -165,6 +165,7 @@ jobs:
 
     env:
       PYTHONDONTWRITEBYTECODE: "1"
+      COVERAGE_VERSION: "7.16.2"
 
     steps:
 
@@ -204,10 +205,17 @@ jobs:
 
       - name: Install minimum-version test dependencies
         if: matrix.role == 'min'
+        env:
+          UV_LINK_MODE: copy
         run: |
-          python -m pip install \
-              --disable-pip-version-check \
+          python -m pip install "uv==0.13.9"
+          export UV_PYTHON="$(command -v python)"
+          # The minimum-version fixture pins an older coverage release.
+          # Use the same verified coverage version in both test environments.
+          printf 'coverage==%s\n' "$COVERAGE_VERSION" > "$RUNNER_TEMP/min-overrides.txt"
+          uv pip install --override "$RUNNER_TEMP/min-overrides.txt" \
               "pytest-homeassistant-custom-component==${{ matrix.pytest-ha-version }}" \
+              "coverage==$COVERAGE_VERSION" \
               "pycares==4.5.0" \
               "h5py==3.16.0"
 
@@ -224,8 +232,11 @@ jobs:
           # The test fixture pins older Core and SQLAlchemy releases. Keep the pair
           # resolved by Core itself when installing the fixture on top.
           uv pip freeze | grep -Ei '^(homeassistant|sqlalchemy)==' > "$RUNNER_TEMP/core-overrides.txt"
+          # Keep coverage measurements comparable across both test environments.
+          printf 'coverage==%s\n' "$COVERAGE_VERSION" >> "$RUNNER_TEMP/core-overrides.txt"
           uv pip install --override "$RUNNER_TEMP/core-overrides.txt" \
             "pytest-homeassistant-custom-component==$FIXTURE_VERSION" \
+            "coverage==$COVERAGE_VERSION" \
             "h5py==3.16.0"
 
       # Fixture 0.13.375 targets Core 2026.10.4. In 2026.11 the logger
@@ -273,11 +284,16 @@ jobs:
           if version("homeassistant") not in SpecifierSet(expected):
               raise SystemExit(f"Expected Home Assistant {expected}, got {version('homeassistant')}")
 
+          expected_coverage = os.environ["COVERAGE_VERSION"]
+          if version("coverage") != expected_coverage:
+              raise SystemExit(f"Expected coverage {expected_coverage}, got {version('coverage')}")
+
           for package in (
               "homeassistant",
               "pytest-homeassistant-custom-component",
               "pytest",
               "pytest-cov",
+              "coverage",
               "h5py",
               "sqlalchemy",
           ):
@@ -322,11 +338,20 @@ jobs:
           import sys
 
           totals = json.loads(Path(sys.argv[1]).read_text())["totals"]
-          if totals["missing_lines"]:
+
+          statements = totals["num_statements"]
+          covered_statements = totals["covered_lines"]
+          if statements <= 0:
+              raise SystemExit("No integration statements measured")
+          print(f"Statement coverage: {covered_statements}/{statements} ({covered_statements/statements:.1%})")
+          if totals["missing_lines"] != 0 or covered_statements != statements:
               raise SystemExit(f'{totals["missing_lines"]} integration statements are uncovered')
+
           covered = totals["covered_branches"]
           branches = totals["num_branches"]
+          if branches <= 0:
+              raise SystemExit("No integration branches measured")
           print(f"Branch coverage: {covered}/{branches} ({covered/branches:.1%})")
-          if covered / branches < 0.95:
-              raise SystemExit("Branch coverage is below 95%")
+          if totals["missing_branches"] != 0 or covered != branches:
+              raise SystemExit(f'{totals["missing_branches"]} integration branches are uncovered')
           PYTHON

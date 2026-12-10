@@ -121,15 +121,19 @@ class Series:
         """Store a downloaded product."""
 
         async with self._interval_lock:
-            start = result.valid_from.replace(second=0, microsecond=0) if result.valid_from is not None else None
             try:
+                if result.valid_from is None:
+                    raise ValueError("Validity interval missing.")
+
+                start = result.valid_from.replace(second=0, microsecond=0)
+
                 if not update_metadata and start in self._unreadable:
                     # Replace only a known bad interval. Live HTTP validators are separate.
                     await self._storage.async_store_file(result, overwrite=True)
                 else:
                     await self._storage.async_store_product(result, update_metadata=update_metadata)
-                if start is not None:
-                    self._unreadable.discard(start)
+
+                self._unreadable.discard(start)
             finally:
                 self._invalidate()
 

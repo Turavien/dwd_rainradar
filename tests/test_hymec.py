@@ -188,7 +188,7 @@ async def test_registered_sensor_opt_in_and_reload(hass, tmp_path, code, expecte
     hass.config.config_dir = str(tmp_path)
     cell = CELLS[code]
     original_groups = [g for g in DEFAULT_SENSOR_GROUPS if g != "precipitation_type"]
-    entry = MockConfigEntry(domain=DOMAIN, title="Radar", version=1, minor_version=6,
+    entry = MockConfigEntry(domain=DOMAIN, title="Radar", version=1, minor_version=7,
                             data={"grid_cell": cell}, options={CONF_SENSOR_GROUPS: original_groups})
     entry.add_to_hass(hass)
     now = datetime.now(UTC)

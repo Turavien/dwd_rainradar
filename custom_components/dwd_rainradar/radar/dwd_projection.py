@@ -115,31 +115,12 @@ def get_dwd_grid_cell(
 ) -> tuple[int, int]:
     """Return the DWD raster cell for WGS84 coordinates."""
 
-    x_ll, y_ll = _lonlat_to_xy(
-        LL_LON,
-        LL_LAT,
-    )
+    x_pt, y_pt = _lonlat_to_xy(longitude, latitude)
 
-    x_pt, y_pt = _lonlat_to_xy(
-        longitude,
-        latitude,
-    )
-
-    col = int(
-        round(
-            (x_pt - x_ll)
-            / GRID_SIZE
-        )
-    )
-
-    row = int(
-        _GRID_ROWS
-        - 1
-        - round(
-            (y_pt - y_ll)
-            / GRID_SIZE
-        )
-    )
+    # The DWD grid has its upper-left outer corner at (-500, 500) m.
+    # Select the containing pixel, not the nearest outer grid corner.
+    col = math.floor((x_pt + GRID_SIZE / 2) / GRID_SIZE)
+    row = math.floor((GRID_SIZE / 2 - y_pt) / GRID_SIZE)
 
     if (
         row < 0

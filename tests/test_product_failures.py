@@ -83,7 +83,7 @@ async def test_first_setup_partial_outage_and_recovery(hass, radar, offline):
     failures, requests, _, _ = radar
     failures.update(offline)
     entry = MockConfigEntry(
-        domain=DOMAIN, title="Radar", version=1, minor_version=6,
+        domain=DOMAIN, title="Radar", version=1, minor_version=7,
         data={"grid_cell": CELL}, options={"sensor_groups": DEFAULT_SENSOR_GROUPS},
     )
     entry.add_to_hass(hass)

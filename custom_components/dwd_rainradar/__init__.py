@@ -5,6 +5,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import asyncio
+import logging
 from pathlib import Path
 
 from .runtime import MyData, RadarConfigEntry
@@ -25,6 +26,9 @@ from .const import (
 from .registry import (
     async_remove_disabled_entities,
 )
+from .radar import get_dwd_grid_cell
+
+_LOGGER = logging.getLogger(__name__)
 
 _ARCHIVE_ISSUE = "archive_migration_conflict"
 
@@ -116,23 +120,37 @@ async def async_migrate_entry(
 
     if entry.version != 1:
         return False
-    if entry.minor_version >= 6:
+    if entry.minor_version >= 7:
         return True
 
     data = dict(entry.data)
     options = dict(entry.options)
-    previous = data.pop(CONF_SENSOR_GROUPS, DEFAULT_SENSOR_GROUPS)
-    groups = list(options.get(CONF_SENSOR_GROUPS, previous))
-    if SENSOR_GROUP_TYPE not in groups:
-        groups.append(SENSOR_GROUP_TYPE)
-    options[CONF_SENSOR_GROUPS] = groups
+
+    if entry.minor_version < 6:
+        previous = data.pop(CONF_SENSOR_GROUPS, DEFAULT_SENSOR_GROUPS)
+        groups = list(options.get(CONF_SENSOR_GROUPS, previous))
+        if SENSOR_GROUP_TYPE not in groups:
+            groups.append(SENSOR_GROUP_TYPE)
+        options[CONF_SENSOR_GROUPS] = groups
+
+    try:
+        data["grid_cell"] = get_dwd_grid_cell(
+            float(data["latitude"]),
+            float(data["longitude"]),
+        )
+    except (KeyError, TypeError, ValueError, OverflowError):
+        _LOGGER.error(
+            "Cannot migrate radar location %s: invalid coordinates or location outside DWD grid",
+            entry.title,
+        )
+        return False
 
     hass.config_entries.async_update_entry(
         entry,
         data=data,
         options=options,
         unique_id=None if entry.minor_version < 5 else entry.unique_id,
-        minor_version=6,
+        minor_version=7,
     )
 
     return True

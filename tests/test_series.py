@@ -298,8 +298,12 @@ async def test_partially_failed_prune_reloads_intervals():
     assert await series.intervals() == []
 
 
-async def test_store_rejects_missing_valid_from_and_invalidates_cache(hass, tmp_path) -> None:
-    """Invalid intervals must fail in real storage without clearing unreadable markers."""
+@pytest.mark.parametrize("missing", ["valid_from", "valid_until"])
+@pytest.mark.parametrize("update_metadata", [True, False])
+async def test_store_rejects_missing_validity_and_invalidates_cache(
+    hass, tmp_path, missing: str, update_metadata: bool,
+) -> None:
+    """Reject incomplete validity intervals without clearing unreadable markers."""
     hass.config.config_dir = str(tmp_path)
     series = Series(Storage(hass), MagicMock(), RW)
     series._intervals = [TimeInterval(BASE_TIME, BASE_TIME + RW.interval)]
@@ -308,12 +312,13 @@ async def test_store_rejects_missing_valid_from_and_invalidates_cache(hass, tmp_
         product=RW,
         downloaded=True,
         timestamp=BASE_TIME + RW.interval,
-        valid_until=BASE_TIME + RW.interval,
+        valid_from=None if missing == "valid_from" else BASE_TIME,
+        valid_until=None if missing == "valid_until" else BASE_TIME + RW.interval,
         data=b"test",
     )
 
     with pytest.raises(ValueError, match="Validity interval missing"):
-        await series.store(result)
+        await series.store(result, update_metadata=update_metadata)
 
     assert series._intervals is None
     assert series._unreadable == {BASE_TIME}

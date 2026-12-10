@@ -95,6 +95,7 @@ async def test_user_flow_success(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == TEST_NAME
+    assert result["result"].minor_version == 7
     assert result["data"] == ENTRY_DATA
     assert result["options"] == {
         CONF_SENSOR_GROUPS: DEFAULT_SENSOR_GROUPS,
@@ -312,7 +313,7 @@ async def test_options_flow_success(
 
 
 @pytest.mark.parametrize(("latitude", "longitude", "grid_cell"), [
-    (48.137, 11.575, (935, 669)),
+    (48.137, 11.575, (936, 669)),
     (TEST_LATITUDE, TEST_LONGITUDE, TEST_GRID_CELL),
 ])
 async def test_reconfigure_flow_success(
@@ -446,7 +447,7 @@ async def test_reconfigure_flow_duplicate_location(
             "name": "Munich",
             "latitude": 48.137,
             "longitude": 11.575,
-            "grid_cell": (935, 669),
+            "grid_cell": (936, 669),
         },
         options={
             CONF_SENSOR_GROUPS: DEFAULT_SENSOR_GROUPS,
