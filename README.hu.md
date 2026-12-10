@@ -1,4 +1,4 @@
-# DWD Rain Radar
+# DWD Rain Radar a Home Assistanthoz
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
@@ -9,16 +9,26 @@
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Teszteredmények](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
 
-[![Megnyitás HACS-ban](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+<!-- ha-marketplace:exclude-start -->
+[![Megnyitás HACS-ban vagy a Marketplace-en](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![Beállítás indítása](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 Mikor érkezik csapadék a kiválasztott helyre, és mennyi hullott az elmúlt 24 órában? A DWD Rain Radar mindkét kérdésre választ ad a Home Assistantban. Ez a független integráció a német nemzeti meteorológiai szolgálat, a Deutscher Wetterdienst (DWD) nyílt radaradatait használja. Minden helyhez egy körülbelül 1 × 1 km-es rácscella tartozik. A letöltött adatokat a helyek közösen használják. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+
+## Tipikus felhasználási lehetőségek
+
+Használd az érzékelőket csapadék-előrejelzési és nyitott ablakokra vonatkozó értesítésekhez, tetőablakok és napellenzők vezérléséhez, időjárásfüggő kerti öntözéshez, robotfűnyírók működésének tervezéséhez, aktuális havazásról vagy ónos esőről szóló értesítésekhez, időjárási vezérlőpultokhoz és több hely megfigyeléséhez.
+
+A radar-előrejelzések bizonytalanságokat és adathiányokat tartalmazhatnak. A csapadék típusa az aktuális helyzetet írja le, nem a jövőbeli csapadék típusát. Biztonsági vagy kármegelőzési célokra használj további helyi érzékelőket és védelmi mechanizmusokat.
+
+[Felhasználási példák és YAML-konfigurációk (angolul)](https://github.com/Turavien/dwd_rainradar/blob/main/docs/examples/README.md)
 
 ## Telepítés és beállítás
 
 Home Assistant **2024.12.0** vagy újabb verzió, internetkapcsolat a DWD eléréséhez és a radar lefedettségi területén belüli hely szükséges.
 
-1. Nyisd meg a tárolót a HACS gombbal, és töltsd le a **DWD Rain Radar** integrációt. Kézi hozzáadáskor a tároló címe `https://github.com/Turavien/dwd_rainradar`, típusa integráció.
+1. Nyisd meg a tárolót a HACS-ban vagy a Marketplace-en, és töltsd le a **DWD Rain Radar** integrációt. A Home Assistant 2026.11 verziójától elérhető a beépített Marketplace, a korábbi verziókhoz HACS szükséges. Kézi hozzáadáskor használd a `https://github.com/Turavien/dwd_rainradar` címet, és válaszd az integráció típust.
 2. Indítsd újra a Home Assistantot. Nyisd meg a **Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása** menüpontot, és keress rá a **DWD Rain Radar** névre.
 3. Nevezd el a helyet, és válaszd ki a térképen, vagy add meg a koordinátáit. Alapértelmezésben mind a hat érzékelőcsoport ki van jelölve.
 

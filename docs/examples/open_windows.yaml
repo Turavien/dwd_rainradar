@@ -1,0 +1,30 @@
+alias: DWD Rain Radar - Open window alert
+description: Notify when precipitation is expected and a window is open.
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set timer = 'sensor.example_next_precipitation_in' %}
+      {% set minutes = states(timer) %}
+      {% set windows = expand(
+           'binary_sensor.example_kitchen_window',
+           'binary_sensor.example_office_window')
+         | selectattr('state', 'eq', 'on') | list %}
+      {{ state_attr(timer, 'unit_of_measurement') == 'min'
+         and is_number(minutes)
+         and 0 < minutes | float <= 15
+         and windows | count > 0 }}
+conditions: []
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Precipitation expected
+      message: >-
+        {% set windows = expand(
+             'binary_sensor.example_kitchen_window',
+             'binary_sensor.example_office_window')
+           | selectattr('state', 'eq', 'on')
+           | map(attribute='name') | sort | join(', ') %}
+        Precipitation expected in about
+        {{ states('sensor.example_next_precipitation_in') | int }} min.
+        Open windows: {{ windows }}.
+mode: single

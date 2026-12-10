@@ -1,0 +1,35 @@
+alias: DWD Rain Radar - Multiple location alerts
+description: Evaluate precipitation forecasts independently for two locations.
+triggers:
+  - trigger: template
+    id: home
+    value_template: >-
+      {% set timer = 'sensor.example_home_next_precipitation_in' %}
+      {% set minutes = states(timer) %}
+      {{ state_attr(timer, 'unit_of_measurement') == 'min'
+         and is_number(minutes)
+         and 0 < minutes | float <= 15 }}
+
+  - trigger: template
+    id: work
+    value_template: >-
+      {% set timer = 'sensor.example_work_next_precipitation_in' %}
+      {% set minutes = states(timer) %}
+      {{ state_attr(timer, 'unit_of_measurement') == 'min'
+         and is_number(minutes)
+         and 0 < minutes | float <= 15 }}
+
+conditions: []
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Precipitation expected
+      message: >-
+        {% set timer = {
+          'home': 'sensor.example_home_next_precipitation_in',
+          'work': 'sensor.example_work_next_precipitation_in'
+        }[trigger.id] %}
+        {{ trigger.id | capitalize }}:
+        precipitation expected in about {{ states(timer) | int }} min.
+mode: queued
+max: 10

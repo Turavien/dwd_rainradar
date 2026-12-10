@@ -1,0 +1,20 @@
+alias: DWD Rain Radar - Close roof window
+description: Request closing when precipitation is expected or active.
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set timer = 'sensor.example_next_precipitation_in' %}
+      {% set minutes = states(timer) %}
+      {{ is_state('binary_sensor.example_precipitation_now', 'on')
+         or (state_attr(timer, 'unit_of_measurement') == 'min'
+             and is_number(minutes)
+             and 0 < minutes | float <= 15) }}
+conditions:
+  - condition: state
+    entity_id: cover.example_roof_window
+    state: 'open'
+actions:
+  - action: cover.close_cover
+    target:
+      entity_id: cover.example_roof_window
+mode: single

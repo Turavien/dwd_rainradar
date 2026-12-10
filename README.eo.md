@@ -1,4 +1,4 @@
-# DWD Rain Radar
+# DWD Rain Radar por Home Assistant
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
@@ -9,16 +9,26 @@
 [![Permesilo Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Testrezultoj](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
 
-[![Malfermi la deponejon en HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+<!-- ha-marketplace:exclude-start -->
+[![Malfermi en HACS aŭ Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![Agordi en Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 Kiam komencos fali precipitaĵoj ĉe vi? Kiom falis dum la pasintaj 24 horoj? DWD Rain Radar respondas al ambaŭ demandoj en Home Assistant. Ĉi tiu sendependa integraĵo uzas malfermajn radarajn datumojn de Deutscher Wetterdienst (DWD), la germana nacia meteologia servo. Ĉiu loko respondas al krada ĉelo de proksimume 1 × 1 km. Pluraj lokoj uzas la samajn elŝutitajn datumojn. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+
+## Tipaj uzoj
+
+Uzu la sensilojn por antaŭavertoj pri precipitaĵoj kaj sciigoj pri malfermitaj fenestroj, regado de tegmentaj fenestroj kaj markizoj, veterdependa ĝardenakvumado, planado de robotaj gazontondiloj, sciigoj pri aktuala neĝado aŭ glaciiĝanta pluvo, veteraj regpaneloj kaj observado de pluraj lokoj.
+
+Radaraj prognozoj povas enhavi necertecojn kaj datumajn mankojn. La precipitaĵtipo priskribas la aktualan situacion, ne la estontan precipitaĵtipon. Uzu ankaŭ lokajn sensilojn kaj protektajn mekanismojn kiam sekureco aŭ prevento de damaĝoj gravas.
+
+[Uzaj ekzemploj kaj YAML-agordoj (angle)](https://github.com/Turavien/dwd_rainradar/blob/main/docs/examples/README.md)
 
 ## Instalado kaj agordado
 
 Vi bezonas Home Assistant **2024.12.0** aŭ pli novan version, retaliron al DWD kaj lokon en la kovra areo de ĝiaj radaroj. Kelkaj menueroj aperas en la angla eĉ kiam vi elektis Esperanton.
 
-1. Malfermu la deponejon per la supra butono por HACS kaj elŝutu **DWD Rain Radar**. Por aldoni ĝin permane en HACS, uzu `https://github.com/Turavien/dwd_rainradar` kaj elektu la kategorion **Integration**.
+1. Malfermu la deponejon en HACS aŭ Marketplace kaj elŝutu **DWD Rain Radar**. Ekde Home Assistant 2026.11 disponeblas la enkonstruita Marketplace; pli malnovaj versioj bezonas HACS. Por mana aldono uzu `https://github.com/Turavien/dwd_rainradar` kaj elektu la kategorion Integration.
 2. Restartigu Home Assistant. Iru al **Agordoj → Devices & services → Add integration** kaj serĉu **DWD Rain Radar**. En versio 2024.12.0 la menuo **Agordoj** nomiĝas **Settings**.
 3. Donu nomon al la loko kaj elektu ĝin sur la mapo aŭ enigu ĝiajn koordinatojn. Poste elektu la deziratajn grupojn de sensiloj. Komence ĉiuj ses estas elektitaj.
 

@@ -1,0 +1,19 @@
+alias: DWD Rain Radar - Precipitation alert
+description: Notify when expected precipitation enters the next 15 minutes.
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set timer = 'sensor.example_next_precipitation_in' %}
+      {% set minutes = states(timer) %}
+      {{ state_attr(timer, 'unit_of_measurement') == 'min'
+         and is_number(minutes)
+         and 0 < minutes | float <= 15 }}
+conditions: []
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Precipitation expected
+      message: >-
+        Precipitation expected in about
+        {{ states('sensor.example_next_precipitation_in') | int }} min.
+mode: single

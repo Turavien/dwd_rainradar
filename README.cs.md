@@ -1,4 +1,4 @@
-# DWD Rain Radar
+# DWD Rain Radar pro Home Assistant
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
@@ -9,16 +9,26 @@
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Výsledky testů](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
 
-[![Otevřít v HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+<!-- ha-marketplace:exclude-start -->
+[![Otevřít v HACS nebo Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![Spustit nastavení](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 Kdy dorazí srážky a kolik jich spadlo za posledních 24 hodin? DWD Rain Radar na obě otázky odpoví přímo v Home Assistantu. Tato nezávislá integrace využívá otevřená radarová data německé meteorologické služby Deutscher Wetterdienst (DWD). Každé místo odpovídá buňce o rozměrech přibližně 1 × 1 km. Stažená data se mezi místy sdílejí. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+
+## Typické využití
+
+Senzory lze využít k upozornění na očekávané srážky a otevřená okna, ovládání střešních oken a markýz, zavlažování zahrady podle počasí, plánování práce robotických sekaček, upozornění na aktuální sněžení nebo mrznoucí déšť, zobrazení počasí a sledování více míst.
+
+Radarové předpovědi mohou obsahovat nejistoty a mezery v datech. Typ srážek popisuje aktuální situaci, nikoli budoucí typ srážek. Pro aplikace související s bezpečností nebo prevencí škod používejte také místní senzory a ochranné mechanismy.
+
+[Příklady použití a konfigurace YAML (anglicky)](https://github.com/Turavien/dwd_rainradar/blob/main/docs/examples/README.md)
 
 ## Instalace a nastavení
 
 Potřebujete Home Assistant **2024.12.0** nebo novější, přístup k DWD přes internet a místo v dosahu radaru.
 
-1. Tlačítkem HACS otevřete repozitář a stáhněte **DWD Rain Radar**. Při ručním přidání zadejte `https://github.com/Turavien/dwd_rainradar` a zvolte typ Integrace.
+1. Otevřete repozitář v HACS nebo Marketplace a stáhněte **DWD Rain Radar**. Od verze Home Assistant 2026.11 je k dispozici integrovaný Marketplace, starší verze vyžadují HACS. Při ručním přidání použijte `https://github.com/Turavien/dwd_rainradar` a zvolte typ Integrace.
 2. Restartujte Home Assistant. Otevřete **Nastavení → Zařízení a služby → Přidat integraci** a vyhledejte **DWD Rain Radar**.
 3. Zadejte název místa a vyberte je na mapě nebo zadejte souřadnice. Ve výchozím nastavení je vybráno všech šest skupin senzorů.
 

@@ -1,6 +1,6 @@
 <div dir="rtl" lang="ar">
 
-# رادار الهطول DWD Rain Radar
+# رادار الهطول DWD Rain Radar لـ Home Assistant
 
 <div dir="ltr">
 
@@ -13,18 +13,28 @@
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![نتائج الاختبارات](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
 
-[![فتح في HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+<!-- ha-marketplace:exclude-start -->
+[![فتح المستودع في HACS أو Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![بدء الإعداد في Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 </div>
 
 متى يبدأ الهطول في موقعك، وما كميته خلال الساعات الأربع والعشرين الماضية؟ يجيب DWD Rain Radar عن هذين السؤالين في Home Assistant. يستخدم هذا التكامل المستقل بيانات الرادار المفتوحة التي تنشرها هيئة الأرصاد الجوية الوطنية الألمانية Deutscher Wetterdienst (DWD). يقابل كل موقع خلية في شبكة الرادار تبلغ أبعادها نحو 1 × 1 كم، وتشترك المواقع في البيانات المنزّلة. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
 
+## استخدامات شائعة
+
+يمكن استخدام المستشعرات للتنبيه قبل الهطول والإبلاغ عن النوافذ المفتوحة، والتحكم في نوافذ السقف والمظلات، وتكييف ري الحديقة مع الطقس، وجدولة عمل جزازات العشب الآلية، والتنبيه عند تساقط الثلوج أو هطول المطر المتجمد حاليًا، وعرض بيانات الطقس ومراقبة عدة مواقع.
+
+قد تتضمن توقعات الرادار حالات من عدم اليقين وفجوات في البيانات. يصف نوع الهطول الحالة الحالية ولا يتنبأ بنوع الهطول مستقبلًا. استخدم مستشعرات محلية وآليات حماية إضافية في التطبيقات المتعلقة بالسلامة أو منع الأضرار.
+
+[أمثلة تطبيقية وإعدادات YAML (بالإنجليزية)](https://github.com/Turavien/dwd_rainradar/blob/main/docs/examples/README.md)
+
 ## التثبيت والإعداد
 
 تحتاج إلى الإصدار **2024.12.0** من Home Assistant أو إصدار أحدث، واتصال بالإنترنت يتيح الوصول إلى DWD، وموقع ضمن نطاق تغطية الرادار.
 
-1. افتح المستودع من زر HACS أعلاه ونزّل **DWD Rain Radar**. لإضافته يدويًا، استخدم العنوان `https://github.com/Turavien/dwd_rainradar` واختر نوع المستودع المخصّص للتكاملات.
+1. افتح المستودع في HACS أو Marketplace ونزّل **DWD Rain Radar**. يتوفر Marketplace المدمج ابتداءً من Home Assistant 2026.11، بينما تتطلب الإصدارات الأقدم HACS. للإضافة يدويًا، استخدم العنوان `https://github.com/Turavien/dwd_rainradar` واختر نوع التكامل.
 2. أعد تشغيل Home Assistant، ثم افتح **إعدادات ← الأجهزة والخدمات ← إضافة التكامل** وابحث عن **DWD Rain Radar**. في الإصدار 2024.12.0 تظهر بعض الخيارات بالإنجليزية، ومنها **Devices & services** و**Reconfigure** و**Repairs**.
 3. أدخل اسمًا للموقع وحدّده على الخريطة أو أدخل إحداثياته. مجموعات المستشعرات الست محدّدة مسبقًا.
 

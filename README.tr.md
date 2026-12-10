@@ -1,4 +1,4 @@
-# DWD Rain Radar
+# Home Assistant için DWD Rain Radar
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
@@ -9,16 +9,26 @@
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Test sonuçları](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
 
-[![HACS ile aç](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+<!-- ha-marketplace:exclude-start -->
+[![HACS veya Marketplace ile aç](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![Home Assistant kurulumunu başlat](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 Bulunduğunuz yerde yağış ne zaman başlayacak? Son 24 saatte ne kadar yağış düştü? DWD Rain Radar, Home Assistant içinde her iki soruyu da yanıtlar. Bu bağımsız entegrasyon, Almanya’nın ulusal meteoroloji kurumu Deutscher Wetterdienst (DWD) tarafından yayımlanan açık radar verilerini kullanır. Her konum yaklaşık 1 × 1 km’lik bir hücreye karşılık gelir. İndirilen veriler tüm konumlar için ortak kullanılır. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+
+## Tipik kullanım alanları
+
+Sensörleri yağış uyarıları ve açık pencere bildirimleri, çatı pencereleri ve tentelerin kontrolü, hava durumuna bağlı bahçe sulama, robot çim biçme makinelerinin çalışma planlaması, mevcut kar yağışı veya donan yağmur bildirimleri, hava durumu panoları ve birden fazla konumun izlenmesi için kullanın.
+
+Radar tahminleri belirsizlikler ve veri boşlukları içerebilir. Yağış türü mevcut durumu açıklar, gelecekteki yağış türünü göstermez. Güvenliğin veya hasar önlemenin önemli olduğu uygulamalarda ek yerel sensörler ve koruma mekanizmaları kullanın.
+
+[Kullanım örnekleri ve YAML yapılandırmaları (İngilizce)](https://github.com/Turavien/dwd_rainradar/blob/main/docs/examples/README.md)
 
 ## Kurulum ve yapılandırma
 
 Home Assistant **2024.12.0** veya üzeri, DWD’ye internet erişimi ve radar kapsama alanında bir konum gerekir.
 
-1. Üstteki HACS düğmesiyle depoyu açıp **DWD Rain Radar** entegrasyonunu indirin. Elle eklemek için `https://github.com/Turavien/dwd_rainradar` adresini ve entegrasyon türünü seçin.
+1. Depoyu HACS veya Marketplace içinde açın ve **DWD Rain Radar** entegrasyonunu indirin. Home Assistant 2026.11 ve üzeri sürümlerde yerleşik Marketplace bulunur; önceki sürümler HACS gerektirir. Elle eklemek için `https://github.com/Turavien/dwd_rainradar` adresini kullanın ve entegrasyon türünü seçin.
 2. Home Assistant’ı yeniden başlatın. **Ayarlar → Cihazlar ve hizmetler → Entegrasyon ekle** yolunu izleyip **DWD Rain Radar** entegrasyonunu arayın.
 3. Konuma ad verin, haritadan seçin veya koordinatları girin. Başlangıçta altı sensör grubunun tümü seçilidir.
 

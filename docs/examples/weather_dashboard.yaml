@@ -1,0 +1,42 @@
+type: markdown
+title: DWD Rain Radar
+content: |-
+  {% macro measurement(entity_id, unit) -%}
+    {%- set value = states(entity_id) -%}
+    {%- if value == 'unavailable' -%}
+      Unavailable
+    {%- elif is_number(value)
+        and state_attr(entity_id, 'unit_of_measurement') == unit
+        and value | float >= 0 -%}
+      {{ value | float | round(2) }} {{ unit }}
+    {%- else -%}
+      Unknown
+    {%- endif -%}
+  {%- endmacro %}
+  {% set outlook = states('sensor.example_outlook') %}
+  {% set timer = 'sensor.example_next_precipitation_in' %}
+  {% set minutes = states(timer) %}
+
+  **Outlook:**
+  {% if outlook == 'active' %}
+    Precipitation now
+  {% elif outlook == 'none_expected' %}
+    No precipitation expected
+  {% elif outlook == 'expected'
+       and is_number(minutes)
+       and state_attr(timer, 'unit_of_measurement') == 'min'
+       and minutes | float > 0 %}
+    In {{ minutes }} min
+  {% elif outlook == 'expected' %}
+    Precipitation expected, start time unknown
+  {% elif outlook == 'unavailable' %}
+    Unavailable
+  {% else %}
+    Unknown
+  {% endif %}
+
+  **Current intensity:** {{ measurement('sensor.example_current_intensity', 'mm/h') }}
+
+  **Last 24 hours:** {{ measurement('sensor.example_amount_last_24_h', 'mm') }}
+
+  **Next hour:** {{ measurement('sensor.example_amount_next_1_h', 'mm') }}

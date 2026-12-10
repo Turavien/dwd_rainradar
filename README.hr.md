@@ -1,4 +1,4 @@
-# DWD Rain Radar
+# DWD Rain Radar za Home Assistant
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
@@ -9,16 +9,26 @@
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Rezultati testova](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
 
-[![Otvori u HACS-u](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+<!-- ha-marketplace:exclude-start -->
+[![Otvori u HACS-u ili Marketplaceu](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![Pokreni postavljanje](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 Kada se očekuje oborina i koliko je oborine palo u posljednja 24 sata? DWD Rain Radar odgovara na oba pitanja u sustavu Home Assistant. Ova neovisna integracija koristi otvorene radarske podatke njemačke nacionalne meteorološke službe Deutscher Wetterdienst (DWD). Svakoj lokaciji odgovara ćelija mreže veličine oko 1 × 1 km. Sve lokacije dijele preuzete podatke. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+
+## Uobičajene primjene
+
+Koristite senzore za upozorenja na oborine i otvorene prozore, upravljanje krovnim prozorima i tendama, zalijevanje vrta prema vremenskim uvjetima, planiranje rada robotskih kosilica, obavijesti o trenutačnom snijegu ili kiši koja se smrzava, meteorološke nadzorne ploče i praćenje više lokacija.
+
+Radarske prognoze mogu sadržavati nesigurnosti i praznine u podacima. Vrsta oborine opisuje trenutačno stanje, a ne buduću vrstu oborine. Koristite i lokalne senzore i zaštitne mehanizme kada su važni sigurnost ili sprječavanje štete.
+
+[Primjeri primjene i YAML konfiguracije (na engleskom)](https://github.com/Turavien/dwd_rainradar/blob/main/docs/examples/README.md)
 
 ## Instalacija i postavljanje
 
 Potreban je Home Assistant **2024.12.0** ili noviji, pristup DWD-u putem interneta i lokacija u području pokrivenosti radara.
 
-1. Otvorite repozitorij gumbom HACS i preuzmite **DWD Rain Radar**. Za ručno dodavanje upišite `https://github.com/Turavien/dwd_rainradar` i odaberite vrstu „Integracija”.
+1. Otvorite repozitorij u HACS-u ili Marketplaceu i preuzmite **DWD Rain Radar**. Od verzije Home Assistant 2026.11 dostupan je ugrađeni Marketplace, a starije verzije zahtijevaju HACS. Za ručno dodavanje koristite `https://github.com/Turavien/dwd_rainradar` i odaberite vrstu „Integracija”.
 2. Ponovno pokrenite Home Assistant. Otvorite **Postavke → Uređaji i usluge → Dodajte integraciju** i potražite **DWD Rain Radar**. U verziji 2024.12.0 stavka **Postavke** prikazana je kao **Settings**.
 3. Imenujte lokaciju i odaberite je na karti ili unesite koordinate. Unaprijed je odabrano svih šest skupina senzora.
 

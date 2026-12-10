@@ -1,4 +1,4 @@
-# DWD Rain Radar
+# DWD Rain Radar for Home Assistant
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
@@ -9,16 +9,26 @@
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Testresultater](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
 
-[![Åpne i HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+<!-- ha-marketplace:exclude-start -->
+[![Åpne i HACS eller Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![Start oppsett](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 Når kommer nedbøren, og hvor mye har det kommet det siste døgnet? DWD Rain Radar svarer på begge spørsmålene i Home Assistant. Denne uavhengige integrasjonen bruker åpne radardata fra Deutscher Wetterdienst (DWD), Tysklands nasjonale værtjeneste. Hvert sted ligger i en rute på omtrent 1 × 1 km. Alle steder deler de samme nedlastingene. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+
+## Typiske bruksområder
+
+Bruk sensorene til nedbørvarsler og meldinger om åpne vinduer, styring av takvinduer og markiser, væravhengig hagevanning, planlegging av robotgressklipping, meldinger om pågående snøfall eller underkjølt regn, værpaneler og overvåking av flere steder.
+
+Radarprognoser kan inneholde usikkerhet og hull i dataene. Nedbørstypen beskriver dagens aktuelle forhold, ikke fremtidig nedbørstype. Bruk også lokale sensorer og beskyttelsesmekanismer når sikkerhet eller forebygging av skader er viktig.
+
+[Brukseksempler og YAML-konfigurasjoner (engelsk)](https://github.com/Turavien/dwd_rainradar/blob/main/docs/examples/README.md)
 
 ## Installasjon og oppsett
 
 Du trenger Home Assistant **2024.12.0** eller nyere, internettilgang til DWD og et sted innenfor radarens dekningsområde.
 
-1. Åpne kodelageret med HACS-knappen og last ned **DWD Rain Radar**. Bruk `https://github.com/Turavien/dwd_rainradar` og velg typen Integrasjon hvis du legger det til manuelt.
+1. Åpne kodelageret i HACS eller Marketplace og last ned **DWD Rain Radar**. Fra Home Assistant 2026.11 er Marketplace innebygd; eldre versjoner krever HACS. Bruk `https://github.com/Turavien/dwd_rainradar` og velg typen Integrasjon ved manuell tilføying.
 2. Start Home Assistant på nytt. Åpne **Innstillinger → Enheter og tjenester → Legg til integrasjon** og søk etter **DWD Rain Radar**.
 3. Gi stedet et navn og velg det på kartet eller angi koordinatene. Alle seks sensorgruppene er forhåndsvalgt.
 

@@ -1,4 +1,4 @@
-# DWD Rain Radar
+# DWD Rain Radar για το Home Assistant
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
@@ -9,16 +9,26 @@
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Αποτελέσματα δοκιμών](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
 
-[![Άνοιγμα στο HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+<!-- ha-marketplace:exclude-start -->
+[![Άνοιγμα στο HACS ή στο Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![Έναρξη ρύθμισης](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 Πότε θα αρχίσει ο υετός στην τοποθεσία σας και πόσος έπεσε τις τελευταίες 24 ώρες; Το DWD Rain Radar απαντά και στα δύο ερωτήματα μέσα στο Home Assistant. Αυτή η ανεξάρτητη ενσωμάτωση χρησιμοποιεί ανοικτά δεδομένα ραντάρ από την εθνική μετεωρολογική υπηρεσία της Γερμανίας, Deutscher Wetterdienst (DWD). Σε κάθε τοποθεσία αντιστοιχεί ένα κελί περίπου 1 × 1 km. Οι τοποθεσίες μοιράζονται τα δεδομένα που λαμβάνονται. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+
+## Τυπικές χρήσεις
+
+Χρησιμοποιήστε τους αισθητήρες για προειδοποιήσεις υετού και ειδοποιήσεις για ανοιχτά παράθυρα, έλεγχο παραθύρων οροφής και τεντών, πότισμα ανάλογα με τον καιρό, προγραμματισμό ρομποτικών χλοοκοπτικών, ειδοποιήσεις για τρέχουσα χιονόπτωση ή παγωμένη βροχή, πίνακες καιρού και παρακολούθηση πολλών τοποθεσιών.
+
+Οι προγνώσεις ραντάρ μπορεί να περιέχουν αβεβαιότητες και κενά δεδομένων. Ο τύπος υετού περιγράφει τις τρέχουσες συνθήκες και όχι τον μελλοντικό τύπο υετού. Χρησιμοποιήστε πρόσθετους τοπικούς αισθητήρες και μηχανισμούς προστασίας όταν απαιτείται ασφάλεια ή αποφυγή ζημιών.
+
+[Παραδείγματα χρήσης και διαμορφώσεις YAML (στα αγγλικά)](https://github.com/Turavien/dwd_rainradar/blob/main/docs/examples/README.md)
 
 ## Εγκατάσταση και ρύθμιση
 
 Απαιτούνται Home Assistant **2024.12.0** ή νεότερο, πρόσβαση στο DWD μέσω διαδικτύου και τοποθεσία εντός της κάλυψης του ραντάρ.
 
-1. Ανοίξτε το αποθετήριο με το κουμπί HACS και κατεβάστε το **DWD Rain Radar**. Για χειροκίνητη προσθήκη χρησιμοποιήστε το `https://github.com/Turavien/dwd_rainradar` και επιλέξτε τον τύπο ενσωμάτωσης.
+1. Ανοίξτε το αποθετήριο στο HACS ή στο Marketplace και κατεβάστε το **DWD Rain Radar**. Από το Home Assistant 2026.11 διατίθεται το ενσωματωμένο Marketplace, ενώ οι παλαιότερες εκδόσεις απαιτούν HACS. Για χειροκίνητη προσθήκη χρησιμοποιήστε το `https://github.com/Turavien/dwd_rainradar` και επιλέξτε τον τύπο ενσωμάτωσης.
 2. Επανεκκινήστε το Home Assistant. Ανοίξτε τη διαδρομή **Ρυθμίσεις → Συσκευές & υπηρεσίες → Προσθήκη ενσωμάτωσης** και αναζητήστε **DWD Rain Radar**. Στην έκδοση 2024.12.0 το μενού συσκευών και υπηρεσιών εμφανίζεται ως **Devices & services**.
 3. Ονομάστε την τοποθεσία και επιλέξτε τη στον χάρτη ή εισαγάγετε συντεταγμένες. Αρχικά είναι επιλεγμένες και οι έξι ομάδες αισθητήρων.
 

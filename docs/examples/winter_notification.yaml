@@ -1,0 +1,24 @@
+alias: DWD Rain Radar - Winter precipitation
+description: Notify about currently classified winter precipitation.
+triggers:
+  - trigger: state
+    entity_id: sensor.example_precipitation_type
+    to:
+      - snow
+      - rain_and_snow
+      - freezing_rain
+      - freezing_drizzle
+conditions: []
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Winter precipitation detected
+      message: >-
+        {% set labels = {
+          'snow': 'Snow',
+          'rain_and_snow': 'Rain and snow',
+          'freezing_rain': 'Freezing rain',
+          'freezing_drizzle': 'Freezing drizzle'
+        } %}
+        {{ labels[trigger.to_state.state] }} detected in current radar analysis.
+mode: single

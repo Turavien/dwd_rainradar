@@ -1,4 +1,4 @@
-# DWD Rain Radar
+# DWD Rain Radar pour Home Assistant
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
@@ -9,16 +9,26 @@
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Tests](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
 
-[![Ouvrir dans HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+<!-- ha-marketplace:exclude-start -->
+[![Ouvrir dans HACS ou Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![Configurer dans Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 Quand les précipitations atteindront-elles votre emplacement et quelle quantité est tombée en 24 heures ? DWD Rain Radar répond à ces deux questions dans Home Assistant. Cette intégration indépendante exploite les données radar ouvertes de Deutscher Wetterdienst (DWD), le service météorologique national allemand. Chaque emplacement correspond à une maille d’environ 1 × 1 km. Les téléchargements sont partagés. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+
+## Applications courantes
+
+Utilisez les capteurs pour les alertes de précipitations et les notifications de fenêtres ouvertes, la commande des fenêtres de toit et des stores extérieurs, l’arrosage du jardin selon la météo, la planification des robots tondeuses, les notifications de chutes de neige ou de pluie verglaçante en cours, les tableaux de bord météo et la surveillance de plusieurs emplacements.
+
+Les prévisions radar peuvent comporter des incertitudes et des lacunes de données. Le type de précipitations décrit la situation actuelle, et non le type de précipitations à venir. Utilisez aussi des capteurs locaux et des dispositifs de protection lorsque la sécurité ou la prévention des dommages est importante.
+
+[Exemples d’utilisation et configurations YAML (en anglais)](https://github.com/Turavien/dwd_rainradar/blob/main/docs/examples/README.md)
 
 ## Installation et configuration
 
 Il faut Home Assistant **2024.12.0** ou une version ultérieure, un accès Internet au DWD et un emplacement dans la zone de couverture du radar.
 
-1. Ouvrez le dépôt dans HACS avec le bouton ci-dessus et téléchargez **DWD Rain Radar**. Pour un ajout manuel, utilisez `https://github.com/Turavien/dwd_rainradar` et choisissez le type « Intégration ».
+1. Ouvrez le dépôt dans HACS ou Marketplace et téléchargez **DWD Rain Radar**. À partir de Home Assistant 2026.11, le Marketplace est intégré ; les versions antérieures nécessitent HACS. Pour un ajout manuel, utilisez `https://github.com/Turavien/dwd_rainradar` et choisissez le type « Intégration ».
 2. Redémarrez Home Assistant. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration** et recherchez **DWD Rain Radar**.
 3. Nommez l’emplacement, choisissez-le sur la carte ou saisissez ses coordonnées. Les six groupes de capteurs sont présélectionnés.
 

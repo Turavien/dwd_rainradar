@@ -1,4 +1,4 @@
-# DWD Rain Radar
+# DWD Rain Radar для Home Assistant
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
@@ -9,16 +9,26 @@
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Результати тестів](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Turavien/dwd_rainradar/actions/workflows/tests.yml)
 
-[![Відкрити в HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar)
+<!-- ha-marketplace:exclude-start -->
+[![Відкрити в HACS або Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Turavien&repository=dwd_rainradar&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![Почати налаштування](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
 Коли почнуться опади й скільки їх випало за останні 24 години? DWD Rain Radar відповідає на обидва запитання в Home Assistant. Ця незалежна інтеграція використовує відкриті радіолокаційні дані національної метеослужби Німеччини Deutscher Wetterdienst (DWD). Кожній точці відповідає комірка сітки приблизно 1 × 1 км. Завантажені дані спільні для всіх точок. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+
+## Типові застосування
+
+Використовуйте датчики для попереджень про опади й сповіщень про відчинені вікна, керування мансардними вікнами й маркізами, поливу саду залежно від погоди, планування роботи роботизованих газонокосарок, сповіщень про поточний снігопад або переохолоджений дощ, погодних панелей і спостереження за кількома точками.
+
+Радарні прогнози можуть містити невизначеності та прогалини в даних. Тип опадів описує поточну ситуацію, а не майбутній тип опадів. Використовуйте також локальні датчики й захисні механізми там, де важливі безпека або запобігання пошкодженням.
+
+[Приклади застосування та конфігурації YAML (англійською)](https://github.com/Turavien/dwd_rainradar/blob/main/docs/examples/README.md)
 
 ## Встановлення й налаштування
 
 Потрібні Home Assistant **2024.12.0** або новіший, доступ до DWD через інтернет і точка в зоні покриття радара.
 
-1. Відкрийте репозиторій кнопкою HACS і завантажте **DWD Rain Radar**. Для ручного додавання вкажіть `https://github.com/Turavien/dwd_rainradar` і виберіть тип «Інтеграція».
+1. Відкрийте репозиторій у HACS або Marketplace й завантажте **DWD Rain Radar**. Починаючи з Home Assistant 2026.11 доступний вбудований Marketplace, а попередні версії потребують HACS. Для додавання вручну використовуйте `https://github.com/Turavien/dwd_rainradar` і виберіть тип «Інтеграція».
 2. Перезапустіть Home Assistant. Відкрийте **Налаштування → Пристрої та сервіси → Додати інтеграцію** і знайдіть **DWD Rain Radar**.
 3. Назвіть точку й виберіть її на карті або введіть координати. Типово вибрано всі шість груп датчиків.
 
