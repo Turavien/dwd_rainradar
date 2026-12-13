@@ -348,6 +348,7 @@ async def test_failed_store_does_not_commit_product_markers(hass) -> None:
     )
 
     engine._storage.async_read_latest_product = AsyncMock(side_effect=FileNotFoundError)
+    engine._storage.async_list_intervals = AsyncMock(return_value=[])
     state = await engine._async_build_state(
         GRID_CELL,
         {
@@ -927,6 +928,7 @@ async def test_build_state_recovers_missing_cached_products(hass) -> None:
     engine._storage.async_read_latest_product = AsyncMock(
         side_effect=FileNotFoundError,
     )
+    engine._storage.async_list_intervals = AsyncMock(return_value=[])
 
     engine._storage.async_store_product = AsyncMock()
 
@@ -1463,6 +1465,7 @@ async def test_shared_snapshots_only_decode_changed_products(hass, count):
     engine._history = AsyncMock()
     engine._history.read_latest.side_effect = FileNotFoundError
     engine._storage.async_read_latest_product.side_effect = FileNotFoundError
+    engine._storage.async_list_intervals.return_value = []
     engine._history.rolling_summaries_cells.return_value = {}
     engine._start_backfill = MagicMock(return_value=True)
     for cell in cells:

@@ -11,6 +11,7 @@ from collections.abc import Callable
 from datetime import (
     UTC,
     datetime,
+    timedelta,
 )
 
 from aiohttp import ClientError
@@ -29,6 +30,7 @@ from .models import (
 )
 from .products import (
     Product,
+    RUN_CLOCK_TOLERANCE,
     RS,
     RV,
     RW,
@@ -419,17 +421,24 @@ class Engine:
     async def _async_cached_cells(
         self, product: Product, cells: tuple[tuple[int, int], ...],
     ) -> tuple[FetchResult, dict[tuple[int, int], DecodedProduct]]:
-        stored = (
-            await self._history.read_latest() if product == RW
-            else await self._storage.async_read_latest_product(product)
-        )
+        stored: FetchResult | None = None
         try:
+            stored = (
+                await self._history.read_latest() if product == RW
+                else await self._storage.async_read_latest_product(product)
+            )
             return stored, await self._decoder.async_decode_cells(stored, cells)
         except _PRODUCT_ERRORS:
-            # A damaged most recent file must not hide the preceding valid local run.
+            # Opening and decoding can both fail. Retain the same time bound
+            # as the latest-file selection, even if opening never returned a result.
+            latest_end = datetime.now(UTC) + RUN_CLOCK_TOLERANCE
+            if product in (RS, RV):
+                latest_end += timedelta(hours=2)
             intervals = await self._storage.async_list_intervals(product)
             for start, end in sorted(intervals, key=lambda item: item[1], reverse=True):
-                if stored.valid_until is None or end >= stored.valid_until:
+                if end > latest_end:
+                    continue
+                if stored is not None and (stored.valid_until is None or end >= stored.valid_until):
                     continue
                 try:
                     earlier = await self._storage.async_read_product(product, start, include_metadata=False)

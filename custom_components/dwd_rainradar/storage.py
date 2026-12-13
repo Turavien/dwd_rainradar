@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from contextlib import ExitStack
 import json
 import logging
 import os
+import stat
 
 from datetime import UTC, datetime, timedelta
 
@@ -15,6 +17,7 @@ from threading import Lock, RLock
 from homeassistant.core import HomeAssistant
 
 from .cache_migration import cache_directory
+from .limits import product_size_limit
 from .models import (
     FetchResult,
     ProductMetadata,
@@ -24,6 +27,11 @@ from .products import RS, RV, RUN_CLOCK_TOLERANCE, Product
 _LOGGER = logging.getLogger(__name__)
 
 _METADATA_FILENAME = "metadata.json"
+_MAX_METADATA_BYTES = 32 * 1024
+
+
+class CacheReadError(OSError):
+    """A cached file has an invalid type, size or changed during reading."""
 
 
 class Storage:
@@ -537,6 +545,38 @@ class Storage:
                 valid_until,
             )
 
+    def _read_bounded(self, path: Path, limit: int) -> bytes:
+        """Read a bounded regular file without following archive symlinks."""
+        config_dir = self._base_directory.parent.parent
+        parts = path.relative_to(config_dir).parts
+        directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        with ExitStack() as stack:
+            # The HA configuration directory itself is the trusted root.
+            directory = os.open(config_dir, os.O_RDONLY | os.O_DIRECTORY)
+            stack.callback(os.close, directory)
+            for component in parts[:-1]:
+                directory = os.open(component, directory_flags, dir_fd=directory)
+                stack.callback(os.close, directory)
+
+            fd = os.open(
+                parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                dir_fd=directory,
+            )
+            stack.callback(os.close, fd)
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise CacheReadError("Expected a regular DWD cache file.")
+            if not 0 <= info.st_size <= limit:
+                raise CacheReadError("DWD cache file exceeds size limit.")
+
+            # Use the observed size, not the full limit, for small files.
+            # Reading one extra byte detects growth without unbounded allocation.
+            with os.fdopen(fd, "rb", closefd=False) as file:
+                data = file.read(info.st_size + 1)
+            if len(data) != info.st_size:
+                raise CacheReadError("DWD cache file size changed during reading.")
+            return data
+
     def _read_product(
         self,
         product: Product,
@@ -562,7 +602,7 @@ class Storage:
             product,
             valid_from,
             valid_until,
-            file_path.read_bytes(),
+            self._read_bounded(file_path, product_size_limit(product)),
             self._read_metadata(product.key) if include_metadata else ProductMetadata(),
         )
 
@@ -597,7 +637,7 @@ class Storage:
             product,
             valid_from,
             valid_until,
-            file_path.read_bytes(),
+            self._read_bounded(file_path, product_size_limit(product)),
             self._read_metadata(
                 product.key,
             ),
@@ -613,21 +653,20 @@ class Storage:
             product_key,
         )
 
-        if not metadata_path.exists():
-            return ProductMetadata()
-
         try:
 
             data = json.loads(
-                metadata_path.read_text(
-                    encoding="utf-8",
-                ),
+                self._read_bounded(metadata_path, _MAX_METADATA_BYTES).decode("utf-8"),
             )
+
+        except FileNotFoundError:
+            return ProductMetadata()
 
         except (
             OSError,
             UnicodeError,
-            json.JSONDecodeError,
+            ValueError,
+            RecursionError,
         ):
 
             _LOGGER.warning(
