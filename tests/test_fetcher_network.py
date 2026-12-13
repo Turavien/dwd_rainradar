@@ -983,3 +983,34 @@ async def test_download_metrics_preserve_last_valid_payload(monkeypatch):
     assert operation["last_error_type"] == "ClientPayloadError"
     assert operation["last_payload_bytes"] == 8
     assert result.metadata.etag == '"valid-product"'
+
+
+@pytest.mark.parametrize("metadata", [None, ProductMetadata(), ProductMetadata(etag="invalid", last_modified="invalid")])
+async def test_rejects_unconditional_304(metadata):
+    response = _FakeResponse(status=304)
+    session = _FakeSession(response)
+    with pytest.raises(ClientPayloadError, match="Unexpected DWD HTTP 304"):
+        await _fetcher(session)._async_download(RW, RW.download_url(), metadata)
+    assert session.calls[0][1]["headers"] == {"Accept-Encoding": "identity"}
+    assert response.read_calls == 0
+
+
+async def test_304_keeps_only_sent_validators():
+    modified = "Sun, 13 Dec 2026 21:55:38 GMT"
+    response = _FakeResponse(status=304, headers={"ETag": '"different"', "Last-Modified": "invalid"})
+    session = _FakeSession(response)
+    result = await _fetcher(session)._async_download(
+        RW, RW.download_url(), ProductMetadata(etag="invalid", last_modified=modified),
+    )
+    assert result.metadata == ProductMetadata(last_modified=modified)
+    assert session.calls[0][1]["headers"] == {"Accept-Encoding": "identity", "If-Modified-Since": modified}
+    assert response.read_calls == 0
+
+
+async def test_200_discards_invalid_response_validators():
+    response = _FakeResponse(data=b"new", headers={"ETag": "invalid", "Last-Modified": "invalid"})
+    result = await _fetcher(_FakeSession(response))._async_download(
+        RW, RW.download_url(), ProductMetadata(etag='"previous"'),
+    )
+    assert result.downloaded and result.data == b"new"
+    assert result.metadata == ProductMetadata()

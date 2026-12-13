@@ -72,7 +72,7 @@ def radar(hass, tmp_path, monkeypatch):
         requests[product] += 1
         if product in failures:
             raise ClientResponseError(MagicMock(real_url=url), (), status=503, message="Unavailable")
-        return FetchResult(product, True, None, data=frames[product], metadata=ProductMetadata(etag="1"))
+        return FetchResult(product, True, None, data=frames[product], metadata=ProductMetadata(etag='"1"'))
 
     monkeypatch.setattr(Fetcher, "_async_download", download)
     monkeypatch.setattr(Fetcher, "async_list_remote_products", AsyncMock(return_value=[]))
@@ -209,7 +209,7 @@ async def test_new_location_after_partial_rw_write_uses_one_revision(hass, radar
     revised = BytesIO(_frame(RW, stamp))
     with h5py.File(revised, "r+") as archive:
         archive["dataset1/data1/data"][0, :2] = [9, 5]
-    revision = FetchResult(RW, True, None, data=revised.getvalue(), metadata=ProductMetadata(etag="2"))
+    revision = FetchResult(RW, True, None, data=revised.getvalue(), metadata=ProductMetadata(etag='"2"'))
     monkeypatch.setattr(engine._history, "prune", AsyncMock(side_effect=OSError("prune failed")))
     monkeypatch.setattr(engine._fetcher, "async_download", AsyncMock(side_effect=[
         FetchResult(RS, False, None), FetchResult(RV, False, None), revision,
@@ -299,7 +299,7 @@ async def test_damaged_rw_keeps_short_windows_and_repairs_only_bad_revision(hass
     for age in range(48):
         end = stamp - age * hour
         raw[end] = _frame(RW, end)
-        result = FetchResult(RW, True, end, end-hour, end, raw[end], ProductMetadata(etag="live"))
+        result = FetchResult(RW, True, end, end-hour, end, raw[end], ProductMetadata(etag='"live"'))
         if age == 30:
             result.data = b"damaged"
         await archive.store(result)
@@ -319,14 +319,14 @@ async def test_damaged_rw_keeps_short_windows_and_repairs_only_bad_revision(hass
     assert await engine._backfill.async_backfill(stamp - 49 * hour) == (True, True)
     assert archive.unreadable_count == 0
     assert (await archive.rolling_summaries_cells(latest))[CELL]["rw_48h"] == 144
-    assert (await engine._storage.async_read_metadata(RW.key)).etag == "live"
+    assert (await engine._storage.async_read_metadata(RW.key)).etag == '"live"'
     # Mark it bad once more, then let a live correction win before backfill stores.
     await archive.store(FetchResult(RW, True, missing, missing-hour, missing, b"wrong"))
     await archive.rolling_summaries_cells(latest)
     correction = BytesIO(raw[missing])
     with h5py.File(correction, "r+") as f:
         f["dataset1/data1/data"][CELL] = 9
-    revised = FetchResult(RW, True, missing, missing-hour, missing, correction.getvalue(), ProductMetadata(etag="revision"))
+    revised = FetchResult(RW, True, missing, missing-hour, missing, correction.getvalue(), ProductMetadata(etag='"revision"'))
     await archive.store(revised)
     await archive.store(historical, update_metadata=False)
     stored = await engine._storage.async_read_product(RW, missing-hour)
@@ -341,7 +341,7 @@ async def test_restart_skips_unusable_archives_and_drops_their_validators(hass, 
         run = stamp - timedelta(hours=age)
         data = b"bad" if age < 2 else _frame(RW, run)
         await engine._storage.async_store_product(FetchResult(
-            RW, True, run, run - timedelta(hours=1), run, data, ProductMetadata(etag=str(age)),
+            RW, True, run, run - timedelta(hours=1), run, data, ProductMetadata(etag=f'"{age}"'),
         ))
     cached = await engine._async_product_cells(RW, None, (CELL,))
     assert cached[CELL].values[0].timestamp == stamp - timedelta(hours=2)

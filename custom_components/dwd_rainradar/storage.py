@@ -18,6 +18,7 @@ from threading import Lock, RLock
 from homeassistant.core import HomeAssistant
 
 from .cache_migration import cache_directory
+from .http_metadata import validated_metadata
 from .limits import product_size_limit
 from .models import (
     FetchResult,
@@ -713,22 +714,8 @@ class Storage:
             "last_modified",
         )
 
-        if not (
-            (
-                etag is None
-                or isinstance(
-                    etag,
-                    str,
-                )
-            )
-            and (
-                last_modified is None
-                or isinstance(
-                    last_modified,
-                    str,
-                )
-            )
-        ):
+        metadata = validated_metadata(etag, last_modified)
+        if metadata.etag != etag or metadata.last_modified != last_modified:
 
             _LOGGER.warning(
                 "Storage[%s]: invalid metadata.json values, ignoring file",
@@ -737,10 +724,7 @@ class Storage:
 
             return ProductMetadata()
 
-        return ProductMetadata(
-            etag=etag,
-            last_modified=last_modified,
-        )
+        return metadata
 
     def _write_metadata(
         self,
@@ -758,6 +742,7 @@ class Storage:
             / _METADATA_FILENAME
         )
 
+        metadata = validated_metadata(metadata.etag, metadata.last_modified)
         content = json.dumps(
             {
                 "etag": metadata.etag,

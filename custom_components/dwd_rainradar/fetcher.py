@@ -24,6 +24,7 @@ from .const import (
 from .directory import (
     DirectoryParser,
 )
+from .http_metadata import validated_metadata
 from .limits import MAX_DIRECTORY_BYTES, product_size_limit
 from .metrics import Metrics
 from .models import (
@@ -231,15 +232,12 @@ class Fetcher:
         if metadata is None:
             return headers
 
+        metadata = validated_metadata(metadata.etag, metadata.last_modified)
         if metadata.etag:
-            headers["If-None-Match"] = (
-                metadata.etag
-            )
+            headers["If-None-Match"] = metadata.etag
 
         if metadata.last_modified:
-            headers["If-Modified-Since"] = (
-                metadata.last_modified
-            )
+            headers["If-Modified-Since"] = metadata.last_modified
 
         return headers
 
@@ -284,11 +282,12 @@ class Fetcher:
         if filename != product.latest_filename:
             self._parse_remote_timestamp(product, filename)
 
+        conditional_headers = self._build_headers(metadata)
         async with self._session.get(
             url,
             headers={
                 "Accept-Encoding": "identity",
-                **self._build_headers(metadata),
+                **conditional_headers,
             },
             timeout=DOWNLOAD_TIMEOUT,
             ssl=True,
@@ -311,18 +310,25 @@ class Fetcher:
                     product_size_limit(product),
                 )
 
-            # Only a 304 validates headers from the previous representation.
-            previous = metadata if response.status == 304 and metadata else ProductMetadata()
+            if response.status == 304:
+                if not conditional_headers:
+                    raise ClientPayloadError("Unexpected DWD HTTP 304 without conditional request.")
+                # Keep only validators actually sent for the accepted representation.
+                response_metadata = ProductMetadata(
+                    etag=conditional_headers.get("If-None-Match"),
+                    last_modified=conditional_headers.get("If-Modified-Since"),
+                )
+            else:
+                response_metadata = validated_metadata(
+                    response.headers.get("ETag"), response.headers.get("Last-Modified"),
+                )
 
             return FetchResult(
                 product=product,
                 downloaded=response.status == 200,
                 timestamp=None,
                 data=data,
-                metadata=ProductMetadata(
-                    etag=response.headers.get("ETag") or previous.etag,
-                    last_modified=response.headers.get("Last-Modified") or previous.last_modified,
-                ),
+                metadata=response_metadata,
             )
 
     async def async_download(
