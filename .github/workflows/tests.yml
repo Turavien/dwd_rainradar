@@ -304,6 +304,11 @@ jobs:
               )
           PY
 
+      - name: Install projection reference dependency
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-test-projection.txt
+          python -c "import pyproj; print('pyproj:', pyproj.__version__); print('PROJ:', pyproj.proj_version_str)"
+
       - name: Check strict integration types
         run: |
           python -m pip install --disable-pip-version-check -r requirements-typing.txt
