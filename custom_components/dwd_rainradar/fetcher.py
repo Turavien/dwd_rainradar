@@ -11,7 +11,12 @@ from datetime import (
     timedelta,
 )
 
-from aiohttp import ClientError, ClientSession
+from aiohttp import (
+    ClientError,
+    ClientPayloadError,
+    ClientResponse,
+    ClientSession,
+)
 
 from .const import (
     DOWNLOAD_TIMEOUT,
@@ -19,6 +24,7 @@ from .const import (
 from .directory import (
     DirectoryParser,
 )
+from .limits import MAX_DIRECTORY_BYTES, product_size_limit
 from .metrics import Metrics
 from .models import (
     FetchResult,
@@ -64,6 +70,45 @@ _HISTORICAL_FILENAMES = {
         "%Y%m%d_%H%M",
     ),
 }
+
+
+_READ_CHUNK_BYTES = 64 * 1024
+
+
+async def _async_read_limited(
+    response: ClientResponse,
+    limit: int,
+) -> bytes:
+    """Read an uncompressed HTTP body without exceeding its size limit."""
+
+    encodings = response.headers.getall("Content-Encoding", [])
+
+    if encodings and [
+        encoding.strip().lower()
+        for encoding in encodings
+    ] != ["identity"]:
+        raise ClientPayloadError(
+            "Unexpected DWD HTTP content encoding."
+        )
+
+    declared_size = response.content_length
+
+    if declared_size is not None and declared_size > limit:
+        raise ClientPayloadError(
+            f"DWD response exceeds size limit of {limit} bytes."
+        )
+
+    data = bytearray()
+
+    async for chunk in response.content.iter_chunked(_READ_CHUNK_BYTES):
+        if len(data) + len(chunk) > limit:
+            raise ClientPayloadError(
+                f"DWD response exceeds size limit of {limit} bytes."
+            )
+
+        data.extend(chunk)
+
+    return bytes(data)
 
 
 def _trusted_directory(product: Product) -> str:
@@ -241,12 +286,14 @@ class Fetcher:
 
         async with self._session.get(
             url,
-            headers=self._build_headers(
-                metadata,
-            ),
+            headers={
+                "Accept-Encoding": "identity",
+                **self._build_headers(metadata),
+            },
             timeout=DOWNLOAD_TIMEOUT,
             ssl=True,
             allow_redirects=False,
+            auto_decompress=False,
         ) as response:
 
             if response.status not in (
@@ -259,7 +306,10 @@ class Fetcher:
             data: bytes | None = None
 
             if response.status == 200:
-                data = await response.read()
+                data = await _async_read_limited(
+                    response,
+                    product_size_limit(product),
+                )
 
             # Only a 304 validates headers from the previous representation.
             previous = metadata if response.status == 304 and metadata else ProductMetadata()
@@ -334,9 +384,11 @@ class Fetcher:
 
         async with self._session.get(
             f"{RV.directory_url()}/",
+            headers={"Accept-Encoding": "identity"},
             timeout=DOWNLOAD_TIMEOUT,
             ssl=True,
             allow_redirects=False,
+            auto_decompress=False,
         ) as response:
             response.raise_for_status()
 
@@ -345,7 +397,10 @@ class Fetcher:
                     f"Unexpected DWD directory HTTP status {response.status}"
                 )
 
-            await response.read()
+            await _async_read_limited(
+                response,
+                MAX_DIRECTORY_BYTES,
+            )
 
     async def async_list_remote_products(
         self,
@@ -381,9 +436,11 @@ class Fetcher:
 
             async with self._session.get(
                 f"{directory}/",
+                headers={"Accept-Encoding": "identity"},
                 timeout=DOWNLOAD_TIMEOUT,
                 ssl=True,
                 allow_redirects=False,
+                auto_decompress=False,
             ) as response:
 
                 response.raise_for_status()
@@ -393,7 +450,12 @@ class Fetcher:
                         f"Unexpected DWD directory HTTP status {response.status}"
                     )
 
-                listing = await response.text()
+                listing = (
+                    await _async_read_limited(
+                        response,
+                        MAX_DIRECTORY_BYTES,
+                    )
+                ).decode("utf-8", errors="replace")
 
             self._directory_cache[
                 product.key
