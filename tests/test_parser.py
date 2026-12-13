@@ -5,7 +5,7 @@ from datetime import (
     datetime,
 )
 from io import BytesIO
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, PropertyMock, patch
 
 import h5py
 import numpy as np
@@ -424,15 +424,38 @@ def test_rejects_external_raster_storage():
         Parser().read(buffer.getvalue(), (0, 0))
 
 
-def test_rejects_virtual_raster():
+@pytest.mark.parametrize("dynamic", [False, True], ids=["fixed", "unlimited"])
+def test_rejects_virtual_raster(dynamic):
+    """Reject a virtual dataset before a shape or dtype query."""
     buffer = BytesIO(_build_hdf5([[5]]))
     with h5py.File(buffer, "r+") as file:
         del file["dataset1/data1/data"]
-        layout = h5py.VirtualLayout(shape=(1, 1), dtype="u1")
-        layout[:] = h5py.VirtualSource("must-not-be-opened.h5", "data", shape=(1, 1))
+        if dynamic:
+            layout = h5py.VirtualLayout(
+                shape=(1, 1), maxshape=(None, 1), dtype="u1",
+            )
+            source = h5py.VirtualSource(
+                "must-not-be-opened.h5", "data",
+                shape=(1, 1), maxshape=(None, 1),
+            )
+            layout[:h5py.h5s.UNLIMITED, :] = source[:h5py.h5s.UNLIMITED, :]
+        else:
+            layout = h5py.VirtualLayout(shape=(1, 1), dtype="u1")
+            layout[:] = h5py.VirtualSource(
+                "must-not-be-opened.h5", "data", shape=(1, 1),
+            )
         file.create_virtual_dataset("dataset1/data1/data", layout)
-    with pytest.raises(ValueError, match="virtual raster dataset"):
-        Parser().read(buffer.getvalue(), (0, 0))
+
+    with (
+        patch.object(h5py.Dataset, "shape", new_callable=PropertyMock,
+                     side_effect=AssertionError("Unexpected shape access")) as shape,
+        patch.object(h5py.Dataset, "dtype", new_callable=PropertyMock,
+                     side_effect=AssertionError("Unexpected dtype access")) as dtype,
+    ):
+        with pytest.raises(ValueError, match="virtual raster dataset"):
+            Parser().read(buffer.getvalue(), (0, 0))
+        shape.assert_not_called()
+        dtype.assert_not_called()
 
 
 @pytest.mark.parametrize(("options", "message"), [
@@ -473,7 +496,6 @@ def test_rejects_invalid_deflate_options(options):
     """Simulate a corrupt filter descriptor without using a native decoder."""
     raster = MagicMock(spec=h5py.Dataset)
     raster.dtype = np.dtype("u4")
-    raster.is_virtual = False
     properties = raster.id.get_create_plist.return_value
     properties.get_external_count.return_value = 0
     properties.get_nfilters.return_value = 1

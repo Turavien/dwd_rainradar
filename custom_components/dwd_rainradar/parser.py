@@ -54,9 +54,6 @@ def _validate_raster(raster: h5py.Dataset, shape: tuple[int, ...]) -> None:
     if prod(shape) * dtype.itemsize > MAX_HDF5_BYTES:
         raise ValueError("DWD raster exceeds uncompressed size limit.")
 
-    if raster.is_virtual:
-        raise ValueError("Unsupported DWD virtual raster dataset.")
-
     properties = raster.id.get_create_plist()
     try:
         if properties.get_external_count():
@@ -151,9 +148,14 @@ class Parser:
                 data_group = _internal_group(dataset, "data1")
                 _require_hard_link(data_group, "data")
                 raster = data_group["data"]
-                if not isinstance(raster, h5py.Dataset) or raster.shape is None:
+                if not isinstance(raster, h5py.Dataset):
                     raise ValueError("Expected a DWD raster dataset.")
-                _validate_raster(raster, raster.shape)
+                if raster.is_virtual:
+                    raise ValueError("Unsupported DWD virtual raster dataset.")
+                shape = raster.shape
+                if shape is None:
+                    raise ValueError("Expected a DWD raster dataset.")
+                _validate_raster(raster, shape)
                 attrs = _internal_group(data_group, "what").attrs
                 product = _internal_group(hdf5, "what").attrs
                 interval = _internal_group(dataset, "what").attrs
@@ -164,7 +166,7 @@ class Parser:
                 undetect = _number(attrs["undetect"])
                 if expected is not None:
                     _validate_frame(
-                        raster.shape, expected, timestamp, start, end,
+                        shape, expected, timestamp, start, end,
                         attrs=attrs, product=product, header=interval,
                         where=_internal_group(hdf5, "where").attrs,
                     )
