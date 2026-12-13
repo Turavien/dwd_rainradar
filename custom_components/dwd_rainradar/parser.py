@@ -10,7 +10,7 @@ from datetime import (
 
 from io import BytesIO
 from math import isclose, isfinite, prod
-from typing import Protocol
+from contextlib import closing
 
 import numpy as np
 
@@ -75,8 +75,49 @@ def _validate_raster(raster: h5py.Dataset, shape: tuple[int, ...]) -> None:
         raise ValueError("DWD raster chunk exceeds uncompressed size limit.")
 
 
-class _Attributes(Protocol):
-    def __getitem__(self, key: str, /) -> object: ...
+_TEXT_ATTRIBUTE_LIMITS = {
+    "date": 16,
+    "startdate": 16,
+    "enddate": 16,
+    "time": 16,
+    "starttime": 16,
+    "endtime": 16,
+    "object": 32,
+    "quantity": 32,
+    "prodname": 64,
+    "projdef": 1024,
+}
+
+
+class _Attributes:
+    """Validate required ODIM attributes before reading their values."""
+
+    def __init__(self, group: h5py.Group) -> None:
+        self._attrs = group.attrs
+
+    def __getitem__(self, key: str, /) -> object:
+        with closing(self._attrs.get_id(key)) as attribute:
+            with closing(attribute.get_space()) as space:
+                if space.get_simple_extent_type() != h5py.h5s.SCALAR:
+                    raise ValueError("Expected a scalar DWD HDF5 attribute.")
+
+            with closing(attribute.get_type()) as datatype:
+                limit = _TEXT_ATTRIBUTE_LIMITS.get(key)
+                if limit is not None:
+                    if (
+                        not isinstance(datatype, h5py.h5t.TypeStringID)
+                        or datatype.is_variable_str()
+                        or not 1 <= datatype.get_size() <= limit
+                    ):
+                        raise ValueError("Unsupported DWD HDF5 text attribute.")
+                elif (
+                    not isinstance(datatype, (h5py.h5t.TypeIntegerID, h5py.h5t.TypeFloatID))
+                    or datatype.get_size() not in (1, 2, 4, 8)
+                ):
+                    raise ValueError("Expected a numeric DWD attribute or pixel.")
+
+            value: object = self._attrs[key]
+            return value
 
 
 def _number(value: object) -> float:
@@ -156,9 +197,9 @@ class Parser:
                 if shape is None:
                     raise ValueError("Expected a DWD raster dataset.")
                 _validate_raster(raster, shape)
-                attrs = _internal_group(data_group, "what").attrs
-                product = _internal_group(hdf5, "what").attrs
-                interval = _internal_group(dataset, "what").attrs
+                attrs = _Attributes(_internal_group(data_group, "what"))
+                product = _Attributes(_internal_group(hdf5, "what"))
+                interval = _Attributes(_internal_group(dataset, "what"))
                 timestamp = _timestamp(product, "")
                 start = _timestamp(interval, "start")
                 end = _timestamp(interval, "end")
@@ -168,7 +209,7 @@ class Parser:
                     _validate_frame(
                         shape, expected, timestamp, start, end,
                         attrs=attrs, product=product, header=interval,
-                        where=_internal_group(hdf5, "where").attrs,
+                        where=_Attributes(_internal_group(hdf5, "where")),
                     )
                 gain = _number(attrs["gain"])
                 offset = _number(attrs["offset"])

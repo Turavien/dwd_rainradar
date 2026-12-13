@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import h5py
+import numpy as np
 import pytest
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.helpers.icon import async_get_icons
@@ -30,22 +31,22 @@ def analysis(codes=CODES, timestamp=NOW, quantity="CLASS", shape=(1200, 1100)):
     """Construct a real ODIM byte stream with the published categorical encoding."""
     buffer = BytesIO()
     with h5py.File(buffer, "w") as file:
-        date, time = timestamp.strftime("%Y%m%d"), timestamp.strftime("%H%M%S")
+        date, time = np.bytes_(timestamp.strftime("%Y%m%d")), np.bytes_(timestamp.strftime("%H%M%S"))
         file.create_group("what").attrs.update(date=date, time=time)
-        file["what"].attrs["object"] = "COMP"
+        file["what"].attrs["object"] = np.bytes_("COMP")
         file.create_group("where").attrs.update(
-            ysize=1200, xsize=1100, yscale=1000, xscale=1000, projdef=(
+            ysize=1200, xsize=1100, yscale=1000, xscale=1000, projdef=np.bytes_(
                 "+proj=stere +lat_0=90 +lat_ts=60 +lon_0=10 +a=6378137 +b=6356752.31424518 "
                 "+x_0=543196.835217764 +y_0=3622588.861931002 +units=m"
             ),
             LL_lat=45.69642538, LL_lon=3.566994635,
         )
         group = file.create_group("dataset1")
-        group.create_group("what").attrs.update(prodname="HymecNG_top_view", startdate=date, starttime=time, enddate=date, endtime=time)
+        group.create_group("what").attrs.update(prodname=np.bytes_("HymecNG_top_view"), startdate=date, starttime=time, enddate=date, endtime=time)
         data = group.create_group("data1")
         raster = data.create_dataset("data", shape, chunks=(1, 32), dtype="uint8")
         raster[0, :len(codes)] = codes
-        data.create_group("what").attrs.update(quantity=quantity, nodata=255, undetect=254, gain=1, offset=0)
+        data.create_group("what").attrs.update(quantity=np.bytes_(quantity), nodata=255, undetect=254, gain=1, offset=0)
     return FetchResult(HYMEC, True, None, data=buffer.getvalue(), metadata=ProductMetadata(etag=str(codes)))
 
 

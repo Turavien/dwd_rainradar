@@ -11,7 +11,7 @@ import h5py
 import numpy as np
 import pytest
 
-from custom_components.dwd_rainradar.parser import Parser, _validate_raster
+from custom_components.dwd_rainradar.parser import Parser, _Attributes, _number, _text_attribute, _validate_raster
 from custom_components.dwd_rainradar.products import RW
 
 
@@ -247,34 +247,22 @@ def test_read_returns_single_value_tuple() -> None:
     )
 
 
-def test_read_cells_accepts_string_attributes() -> None:
-    """Test HDF5 text attributes already decoded by h5py."""
+def test_read_cells_rejects_variable_length_string_attributes() -> None:
+    """Reject variable-length text before materializing its content."""
+    with pytest.raises(ValueError, match="Unsupported DWD HDF5 text attribute"):
+        Parser().read(_build_hdf5([[5]], text_attributes_as_bytes=False), (0, 0))
 
-    parser = Parser()
 
-    values = parser.read_cells(
-        _build_hdf5(
-            [
-                [5],
-            ],
-            text_attributes_as_bytes=False,
-        ),
-        (
-            (0, 0),
-        ),
-    )
+def test_text_attribute_conversion() -> None:
+    """Keep the defensive conversion independent of native attribute validation."""
+    assert _text_attribute("20260829") == "20260829"
+    with pytest.raises(ValueError, match="Unsupported DWD HDF5 text attribute"):
+        _text_attribute(20260829)
 
-    assert values[
-        (0, 0)
-    ].timestamp == TIMESTAMP
 
-    assert values[
-        (0, 0)
-    ].valid_from == VALID_FROM
-
-    assert values[
-        (0, 0)
-    ].valid_until == VALID_UNTIL
+def test_number_rejects_non_numeric_value() -> None:
+    with pytest.raises(ValueError, match="Expected a numeric DWD attribute or pixel"):
+        _number("unknown")
 
 
 def test_read_cells_rejects_unsupported_text_attribute() -> None:
@@ -503,3 +491,96 @@ def test_rejects_invalid_deflate_options(options):
     with pytest.raises(ValueError, match="Unsupported DWD Deflate options"):
         _validate_raster(raster, (1, 1))
     properties.close.assert_called_once()
+
+
+@pytest.mark.parametrize(("key", "value", "message"), [
+    ("date", np.array([b"20260829"], dtype="S8"), "scalar"),
+    ("date", h5py.Empty("S8"), "scalar"),
+    ("date", "20260829", "text attribute"),
+    ("date", np.bytes_(b"x" * 17), "text attribute"),
+    ("date", 20260829, "text attribute"),
+    ("gain", np.array([1.0]), "scalar"),
+    ("gain", h5py.Empty("f8"), "scalar"),
+    ("gain", np.bytes_("1"), "numeric"),
+    ("gain", True, "numeric"),
+    ("gain", np.complex64(1), "numeric"),
+    ("gain", np.void(b"12345678"), "numeric"),
+    ("gain", np.array((1,), dtype=[("x", "i4")]), "numeric"),
+], ids=[
+    "text-array", "text-null", "variable-text", "oversized-text", "numeric-text",
+    "numeric-array", "numeric-null", "text-number", "enum-number", "complex-number",
+    "opaque-number", "compound-number",
+])
+def test_attribute_rejected_before_value_access(key, value, message):
+    """A descriptor failure must never reach the high-level attribute reader."""
+    buffer = BytesIO()
+    with h5py.File(buffer, "w") as file:
+        group = file.create_group("what")
+        group.attrs[key] = value
+        checked = _Attributes(group)
+        with patch.object(h5py.AttributeManager, "__getitem__", side_effect=AssertionError("Unexpected attribute read")) as read:
+            with pytest.raises(ValueError, match=message):
+                checked[key]
+            read.assert_not_called()
+
+
+@pytest.mark.parametrize(("key", "limit"), [
+    ("date", 16), ("startdate", 16), ("enddate", 16),
+    ("time", 16), ("starttime", 16), ("endtime", 16),
+    ("object", 32), ("quantity", 32), ("prodname", 64), ("projdef", 1024),
+])
+def test_text_descriptor_limits(key, limit):
+    """Accept fixed-width text at the limit and reject one byte more."""
+    with h5py.File(BytesIO(), "w") as file:
+        group = file.create_group("what")
+        checked = _Attributes(group)
+        group.attrs[key] = np.bytes_(b"x" * limit)
+        assert checked[key] == b"x" * limit
+        group.attrs[key] = np.bytes_(b"x" * (limit + 1))
+        with patch.object(h5py.AttributeManager, "__getitem__", side_effect=AssertionError("Unexpected attribute read")) as read:
+            with pytest.raises(ValueError, match="text attribute"):
+                checked[key]
+            read.assert_not_called()
+
+
+@pytest.mark.parametrize("dtype", ["i1", "u2", "i4", "u8", "f4", "f8"])
+def test_accepts_fixed_width_numeric_attributes(dtype):
+    with h5py.File(BytesIO(), "w") as file:
+        group = file.create_group("what")
+        group.attrs.create("gain", 1, dtype=dtype)
+        assert _Attributes(group)["gain"] == 1
+
+
+def test_rejects_oversized_numeric_attribute_before_reading():
+    """Use a native 16-byte integer descriptor, independent of NumPy's ABI."""
+    with h5py.File(BytesIO(), "w") as file:
+        group = file.create_group("what")
+        datatype = h5py.h5t.STD_I64LE.copy()
+        space = h5py.h5s.create(h5py.h5s.SCALAR)
+        try:
+            datatype.set_size(16)
+            attribute = h5py.h5a.create(group.id, b"gain", datatype, space)
+            attribute.close()
+        finally:
+            space.close()
+            datatype.close()
+        with patch.object(h5py.AttributeManager, "__getitem__", side_effect=AssertionError("Unexpected attribute read")) as read:
+            with pytest.raises(ValueError, match="numeric"):
+                _Attributes(group)["gain"]
+            read.assert_not_called()
+
+
+def test_rejects_invalid_attribute_in_parser_before_reading():
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        file["dataset1/data1/what"].attrs["gain"] = np.array([1.0])
+    original = h5py.AttributeManager.__getitem__
+
+    def guarded_read(manager, name):
+        if name == "gain":
+            raise AssertionError("Unexpected gain read")
+        return original(manager, name)
+
+    with patch.object(h5py.AttributeManager, "__getitem__", guarded_read):
+        with pytest.raises(ValueError, match="scalar"):
+            Parser().read(buffer.getvalue(), (0, 0))

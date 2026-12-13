@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import h5py
+import numpy as np
 import pytest
 
 from custom_components.dwd_rainradar.decoder import Decoder
@@ -54,7 +55,7 @@ def test_original_publication(product, suffix, nodata, dry, wet, wet_value):
 def test_damaged_original_metadata(group, key, replacement, reason):
     output = BytesIO(gzip.decompress((FIXTURES / "rw.h5.gz").read_bytes()))
     with h5py.File(output, "r+") as handle:
-        handle[group].attrs[key] = replacement
+        handle[group].attrs[key] = np.bytes_(replacement) if isinstance(replacement, str) else replacement
     with pytest.raises(ValueError, match=reason):
         Decoder(MagicMock()).decode(FetchResult(RW, True, None, data=output.getvalue()), (0, 0))
 
@@ -109,7 +110,7 @@ def test_archive_rejects_duplicate_intervals_and_mixed_runs(mixed):
         data = BytesIO(source.extractfile(second if mixed else first).read())
         if mixed:
             with h5py.File(data, "r+") as file:
-                file["what"].attrs["time"] = "230000"
+                file["what"].attrs["time"] = np.bytes_("230000")
         member = tarfile.TarInfo("other-frame")
         member.size = len(data.getvalue())
         data.seek(0)
@@ -157,7 +158,7 @@ def test_changed_projection_in_original_file(key, value):
         parts = [part for part in definition.split() if not part.startswith(f"+{key}=")]
         if value is not None:
             parts.append(f"+{key}={value}")
-        where["projdef"] = " ".join(parts)
+        where["projdef"] = np.bytes_(" ".join(parts))
     with pytest.raises(ValueError, match="grid"):
         Decoder(MagicMock()).decode(FetchResult(RW, True, None, data=data.getvalue()), (0, 0))
 

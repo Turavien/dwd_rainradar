@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from aiohttp import ClientResponseError
 import h5py
+import numpy as np
 import pytest
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -28,10 +29,10 @@ def _frame(product, stamp):
     end = stamp if product == HYMEC else start + product.interval
     buffer = BytesIO()
     with h5py.File(buffer, "w") as f:
-        f.create_group("what").attrs.update(date=stamp.strftime("%Y%m%d"), time=stamp.strftime("%H%M%S"))
-        f["what"].attrs["object"] = "COMP"
+        f.create_group("what").attrs.update(date=np.bytes_(stamp.strftime("%Y%m%d")), time=np.bytes_(stamp.strftime("%H%M%S")))
+        f["what"].attrs["object"] = np.bytes_("COMP")
         f.create_group("where").attrs.update(
-            ysize=1200, xsize=1100, yscale=1000, xscale=1000, projdef=(
+            ysize=1200, xsize=1100, yscale=1000, xscale=1000, projdef=np.bytes_(
                 "+proj=stere +lat_0=90 +lat_ts=60 +lon_0=10 +a=6378137 +b=6356752.31424518 "
                 "+x_0=543196.835217764 +y_0=3622588.861931002 +units=m"
             ),
@@ -39,12 +40,12 @@ def _frame(product, stamp):
         )
         dataset = f.create_group("dataset1")
         dataset.create_group("what").attrs.update(
-            startdate=start.strftime("%Y%m%d"), starttime=start.strftime("%H%M%S"),
-            enddate=end.strftime("%Y%m%d"), endtime=end.strftime("%H%M%S"),
-            prodname="HymecNG_top_view" if product == HYMEC else ("RW" if product == RW else f"{product.key.upper()}_top_view"),
+            startdate=np.bytes_(start.strftime("%Y%m%d")), starttime=np.bytes_(start.strftime("%H%M%S")),
+            enddate=np.bytes_(end.strftime("%Y%m%d")), endtime=np.bytes_(end.strftime("%H%M%S")),
+            prodname=np.bytes_("HymecNG_top_view" if product == HYMEC else ("RW" if product == RW else f"{product.key.upper()}_top_view")),
         )
         data = dataset.create_group("data1")
-        data.create_group("what").attrs.update(quantity="CLASS" if product == HYMEC else "ACRR", gain=1, offset=0, nodata=255, undetect=254)
+        data.create_group("what").attrs.update(quantity=np.bytes_("CLASS" if product == HYMEC else "ACRR"), gain=1, offset=0, nodata=255, undetect=254)
         shape = (1200, 1100)
         raster = data.create_dataset("data", shape, chunks=(1, 2), dtype="u1")
         raster[0, :2] = [3, 7]
