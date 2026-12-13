@@ -5,12 +5,14 @@ from datetime import (
     datetime,
 )
 from io import BytesIO
+from unittest.mock import MagicMock
 
 import h5py
 import numpy as np
 import pytest
 
-from custom_components.dwd_rainradar.parser import Parser
+from custom_components.dwd_rainradar.parser import Parser, _validate_raster
+from custom_components.dwd_rainradar.products import RW
 
 
 TIMESTAMP = datetime(
@@ -314,3 +316,168 @@ def test_read_cells_rejects_unsupported_structure() -> None:
                 (0, 0),
             ),
         )
+
+
+def test_rejects_oversized_hdf5(monkeypatch):
+    """Reject an oversized file before opening it."""
+    monkeypatch.setattr("custom_components.dwd_rainradar.parser.MAX_HDF5_BYTES", 8)
+    with pytest.raises(ValueError, match="HDF5 file exceeds size limit"):
+        Parser().read(b"123456789", (0, 0))
+
+
+@pytest.mark.parametrize("data", [b"", b"not hdf5", b"prefix" + b"\x89HDF\r\n\x1a\n"])
+def test_rejects_invalid_hdf5_signature(data):
+    with pytest.raises(ValueError, match="HDF5 signature"):
+        Parser().read(data, (0, 0))
+
+
+@pytest.mark.parametrize("path", [
+    "dataset1", "dataset1/data1", "dataset1/data1/data",
+    "dataset1/data1/what", "dataset1/what", "what", "where",
+])
+@pytest.mark.parametrize("external", [False, True])
+def test_rejects_noninternal_links(path, external):
+    """Inspect every path component before resolving the linked object."""
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        if path != "where":
+            del file[path]
+        if external:
+            file[path] = h5py.ExternalLink("must-not-be-opened.h5", "/target")
+        else:
+            file[path] = h5py.SoftLink("/target")
+    with pytest.raises(ValueError, match="Unsupported DWD HDF5 link"):
+        Parser().read_cells(buffer.getvalue(), ((0, 0),), expected=RW)
+
+
+def test_rejects_group_replaced_with_dataset():
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["dataset1/what"]
+        file.create_dataset("dataset1/what", data=1)
+    with pytest.raises(ValueError, match="expected a group"):
+        Parser().read(buffer.getvalue(), (0, 0))
+
+
+@pytest.mark.parametrize("kind", ["group", "null"])
+def test_rejects_invalid_raster_object(kind):
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["dataset1/data1/data"]
+        if kind == "group":
+            file.create_group("dataset1/data1/data")
+        else:
+            file.create_dataset("dataset1/data1/data", dtype="u1")
+    with pytest.raises(ValueError, match="raster dataset"):
+        Parser().read(buffer.getvalue(), (0, 0))
+
+
+@pytest.mark.parametrize("dtype", ["S8", "c8", "bool", h5py.enum_dtype({"rain": 1}, basetype="u1")],
+                         ids=["string", "complex", "boolean", "enum"])
+def test_rejects_unsupported_raster_dtype(dtype):
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["dataset1/data1/data"]
+        file.create_dataset("dataset1/data1/data", (1, 1), dtype=dtype)
+    with pytest.raises(ValueError, match="raster data type"):
+        Parser().read(buffer.getvalue(), (0, 0))
+
+
+@pytest.mark.parametrize("shape", [(), (2,), (0, 1), (1, 1, 1)])
+def test_rejects_invalid_raster_dimensions(shape):
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["dataset1/data1/data"]
+        file.create_dataset("dataset1/data1/data", shape, dtype="u1")
+    with pytest.raises(ValueError, match="raster dimensions"):
+        Parser().read(buffer.getvalue(), (0, 0))
+
+
+def test_rejects_oversized_unallocated_raster():
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["dataset1/data1/data"]
+        file.create_dataset("dataset1/data1/data", (3000, 3000), dtype="u4")
+    with pytest.raises(ValueError, match="raster exceeds uncompressed size limit"):
+        Parser().read(buffer.getvalue(), (0, 0))
+
+
+def test_rejects_oversized_chunk():
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["dataset1/data1/data"]
+        file.create_dataset(
+            "dataset1/data1/data", (1, 1), maxshape=(3000, 3000),
+            chunks=(3000, 3000), dtype="u4",
+        )
+    with pytest.raises(ValueError, match="chunk exceeds uncompressed size limit"):
+        Parser().read(buffer.getvalue(), (0, 0))
+
+
+def test_rejects_external_raster_storage():
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["dataset1/data1/data"]
+        file.create_dataset("dataset1/data1/data", (1, 1), dtype="u1",
+                            external=[("must-not-be-opened.raw", 0, 1)])
+    with pytest.raises(ValueError, match="external raster storage"):
+        Parser().read(buffer.getvalue(), (0, 0))
+
+
+def test_rejects_virtual_raster():
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["dataset1/data1/data"]
+        layout = h5py.VirtualLayout(shape=(1, 1), dtype="u1")
+        layout[:] = h5py.VirtualSource("must-not-be-opened.h5", "data", shape=(1, 1))
+        file.create_virtual_dataset("dataset1/data1/data", layout)
+    with pytest.raises(ValueError, match="virtual raster dataset"):
+        Parser().read(buffer.getvalue(), (0, 0))
+
+
+@pytest.mark.parametrize(("options", "message"), [
+    ({"shuffle": True}, "raster filter"),
+    ({"fletcher32": True}, "raster filter"),
+    ({"compression": "gzip", "shuffle": True}, "raster filter pipeline"),
+    ({"compression": 32099, "allow_unknown_filter": True}, "raster filter"),
+], ids=["shuffle", "checksum", "pipeline", "unknown-filter"])
+def test_rejects_unneeded_filters(options, message):
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["dataset1/data1/data"]
+        file.create_dataset("dataset1/data1/data", (1, 1), dtype="u1", **options)
+    with pytest.raises(ValueError, match=message):
+        Parser().read(buffer.getvalue(), (0, 0))
+
+
+@pytest.mark.parametrize("level", [0, 4, 6, 9])
+def test_accepts_deflate_levels(level):
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["dataset1/data1/data"]
+        file.create_dataset("dataset1/data1/data", data=np.array([[5]], dtype="u4"),
+                            compression="gzip", compression_opts=level)
+    assert Parser().read(buffer.getvalue(), (0, 0))[0].value == pytest.approx(0.3)
+
+
+def test_rejects_missing_required_attribute():
+    buffer = BytesIO(_build_hdf5([[5]]))
+    with h5py.File(buffer, "r+") as file:
+        del file["what"].attrs["date"]
+    with pytest.raises(ValueError, match="Unsupported DWD HDF5 structure"):
+        Parser().read(buffer.getvalue(), (0, 0))
+
+
+@pytest.mark.parametrize("options", [(), (10,)])
+def test_rejects_invalid_deflate_options(options):
+    """Simulate a corrupt filter descriptor without using a native decoder."""
+    raster = MagicMock(spec=h5py.Dataset)
+    raster.dtype = np.dtype("u4")
+    raster.is_virtual = False
+    properties = raster.id.get_create_plist.return_value
+    properties.get_external_count.return_value = 0
+    properties.get_nfilters.return_value = 1
+    properties.get_filter.return_value = (h5py.h5z.FILTER_DEFLATE, 1, options, b"deflate")
+    with pytest.raises(ValueError, match="Unsupported DWD Deflate options"):
+        _validate_raster(raster, (1, 1))
+    properties.close.assert_called_once()

@@ -9,16 +9,73 @@ from datetime import (
 )
 
 from io import BytesIO
-from math import isclose, isfinite
+from math import isclose, isfinite, prod
 from typing import Protocol
 
 import numpy as np
 
 import h5py
 
+from .limits import MAX_HDF5_BYTES
 from .models import ParsedValue
 from .products import HYMEC, HYMEC_UNDETECT, PRECIPITATION_TYPES, RW, Product
 from .radar.dwd_projection import GRID_SHAPE, GRID_SIZE, LL_LAT, LL_LON, matches_projection
+
+
+_HDF5_SIGNATURE = b"\x89HDF\r\n\x1a\n"
+
+
+def _require_hard_link(parent: h5py.Group, name: str) -> None:
+    """Check a single path component without following a soft or external link."""
+    link = parent.get(name, getlink=True)
+    if link is None:
+        raise ValueError("Unsupported DWD HDF5 structure.")
+    if not isinstance(link, h5py.HardLink):
+        raise ValueError("Unsupported DWD HDF5 link.")
+
+
+def _internal_group(parent: h5py.Group, name: str) -> h5py.Group:
+    """Return a group reached only through a checked internal hard link."""
+    _require_hard_link(parent, name)
+    group = parent[name]
+    if not isinstance(group, h5py.Group):
+        raise ValueError("Unsupported DWD HDF5 structure: expected a group.")
+    return group
+
+
+def _validate_raster(raster: h5py.Dataset, shape: tuple[int, ...]) -> None:
+    """Reject unsafe raster storage before requesting pixel data."""
+    dtype = raster.dtype
+    if dtype.kind not in ("i", "u", "f") or dtype.itemsize not in (1, 2, 4, 8) or dtype.metadata is not None:
+        raise ValueError("Unsupported DWD raster data type.")
+
+    if len(shape) != 2 or any(dimension <= 0 for dimension in shape):
+        raise ValueError("Unsupported DWD raster dimensions.")
+    if prod(shape) * dtype.itemsize > MAX_HDF5_BYTES:
+        raise ValueError("DWD raster exceeds uncompressed size limit.")
+
+    if raster.is_virtual:
+        raise ValueError("Unsupported DWD virtual raster dataset.")
+
+    properties = raster.id.get_create_plist()
+    try:
+        if properties.get_external_count():
+            raise ValueError("Unsupported DWD external raster storage.")
+        count = properties.get_nfilters()
+        if count > 1:
+            raise ValueError("Unsupported DWD raster filter pipeline.")
+        if count == 1:
+            filter_id, _, options, _ = properties.get_filter(0)
+            if filter_id != h5py.h5z.FILTER_DEFLATE:
+                raise ValueError("Unsupported DWD raster filter.")
+            if len(options) != 1 or not 0 <= options[0] <= 9:
+                raise ValueError("Unsupported DWD Deflate options.")
+    finally:
+        properties.close()
+
+    chunks = raster.chunks
+    if chunks is not None and prod(chunks) * dtype.itemsize > MAX_HDF5_BYTES:
+        raise ValueError("DWD raster chunk exceeds uncompressed size limit.")
 
 
 class _Attributes(Protocol):
@@ -82,22 +139,35 @@ class Parser:
     ) -> dict[tuple[int, int], ParsedValue]:
         """Open one frame and share its metadata and chunk cache across cells."""
 
+        if len(data) > MAX_HDF5_BYTES:
+            raise ValueError("DWD HDF5 file exceeds size limit.")
+        if not data.startswith(_HDF5_SIGNATURE):
+            raise ValueError("Invalid DWD HDF5 signature.")
+
         # h5py supports file-like objects. h5py-stubs 0.1.2 only declares paths.
         with h5py.File(BytesIO(data), "r") as hdf5:  # type: ignore[arg-type]
             try:
-                raster = hdf5["dataset1/data1/data"]
+                dataset = _internal_group(hdf5, "dataset1")
+                data_group = _internal_group(dataset, "data1")
+                _require_hard_link(data_group, "data")
+                raster = data_group["data"]
                 if not isinstance(raster, h5py.Dataset) or raster.shape is None:
                     raise ValueError("Expected a DWD raster dataset.")
-                attrs = hdf5["dataset1/data1/what"].attrs
-                product = hdf5["what"].attrs
-                interval = hdf5["dataset1/what"].attrs
+                _validate_raster(raster, raster.shape)
+                attrs = _internal_group(data_group, "what").attrs
+                product = _internal_group(hdf5, "what").attrs
+                interval = _internal_group(dataset, "what").attrs
                 timestamp = _timestamp(product, "")
                 start = _timestamp(interval, "start")
                 end = _timestamp(interval, "end")
                 nodata = _number(attrs["nodata"])
                 undetect = _number(attrs["undetect"])
                 if expected is not None:
-                    _validate_frame(hdf5, raster.shape, expected, timestamp, start, end)
+                    _validate_frame(
+                        raster.shape, expected, timestamp, start, end,
+                        attrs=attrs, product=product, header=interval,
+                        where=_internal_group(hdf5, "where").attrs,
+                    )
                 gain = _number(attrs["gain"])
                 offset = _number(attrs["offset"])
                 if gain <= 0 or nodata == undetect or (expected == HYMEC and (gain, offset) != (1, 0)):
@@ -131,21 +201,21 @@ def _timestamp(attrs: _Attributes, prefix: str) -> datetime:
     return datetime.strptime(date + time, "%Y%m%d%H%M%S").replace(tzinfo=UTC)
 
 def _validate_frame(
-    file: h5py.File, shape: tuple[int, ...], expected: Product,
+    shape: tuple[int, ...], expected: Product,
     timestamp: datetime, start: datetime, end: datetime,
+    *, attrs: _Attributes, product: _Attributes,
+    header: _Attributes, where: _Attributes,
 ) -> None:
     """Check ODIM identity, georeferencing and the interval used for calculations."""
-    header = file["dataset1/what"].attrs
     quantity = "CLASS" if expected == HYMEC else "ACRR"
     name = "HymecNG_top_view" if expected == HYMEC else f"{expected.key.upper()}_top_view"
     if expected == RW:
         name = "RW"
-    if _text_attribute(file["dataset1/data1/what"].attrs["quantity"]) != quantity:
+    if _text_attribute(attrs["quantity"]) != quantity:
         raise ValueError(f"Expected a {quantity} raster for {expected.key}.")
-    if _text_attribute(header["prodname"]) != name or _text_attribute(file["what"].attrs["object"]) != "COMP":
+    if _text_attribute(header["prodname"]) != name or _text_attribute(product["object"]) != "COMP":
         raise ValueError(f"Unexpected ODIM product for {expected.key}.")
 
-    where = file["where"].attrs
     if (shape != GRID_SHAPE or (_number(where["ysize"]), _number(where["xsize"])) != shape
             or (_number(where["xscale"]), _number(where["yscale"])) != (GRID_SIZE, GRID_SIZE)
             or not matches_projection(_text_attribute(where["projdef"]))
