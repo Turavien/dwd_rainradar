@@ -1,11 +1,13 @@
 """Test DWD Rain Radar network fetch paths."""
 
+from dataclasses import replace
 from datetime import (
     UTC,
     datetime,
 )
 from unittest.mock import AsyncMock
 
+from aiohttp import ClientError
 import pytest
 
 from custom_components.dwd_rainradar.const import DOWNLOAD_TIMEOUT
@@ -16,6 +18,7 @@ from custom_components.dwd_rainradar.models import (
     RemoteProduct,
 )
 from custom_components.dwd_rainradar.products import (
+    HYMEC,
     RS,
     RV,
     RW,
@@ -283,6 +286,8 @@ async def test_async_download_200_uses_conditional_headers() -> None:
             "If-Modified-Since": "Sat, 29 Aug 2026 14:25:33 GMT",
         },
         "timeout": DOWNLOAD_TIMEOUT,
+        "ssl": True,
+        "allow_redirects": False,
     }
 
     assert response.read_calls == 1
@@ -367,7 +372,14 @@ async def test_check_connection_reads_directory() -> None:
 
     await fetcher.async_check_connection()
 
-    assert session.calls[0][0] == RV.directory_url()
+    assert session.calls[0] == (
+        f"{RV.directory_url()}/",
+        {
+            "timeout": DOWNLOAD_TIMEOUT,
+            "ssl": True,
+            "allow_redirects": False,
+        },
+    )
     assert response.raise_calls == 1
     assert response.read_calls == 1
 
@@ -444,6 +456,14 @@ async def test_list_remote_products_filters_sorts_and_caches() -> None:
         session.calls
     ) == 1
 
+    assert session.calls[0] == (
+        f"{RW.directory_url()}/",
+        {
+            "timeout": DOWNLOAD_TIMEOUT,
+            "ssl": True,
+            "allow_redirects": False,
+        },
+    )
     assert response.raise_calls == 1
     assert response.text_calls == 1
 
@@ -528,3 +548,181 @@ def test_build_headers_without_etag() -> None:
         "If-Modified-Since": modified,
     }
     assert fetcher._build_headers(ProductMetadata()) == {}
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://opendata.dwd.de/weather/radar/radolan/rw/file.hdf5",
+        "https://example.invalid/file.hdf5",
+        "https://opendata.dwd.de.example.invalid/file.hdf5",
+        "https://opendata.dwd.de:8443/weather/radar/radolan/rw/file.hdf5",
+        "https://opendata.dwd.de@other.invalid/file.hdf5",
+        RV.download_url(),
+    ],
+)
+async def test_download_rejects_untrusted_url(url):
+    """Reject unexpected destinations before making an HTTP request."""
+    session = _FakeSession()
+    fetcher = _fetcher(session)
+
+    with pytest.raises(ValueError, match="Unexpected DWD download URL"):
+        await fetcher._async_download(RW, url)
+
+    assert session.calls == []
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "../raa01-rw_10000-2608291410-dwd---bin.hdf5",
+        "%2e%2e/raa01-rw_10000-2608291410-dwd---bin.hdf5",
+        "nested/raa01-rw_10000-2608291410-dwd---bin.hdf5",
+        "raa01-rw_10000-2608291410-dwd---bin.hdf5?query=1",
+        "raa01-rw_10000-2608291410-dwd---bin.hdf5#fragment",
+        "raa01-rw_10000-2608291410-dwd---bin.hdf5.exe",
+        "raa01-sf_10000-2608291410-dwd---bin.hdf5",
+        "unrelated-2608291410-dwd---bin.hdf5",
+        RW.latest_filename + "?query=1",
+        "raa01-rw_10000-2613991410-dwd---bin.hdf5",
+    ],
+)
+async def test_download_rejects_unexpected_filename(filename):
+    """Reject malformed filenames before making an HTTP request."""
+    session = _FakeSession()
+    fetcher = _fetcher(session)
+
+    with pytest.raises(ValueError):
+        await fetcher._async_download(
+            RW,
+            f"{RW.directory_url()}/{filename}",
+        )
+
+    assert session.calls == []
+
+
+@pytest.mark.parametrize(
+    ("product", "filename"),
+    [
+        (RW, "raa01-rw_10000-2608291410-dwd---bin.hdf5"),
+        (RS, "composite_rs_20260829_1410.tar"),
+        (RV, "composite_rv_20260829_1410.tar"),
+    ],
+)
+async def test_download_accepts_official_historical_filename(
+    product, filename,
+):
+    """Allow the official historical filenames over verified HTTPS."""
+    session = _FakeSession(
+        _FakeResponse(status=200, data=b"historical"),
+    )
+    fetcher = _fetcher(session)
+    url = f"{product.directory_url()}/{filename}"
+
+    result = await fetcher._async_download(product, url)
+
+    assert result.data == b"historical"
+    assert session.calls[0][0] == url
+    assert session.calls[0][1]["ssl"] is True
+    assert session.calls[0][1]["allow_redirects"] is False
+
+
+async def test_download_accepts_hymec_latest():
+    """Keep the original HymecNG download URL available."""
+    session = _FakeSession(
+        _FakeResponse(status=200, data=b"hymec"),
+    )
+    fetcher = _fetcher(session)
+
+    result = await fetcher._async_download(
+        HYMEC,
+        HYMEC.download_url(),
+    )
+
+    assert result.data == b"hymec"
+
+
+def test_rejects_unsupported_historical_product():
+    """Historical HymecNG retrieval is not supported."""
+    fetcher = object.__new__(Fetcher)
+
+    with pytest.raises(ValueError, match="Unable to parse timestamp"):
+        fetcher._parse_remote_timestamp(
+            HYMEC,
+            "composite_HymecNG_20260829_1410_000-hd5",
+        )
+
+
+async def test_rejects_modified_product_definition():
+    """Reject a product definition with a non-DWD base URL."""
+    product = replace(
+        RW,
+        base_url="https://example.invalid",
+    )
+
+    session = _FakeSession()
+    fetcher = _fetcher(session)
+
+    with pytest.raises(ValueError, match="Untrusted DWD product"):
+        await fetcher._async_download(
+            product,
+            product.download_url(),
+        )
+
+    with pytest.raises(ValueError, match="Untrusted DWD product"):
+        await fetcher.async_list_remote_products(
+            product,
+            datetime(2026, 8, 29, tzinfo=UTC),
+        )
+
+    assert session.calls == []
+
+
+@pytest.mark.parametrize("status", [301, 302, 307, 308])
+async def test_download_rejects_redirects(status):
+    """Never consume or follow a redirected product response."""
+    response = _FakeResponse(
+        status=status,
+        headers={"Location": "https://example.invalid/file.hdf5"},
+    )
+    session = _FakeSession(response)
+    fetcher = _fetcher(session)
+
+    with pytest.raises(ValueError, match="Unexpected DWD HTTP status"):
+        await fetcher._async_download(RW, RW.download_url())
+
+    assert len(session.calls) == 1
+    assert session.calls[0][1]["allow_redirects"] is False
+    assert response.read_calls == 0
+
+
+@pytest.mark.parametrize("status", [204, 301, 302, 304, 307, 308])
+async def test_connection_check_rejects_unexpected_status(status):
+    """A directory must return HTTP 200 without redirects."""
+    response = _FakeResponse(status=status)
+    session = _FakeSession(response)
+    fetcher = _fetcher(session)
+
+    with pytest.raises(ClientError, match="Unexpected DWD directory"):
+        await fetcher.async_check_connection()
+
+    assert len(session.calls) == 1
+    assert response.read_calls == 0
+
+
+@pytest.mark.parametrize("status", [204, 301, 302, 304, 307, 308])
+async def test_directory_listing_rejects_unexpected_status(status):
+    """Do not cache redirected or incomplete directory responses."""
+    response = _FakeResponse(status=status)
+    session = _FakeSession(response)
+    fetcher = _fetcher(session)
+
+    with pytest.raises(ClientError, match="Unexpected DWD directory"):
+        await fetcher.async_list_remote_products(
+            RW,
+            datetime(2026, 8, 29, tzinfo=UTC),
+        )
+
+    assert len(session.calls) == 1
+    assert response.text_calls == 0
+    assert fetcher._directory_cache == {}

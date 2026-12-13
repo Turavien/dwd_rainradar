@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 from datetime import (
     UTC,
@@ -25,9 +26,11 @@ from .models import (
     RemoteProduct,
 )
 from .products import (
-    FileType,
-    Product,
+    HYMEC,
+    RS,
     RV,
+    RW,
+    Product,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,6 +44,34 @@ _FAST_RETRY_WINDOW = timedelta(
 _SLOW_RETRY_INTERVAL = timedelta(
     minutes=2,
 )
+
+
+# Only the predefined DWD products may initiate network requests.
+_TRUSTED_PRODUCTS = (RW, RS, RV, HYMEC)
+
+# Historical filenames must match the DWD publication naming scheme.
+_HISTORICAL_FILENAMES = {
+    RW.key: (
+        r"raa01-rw_10000-([0-9]{10})-dwd---bin\.hdf5",
+        "%y%m%d%H%M",
+    ),
+    RS.key: (
+        r"composite_rs_([0-9]{8}_[0-9]{4})\.tar",
+        "%Y%m%d_%H%M",
+    ),
+    RV.key: (
+        r"composite_rv_([0-9]{8}_[0-9]{4})\.tar",
+        "%Y%m%d_%H%M",
+    ),
+}
+
+
+def _trusted_directory(product: Product) -> str:
+    """Return the directory of a predefined official DWD product."""
+    if product not in _TRUSTED_PRODUCTS:
+        raise ValueError("Untrusted DWD product definition.")
+
+    return product.directory_url()
 
 
 def _as_utc(
@@ -172,57 +203,22 @@ class Fetcher:
         product: Product,
         filename: str,
     ) -> datetime:
-        """Extract the timestamp from one historical DWD filename."""
+        """Validate a historical filename and extract its UTC timestamp."""
 
-        if product.file_type is FileType.HDF5:
+        specification = _HISTORICAL_FILENAMES.get(product.key)
 
-            parts = filename.split(
-                "-",
-            )
+        if specification is not None:
+            pattern, date_format = specification
+            match = re.fullmatch(pattern, filename)
 
-            for part in parts:
-
-                if (
-                    len(part) == 10
-                    and part.isdigit()
-                ):
-                    return datetime.strptime(
-                        part,
-                        "%y%m%d%H%M",
-                    ).replace(
-                        tzinfo=UTC,
-                    )
-
-        else:
-
-            stem = filename.removesuffix(
-                f".{product.file_extension}",
-            )
-
-            parts = stem.split(
-                "_",
-            )
-
-            if len(parts) >= 4:
-
-                date_part = parts[2]
-                time_part = parts[3]
-
-                if (
-                    len(date_part) == 8
-                    and date_part.isdigit()
-                    and len(time_part) == 4
-                    and time_part.isdigit()
-                ):
-                    return datetime.strptime(
-                        f"{date_part}{time_part}",
-                        "%Y%m%d%H%M",
-                    ).replace(
-                        tzinfo=UTC,
-                    )
+            if match is not None:
+                return datetime.strptime(
+                    match.group(1),
+                    date_format,
+                ).replace(tzinfo=UTC)
 
         raise ValueError(
-            f"Unable to parse timestamp from '{filename}'."
+            "Unable to parse timestamp from DWD filename."
         )
 
     async def _async_download(
@@ -233,12 +229,24 @@ class Fetcher:
     ) -> FetchResult:
         """Download one DWD product."""
 
+        prefix = f"{_trusted_directory(product)}/"
+
+        if not url.startswith(prefix):
+            raise ValueError("Unexpected DWD download URL.")
+
+        filename = url[len(prefix):]
+
+        if filename != product.latest_filename:
+            self._parse_remote_timestamp(product, filename)
+
         async with self._session.get(
             url,
             headers=self._build_headers(
                 metadata,
             ),
             timeout=DOWNLOAD_TIMEOUT,
+            ssl=True,
+            allow_redirects=False,
         ) as response:
 
             if response.status not in (
@@ -325,10 +333,18 @@ class Fetcher:
         """Check whether the DWD radar service is reachable."""
 
         async with self._session.get(
-            RV.directory_url(),
+            f"{RV.directory_url()}/",
             timeout=DOWNLOAD_TIMEOUT,
+            ssl=True,
+            allow_redirects=False,
         ) as response:
             response.raise_for_status()
+
+            if response.status != 200:
+                raise ClientError(
+                    f"Unexpected DWD directory HTTP status {response.status}"
+                )
+
             await response.read()
 
     async def async_list_remote_products(
@@ -337,6 +353,8 @@ class Fetcher:
         since: datetime,
     ) -> list[RemoteProduct]:
         """Return all products available on the DWD server since a given time."""
+
+        directory = _trusted_directory(product)
 
         since = _as_utc(
             since,
@@ -362,11 +380,18 @@ class Fetcher:
         else:
 
             async with self._session.get(
-                product.directory_url(),
+                f"{directory}/",
                 timeout=DOWNLOAD_TIMEOUT,
+                ssl=True,
+                allow_redirects=False,
             ) as response:
 
                 response.raise_for_status()
+
+                if response.status != 200:
+                    raise ClientError(
+                        f"Unexpected DWD directory HTTP status {response.status}"
+                    )
 
                 listing = await response.text()
 
@@ -402,9 +427,9 @@ class Fetcher:
             except ValueError:
 
                 _LOGGER.warning(
-                    "Ignoring unexpected %s filename: %s",
+                    "Ignoring unexpected %s filename: %r",
                     product.key,
-                    filename,
+                    filename[:160],
                 )
 
                 continue
