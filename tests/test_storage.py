@@ -376,8 +376,8 @@ def test_partial_prune_invalidates_storage_caches() -> None:
     second_path = MagicMock()
     second_path.name = "second.hdf5"
 
-    second_path.unlink.side_effect = OSError(
-        "test delete failure"
+    storage._unlink_cached_file = MagicMock(
+        side_effect=[None, OSError("test delete failure")],
     )
 
     storage._file_cache[
@@ -534,13 +534,8 @@ def test_store_file_cleans_temporary_file_on_replace_failure(
 
     file_path = directory / filename
 
-    temporary_path = file_path.with_suffix(
-        f"{file_path.suffix}.tmp"
-    )
-
-    with patch.object(
-        Path,
-        "replace",
+    with patch(
+        "custom_components.dwd_rainradar.storage.os.replace",
         side_effect=OSError(
             "replace failed"
         ),
@@ -553,7 +548,7 @@ def test_store_file_cleans_temporary_file_on_replace_failure(
                 result,
             )
 
-    assert not temporary_path.exists()
+    assert not list(directory.glob(".dwd-*.tmp"))
     assert not file_path.exists()
 
 
@@ -568,14 +563,8 @@ def test_write_metadata_cleans_temporary_file_on_replace_failure(
         RW.key,
     )
 
-    temporary_path = (
-        directory
-        / "metadata.json.tmp"
-    )
-
-    with patch.object(
-        Path,
-        "replace",
+    with patch(
+        "custom_components.dwd_rainradar.storage.os.replace",
         side_effect=OSError(
             "metadata replace failed"
         ),
@@ -591,7 +580,7 @@ def test_write_metadata_cleans_temporary_file_on_replace_failure(
                 ),
             )
 
-    assert not temporary_path.exists()
+    assert not list(directory.glob(".dwd-*.tmp"))
 
 
 async def test_historical_download_preserves_corrected_interval(isolated_storage):

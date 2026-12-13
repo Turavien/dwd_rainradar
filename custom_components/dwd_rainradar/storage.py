@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 import logging
 import os
+import secrets
 import stat
 
 from datetime import UTC, datetime, timedelta
@@ -278,10 +279,8 @@ class Storage:
             product_key,
         )
 
-        directory.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
+        with self._open_directory(directory, create=True):
+            pass
 
         return directory
 
@@ -304,17 +303,16 @@ class Storage:
                 product_key,
             )
 
-            files = sorted(
-                (
-                    path
-                    for path in directory.iterdir()
-                    if (
-                        path.is_file()
-                        and path.name != _METADATA_FILENAME
-                    )
-                ),
-                key=lambda path: path.name,
-            )
+            with self._open_directory(directory) as fd, os.scandir(fd) as entries:
+                files = sorted(
+                    (
+                        directory / entry.name
+                        for entry in entries
+                        if entry.is_file(follow_symlinks=False)
+                        and entry.name != _METADATA_FILENAME
+                    ),
+                    key=lambda path: path.name,
+                )
 
             self._file_cache[
                 product_key
@@ -479,7 +477,11 @@ class Storage:
 
         file_path = directory / filename
 
-        self._atomic_write(file_path, result.data, overwrite=overwrite)
+        try:
+            self._atomic_write(file_path, result.data, overwrite=overwrite)
+        finally:
+            # Publication may have succeeded before a directory fsync failed.
+            self._invalidate_file_cache(result.product.key)
 
         _LOGGER.debug(
             "Storage[%s]: stored %s (%s -> %s)",
@@ -487,10 +489,6 @@ class Storage:
             file_path.name,
             result.valid_from,
             result.valid_until,
-        )
-
-        self._invalidate_file_cache(
-            result.product.key,
         )
 
         return file_path
@@ -545,21 +543,40 @@ class Storage:
                 valid_until,
             )
 
-    def _read_bounded(self, path: Path, limit: int) -> bytes:
-        """Read a bounded regular file without following archive symlinks."""
+    @contextmanager
+    def _open_directory(self, path: Path, *, create: bool = False) -> Iterator[int]:
+        """Keep archive directory resolution relative to checked descriptors."""
         config_dir = self._base_directory.parent.parent
         parts = path.relative_to(config_dir).parts
-        directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        if ".." in parts:
+            raise ValueError("Invalid DWD cache directory.")
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
         with ExitStack() as stack:
             # The HA configuration directory itself is the trusted root.
             directory = os.open(config_dir, os.O_RDONLY | os.O_DIRECTORY)
             stack.callback(os.close, directory)
-            for component in parts[:-1]:
-                directory = os.open(component, directory_flags, dir_fd=directory)
-                stack.callback(os.close, directory)
+            for component in parts:
+                try:
+                    child = os.open(component, flags, dir_fd=directory)
+                except FileNotFoundError:
+                    if not create:
+                        raise
+                    try:
+                        os.mkdir(component, dir_fd=directory)
+                    except FileExistsError:
+                        # Another worker may have created it; open still checks its type.
+                        pass
+                    os.fsync(directory)
+                    child = os.open(component, flags, dir_fd=directory)
+                stack.callback(os.close, child)
+                directory = child
+            yield directory
 
+    def _read_bounded(self, path: Path, limit: int) -> bytes:
+        """Read a bounded regular file without following archive symlinks."""
+        with self._open_directory(path.parent) as directory, ExitStack() as stack:
             fd = os.open(
-                parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
                 dir_fd=directory,
             )
             stack.callback(os.close, fd)
@@ -754,19 +771,56 @@ class Storage:
 
     def _atomic_write(self, path: Path, data: bytes, *, overwrite: bool = True) -> None:
         """Publish one complete file, preserving an existing interval during backfill."""
-        with self._write_lock:
-            if not overwrite and path.exists():
-                return
-            temporary = path.with_suffix(f"{path.suffix}.tmp")
+        with self._write_lock, self._open_directory(path.parent) as directory:
+            if not overwrite:
+                try:
+                    os.stat(path.name, dir_fd=directory, follow_symlinks=False)
+                except FileNotFoundError:
+                    pass
+                else:
+                    return
+
+            temporary = f".dwd-{secrets.token_hex(16)}.tmp"
+            fd = os.open(
+                temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                0o600, dir_fd=directory,
+            )
             try:
-                with temporary.open("wb") as file:
+                with os.fdopen(fd, "wb", closefd=False) as file:
                     file.write(data)
                     file.flush()
-                    os.fsync(file.fileno())
-                temporary.replace(path)
-            except OSError:
-                temporary.unlink(missing_ok=True)
-                raise
+                    os.fsync(fd)
+                if not os.path.samestat(
+                    os.fstat(fd),
+                    os.stat(temporary, dir_fd=directory, follow_symlinks=False),
+                ):
+                    raise OSError("DWD cache temporary file was replaced.")
+                if overwrite:
+                    os.replace(temporary, path.name, src_dir_fd=directory, dst_dir_fd=directory)
+                else:
+                    try:
+                        os.link(temporary, path.name, src_dir_fd=directory,
+                                dst_dir_fd=directory, follow_symlinks=False)
+                    except FileExistsError:
+                        # A newer writer may have published the interval meanwhile.
+                        pass
+            finally:
+                os.close(fd)
+                try:
+                    os.unlink(temporary, dir_fd=directory)
+                except FileNotFoundError:
+                    pass
+            os.fsync(directory)
+
+    def _unlink_cached_file(self, path: Path) -> None:
+        """Remove an archive name without following directory or file links."""
+        try:
+            with self._open_directory(path.parent) as directory:
+                os.unlink(path.name, dir_fd=directory)
+                os.fsync(directory)
+        except FileNotFoundError:
+            # Missing names and already removed parent directories are harmless.
+            return
 
     def _build_cached_result(
         self,
@@ -798,6 +852,7 @@ class Storage:
         # Stored filenames encode validity to the minute. Keep the cutoff frame.
         cutoff = cutoff.replace(second=0, microsecond=0)
         deleted = 0
+        attempted = False
 
         try:
 
@@ -821,15 +876,14 @@ class Storage:
                         cutoff,
                     )
 
-                    file_path.unlink(
-                        missing_ok=True,
-                    )
+                    attempted = True
+                    self._unlink_cached_file(file_path)
 
                     deleted += 1
 
         finally:
 
-            if deleted:
+            if attempted:
                 self._invalidate_file_cache(
                     product.key,
                 )
