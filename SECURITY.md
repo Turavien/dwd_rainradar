@@ -11,6 +11,25 @@ releases are not routinely maintained as separate release branches.
 The minimum supported Home Assistant version is documented in
 [hacs.json](hacs.json).
 
+## Data Processing and Trust Boundary
+
+DWD Rain Radar supports products from predefined official DWD HTTPS
+endpoints. It validates the connection, bounds HTTP responses and
+checks TAR and HDF5 structures before using radar values. Local cache
+checksums associate HTTP validators with stored product revisions;
+they are not digital signatures issued by the DWD.
+
+HDF5 decoding uses h5py and its native HDF5 library within the Home
+Assistant process. The integration's application-level checks do not
+provide a hard limit on native memory allocations or CPU time.
+Executor threads do not isolate native library failures from Home
+Assistant. The integration is not a sandbox for arbitrary HDF5 files.
+
+Do not place untrusted files in the integration's local cache. Keep
+Home Assistant and the integration up to date using their supported
+update mechanisms. The test workflow records the native HDF5 runtime
+and build versions to support reproducible security investigations.
+
 ## Reporting a Vulnerability
 
 Please report suspected security vulnerabilities privately through

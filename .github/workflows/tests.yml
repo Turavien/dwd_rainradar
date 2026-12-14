@@ -303,6 +303,7 @@ jobs:
                   f"{version(package)}"
               )
           PY
+          python -c "import h5py; print(h5py.version.info)"
 
       - name: Install projection reference dependency
         run: |
