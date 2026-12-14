@@ -81,11 +81,9 @@ async def test_cached_state_refreshes_time_without_rebuilding_products(hass) -> 
         GRID_CELL: cached_state,
     }
 
-    engine._async_fetch_latest_products = AsyncMock(
-        return_value=_remote_results(),
-    )
-
-    engine._async_build_state = AsyncMock()
+    remote_results = _remote_results()
+    engine._async_fetch_latest_product = AsyncMock(side_effect=lambda product: remote_results[product.key])
+    engine._async_refresh_product = AsyncMock()
 
     result = await engine.async_update(
         GRID_CELL,
@@ -105,7 +103,7 @@ async def test_cached_state_refreshes_time_without_rebuilding_products(hass) -> 
         GRID_CELL
     ] is result
 
-    engine._async_build_state.assert_not_awaited()
+    engine._async_refresh_product.assert_not_awaited()
 
 
 async def test_cache_miss_builds_state_without_new_product(hass) -> None:
@@ -118,31 +116,21 @@ async def test_cache_miss_builds_state_without_new_product(hass) -> None:
 
     remote_results = _remote_results()
 
-    new_state = MagicMock(
-        spec=State,
-    )
-
-    engine._async_fetch_latest_products = AsyncMock(
-        return_value=remote_results,
-    )
-
-    engine._async_build_state = AsyncMock(
-        return_value=new_state,
-    )
+    engine._async_fetch_latest_product = AsyncMock(side_effect=lambda product: remote_results[product.key])
+    engine._async_refresh_product = AsyncMock(return_value={})
 
     result = await engine.async_update(
         GRID_CELL,
     )
 
-    assert result is new_state
+    assert isinstance(result, State)
     assert engine._state_cache == {
-        GRID_CELL: new_state,
+        GRID_CELL: result,
     }
 
-    engine._async_build_state.assert_awaited_once_with(
-        GRID_CELL,
-        remote_results,
-    )
+    assert engine._async_refresh_product.await_count == 3
+    for product in engine._products:
+        engine._async_refresh_product.assert_any_await(product, remote_results[product.key])
 
 
 async def test_new_product_invalidates_all_cached_states(hass) -> None:
@@ -165,26 +153,20 @@ async def test_new_product_invalidates_all_cached_states(hass) -> None:
         downloaded_product=RV,
     )
 
-    new_state = MagicMock(
-        spec=State,
-    )
-
-    engine._async_fetch_latest_products = AsyncMock(
-        return_value=remote_results,
-    )
-
-    engine._async_build_state = AsyncMock(
-        return_value=new_state,
-    )
+    engine._async_fetch_latest_product = AsyncMock(side_effect=lambda product: remote_results[product.key])
+    engine._async_refresh_product = AsyncMock(return_value={})
 
     result = await engine.async_update(
         GRID_CELL,
     )
 
-    assert result is new_state
+    assert isinstance(result, State)
     assert engine._state_cache == {
-        GRID_CELL: new_state,
+        GRID_CELL: result,
     }
+    assert engine._async_refresh_product.await_count == 3
+    for product in engine._products:
+        engine._async_refresh_product.assert_any_await(product, remote_results[product.key])
 
 
 async def test_metadata_is_read_from_disk_only_once() -> None:
@@ -264,11 +246,9 @@ async def test_fetch_passes_latest_product_timestamp() -> None:
         return_value=expected_result,
     )
 
-    result = await engine._async_fetch_latest_products()
+    result = await engine._async_fetch_latest_product(RV)
 
-    assert result == {
-        RV.key: expected_result,
-    }
+    assert result is expected_result
 
     assert engine._metadata_cache == {
         RV.key: old_metadata,
@@ -349,18 +329,17 @@ async def test_failed_store_does_not_commit_product_markers(hass) -> None:
 
     engine._storage.async_read_latest_product = AsyncMock(side_effect=FileNotFoundError)
     engine._storage.async_list_intervals = AsyncMock(return_value=[])
-    state = await engine._async_build_state(
-        GRID_CELL,
-        {
-            RV.key: FetchResult(
-                product=RV,
-                downloaded=True,
-                timestamp=None,
-                data=b"test",
-                metadata=new_metadata,
-            ),
-        },
-    )
+    remote_results = {
+        RV.key: FetchResult(
+            product=RV,
+            downloaded=True,
+            timestamp=None,
+            data=b"test",
+            metadata=new_metadata,
+        ),
+    }
+    engine._async_fetch_latest_product = AsyncMock(side_effect=lambda product: remote_results[product.key])
+    state = await engine._async_build_state(GRID_CELL)
 
     assert not state.is_product_fresh(RV)
 
@@ -444,18 +423,17 @@ async def test_failed_rw_store_does_not_commit_product_markers(hass) -> None:
     )
 
     engine._history.read_latest = AsyncMock(side_effect=FileNotFoundError)
-    state = await engine._async_build_state(
-        GRID_CELL,
-        {
-            RW.key: FetchResult(
-                product=RW,
-                downloaded=True,
-                timestamp=None,
-                data=b"test",
-                metadata=new_metadata,
-            ),
-        },
-    )
+    remote_results = {
+        RW.key: FetchResult(
+            product=RW,
+            downloaded=True,
+            timestamp=None,
+            data=b"test",
+            metadata=new_metadata,
+        ),
+    }
+    engine._async_fetch_latest_product = AsyncMock(side_effect=lambda product: remote_results[product.key])
+    state = await engine._async_build_state(GRID_CELL)
 
     assert not state.is_product_fresh(RW)
 
@@ -992,21 +970,20 @@ async def test_build_state_recovers_missing_cached_products(hass) -> None:
         return_value=True,
     )
 
-    state = await engine._async_build_state(
-        GRID_CELL,
-        {
-            RV.key: FetchResult(
-                product=RV,
-                downloaded=False,
-                timestamp=None,
-            ),
-            RW.key: FetchResult(
-                product=RW,
-                downloaded=False,
-                timestamp=None,
-            ),
-        },
-    )
+    remote_results = {
+        RV.key: FetchResult(
+            product=RV,
+            downloaded=False,
+            timestamp=None,
+        ),
+        RW.key: FetchResult(
+            product=RW,
+            downloaded=False,
+            timestamp=None,
+        ),
+    }
+    engine._async_fetch_latest_product = AsyncMock(side_effect=lambda product: remote_results[product.key])
+    state = await engine._async_build_state(GRID_CELL)
 
     assert state._products == {
         RV.key: rv_decoded,
@@ -1223,21 +1200,20 @@ async def test_build_state_reuses_cached_products_and_rolling_data(hass) -> None
 
     engine._start_backfill = MagicMock()
 
-    state = await engine._async_build_state(
-        GRID_CELL,
-        {
-            RV.key: FetchResult(
-                product=RV,
-                downloaded=False,
-                timestamp=None,
-            ),
-            RW.key: FetchResult(
-                product=RW,
-                downloaded=False,
-                timestamp=None,
-            ),
-        },
-    )
+    remote_results = {
+        RV.key: FetchResult(
+            product=RV,
+            downloaded=False,
+            timestamp=None,
+        ),
+        RW.key: FetchResult(
+            product=RW,
+            downloaded=False,
+            timestamp=None,
+        ),
+    }
+    engine._async_fetch_latest_product = AsyncMock(side_effect=lambda product: remote_results[product.key])
+    state = await engine._async_build_state(GRID_CELL)
 
     assert state._rolling == {
         "rw_2h": 5.0,
@@ -1444,13 +1420,10 @@ async def test_shared_snapshots_only_decode_changed_products(hass, count):
     changed = set(products)
     revision = 0
 
-    async def fetch():
-        results = {
-            p.key: FetchResult(p, p in changed, stamp, metadata=ProductMetadata(etag=str(revision)))
-            for p in products
-        }
-        changed.clear()
-        return results
+    async def fetch(product):
+        result = FetchResult(product, product in changed, stamp, metadata=ProductMetadata(etag=str(revision)))
+        changed.discard(product)
+        return result
 
     async def decode(result, requested):
         return {
@@ -1459,7 +1432,7 @@ async def test_shared_snapshots_only_decode_changed_products(hass, count):
             )) for cell in requested
         }
 
-    engine._async_fetch_latest_products = fetch
+    engine._async_fetch_latest_product = fetch
     engine._decoder.async_decode_cells = AsyncMock(side_effect=decode)
     engine._storage = AsyncMock()
     engine._history = AsyncMock()

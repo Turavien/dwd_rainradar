@@ -158,7 +158,10 @@ async def test_invalid_forecast_keeps_last_snapshot_and_other_product(failure):
     engine._update_failed = MagicMock()
     engine._update_resumed = MagicMock()
 
-    state = await engine._async_build_state(CELL, {RS.key: bad, RV.key: good})
+    engine._failed_products = set()
+    remote_results = {RS.key: bad, RV.key: good}
+    engine._async_fetch_latest_product = AsyncMock(side_effect=lambda product: remote_results[product.key])
+    state = await engine._async_build_state(CELL)
     assert state._products[RS.key] is old_snapshot[CELL]
     assert state._products[RV.key].values[0].value == 7.0
     assert engine._latest_product_timestamps == {RS.key: old_stamp, RV.key: stamp}
