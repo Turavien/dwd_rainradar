@@ -5,8 +5,15 @@ from contextlib import asynccontextmanager
 
 from aiohttp import ClientPayloadError, ClientSession, ClientTimeout, web
 import pytest
+from pytest_socket import socket_allow_hosts
 
 from custom_components.dwd_rainradar.fetcher import _async_read_limited
+
+
+@pytest.fixture(autouse=True)
+def _loopback_sockets(socket_enabled: None) -> None:
+    """Use the test framework's socket fixture and permit only IPv4 loopback."""
+    socket_allow_hosts(["127.0.0.1"])
 
 
 @asynccontextmanager
@@ -27,7 +34,7 @@ async def _server(
 
 
 @pytest.mark.parametrize("chunked", [False, True])
-@pytest.mark.parametrize("payload", [b"", b"radar" * 26215])
+@pytest.mark.parametrize("payload", [b"", b"radar" * 26215], ids=["empty", "multi_chunk"])
 async def test_real_http_exact_limit(chunked: bool, payload: bytes) -> None:
     async def handler(request: web.Request) -> web.StreamResponse:
         if not chunked:
