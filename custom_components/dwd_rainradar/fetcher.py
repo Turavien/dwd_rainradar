@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from io import BytesIO
 import logging
 import re
@@ -38,6 +39,7 @@ from .products import (
     RS,
     RV,
     RW,
+    RUN_CLOCK_TOLERANCE,
     Product,
 )
 
@@ -211,7 +213,7 @@ class Fetcher:
             str,
             tuple[
                 datetime,
-                str,
+                tuple[RemoteProduct, ...],
             ]
         ] = {}
 
@@ -435,7 +437,7 @@ class Fetcher:
             ).total_seconds() < 60
         ):
 
-            listing = cached[1]
+            remote_products = cached[1]
 
         else:
 
@@ -455,70 +457,35 @@ class Fetcher:
                         f"Unexpected DWD directory HTTP status {response.status}"
                     )
 
-                listing = (
-                    await _async_read_limited(
-                        response,
-                        MAX_DIRECTORY_BYTES,
-                    )
-                ).decode("utf-8", errors="replace")
+                listing = await _async_read_limited(response, MAX_DIRECTORY_BYTES)
 
-            self._directory_cache[
-                product.key
-            ] = (
-                now,
-                listing,
-            )
+            remote_products = await asyncio.to_thread(self._parse_directory, product, listing)
+            self._directory_cache[product.key] = (now, remote_products)
 
-        remote_products: list[
-            RemoteProduct
-        ] = []
+        latest = datetime.now(UTC) + RUN_CLOCK_TOLERANCE
+        return [item for item in remote_products if since <= item.timestamp <= latest]
 
-        for filename in DirectoryParser.parse(
-            listing,
-        ):
-
-            if filename == product.latest_filename:
-                continue
-
-            if not filename.endswith(
+    def _parse_directory(self, product: Product, listing: bytes) -> tuple[RemoteProduct, ...]:
+        """Validate and sort a bounded listing once, outside the event loop."""
+        remote_products: dict[datetime, RemoteProduct] = {}
+        invalid = 0
+        filenames = DirectoryParser.parse(listing.decode("utf-8", errors="replace"))
+        for filename in dict.fromkeys(filenames):
+            if filename == product.latest_filename or not filename.endswith(
                 f".{product.file_extension}",
             ):
                 continue
-
             try:
-                timestamp = self._parse_remote_timestamp(
-                    product,
-                    filename,
-                )
-
+                timestamp = self._parse_remote_timestamp(product, filename)
             except ValueError:
-
-                _LOGGER.warning(
-                    "Ignoring unexpected %s filename: %r",
-                    product.key,
-                    filename[:160],
-                )
-
+                invalid += 1
                 continue
+            remote_products[timestamp] = RemoteProduct(product, timestamp, filename)
 
-            if timestamp < since:
-                continue
+        if invalid:
+            _LOGGER.warning("Ignoring %s unexpected %s filenames", invalid, product.key)
 
-            remote_products.append(
-                RemoteProduct(
-                    product=product,
-                    filename=filename,
-                    timestamp=timestamp,
-                ),
-            )
-
-        remote_products.sort(
-            key=lambda remote_product: (
-                remote_product.timestamp,
-            ),
-        )
-
-        return remote_products
+        return tuple(sorted(remote_products.values(), key=lambda item: item.timestamp))
 
     async def async_download_remote(
         self,

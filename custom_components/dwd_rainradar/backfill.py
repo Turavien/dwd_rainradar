@@ -71,11 +71,9 @@ class Backfill:
             )
         ]
 
-        missing_products = missing_products[
-            :self._MAX_BACKFILL_PRODUCTS
-        ]
+        completed = len(missing_products) <= self._MAX_BACKFILL_PRODUCTS
+        missing_products = missing_products[:self._MAX_BACKFILL_PRODUCTS]
 
-        completed = True
         changed = False
 
         for remote_product in missing_products:

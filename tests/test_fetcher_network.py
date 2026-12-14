@@ -4,7 +4,9 @@ from dataclasses import replace
 from datetime import (
     UTC,
     datetime,
+    timedelta,
 )
+from threading import get_ident
 from unittest.mock import AsyncMock
 
 from aiohttp import ClientError, ClientPayloadError
@@ -1014,3 +1016,69 @@ async def test_200_discards_invalid_response_validators():
     )
     assert result.downloaded and result.data == b"new"
     assert result.metadata == ProductMetadata()
+
+
+async def test_directory_parsed_once_off_event_loop(monkeypatch, caplog):
+    """Reuse a unique parsed listing and aggregate malformed filename warnings."""
+    from custom_components.dwd_rainradar.directory import DirectoryParser
+
+    valid = "raa01-rw_10000-2608291400-dwd---bin.hdf5"
+    links = [valid, valid, "broken.hdf5", "other.hdf5", "broken.hdf5"]
+    listing = "".join(f'<a href="{name}">link</a>' for name in links)
+    session = _FakeSession(_FakeResponse(text=listing), _FakeResponse(text=listing))
+    fetcher = _fetcher(session)
+    parse = DirectoryParser.parse
+    thread_ids = []
+
+    def record(html):
+        thread_ids.append(get_ident())
+        return parse(html)
+
+    monkeypatch.setattr(DirectoryParser, "parse", record)
+    since = datetime(2026, 8, 29, tzinfo=UTC)
+    products = await fetcher.async_list_remote_products(RW, since)
+    assert [item.filename for item in products] == [valid]
+    products.clear()  # Callers cannot mutate the cached tuple.
+    assert len(await fetcher.async_list_remote_products(RW, since)) == 1
+    assert await fetcher.async_list_remote_products(RW, since + timedelta(days=1)) == []
+    assert len(thread_ids) == 1
+    assert thread_ids[0] != get_ident()
+    assert len(session.calls) == 1
+    assert [record.getMessage() for record in caplog.records] == [
+        "Ignoring 2 unexpected rw filenames"
+    ]
+
+    cached_at, entries = fetcher._directory_cache[RW.key]
+    fetcher._directory_cache[RW.key] = (cached_at - timedelta(seconds=60), entries)
+    assert len(await fetcher.async_list_remote_products(RW, since)) == 1
+    assert len(thread_ids) == 2
+    assert len(session.calls) == 2
+
+
+async def test_directory_rechecks_future_boundary_on_cache_hit(monkeypatch):
+    """Use the same clock tolerance as the decoder, even for cached listings."""
+    class Clock(datetime):
+        current = datetime(2026, 8, 29, 14, 0, 30, tzinfo=UTC)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current.astimezone(tz)
+
+    monkeypatch.setattr("custom_components.dwd_rainradar.fetcher.datetime", Clock)
+    timestamps = ["2608291359", "2608291402", "2608291403", "2608301400"]
+    listing = "".join(
+        f'<a href="raa01-rw_10000-{timestamp}-dwd---bin.hdf5">link</a>'
+        for timestamp in timestamps
+    )
+    session = _FakeSession(_FakeResponse(text=listing))
+    fetcher = _fetcher(session)
+    since = Clock.current - timedelta(hours=1)
+    products = await fetcher.async_list_remote_products(RW, since)
+    assert [item.timestamp.minute for item in products] == [59, 2]
+    Clock.current += timedelta(seconds=29)
+    assert await fetcher.async_list_remote_products(RW, since) == products
+    # Cross the future boundary before the cache expires.
+    Clock.current += timedelta(seconds=1)
+    products = await fetcher.async_list_remote_products(RW, since)
+    assert [item.timestamp.minute for item in products] == [59, 2, 3]
+    assert len(session.calls) == 1

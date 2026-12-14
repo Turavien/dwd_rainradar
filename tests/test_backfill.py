@@ -281,7 +281,7 @@ async def test_backfill_limits_work_per_run() -> None:
     assert await backfill.async_backfill(
         BASE_TIME,
     ) == (
-        True,
+        False,
         True,
     )
 
@@ -299,3 +299,26 @@ async def test_unreadable_local_archive_retries_listing():
     history.intervals.side_effect = OSError("unreadable directory")
     assert await backfill.async_backfill(BASE_TIME) == (False, False)
     history.prune.assert_not_awaited()
+
+
+async def test_backfill_continues_after_work_limit():
+    """A truncated batch must be followed by the remaining missing interval."""
+    backfill, fetcher, history, decoder = _backfill()
+    backfill._MAX_BACKFILL_PRODUCTS = 2
+    products = [_remote(index) for index in (1, 2, 3)]
+    fetcher.async_list_remote_products.return_value = products
+    fetcher.async_download_remote.side_effect = _result
+    intervals = []
+    history.intervals.return_value = intervals
+
+    async def store(result, *, update_metadata):
+        assert not update_metadata
+        intervals.append(TimeInterval(result.valid_from, result.valid_until))
+
+    history.store.side_effect = store
+    assert await backfill.async_backfill(BASE_TIME) == (False, True)
+    assert await backfill.async_backfill(BASE_TIME) == (True, True)
+    assert await backfill.async_backfill(BASE_TIME) == (True, False)
+    assert fetcher.async_download_remote.await_count == 3
+    assert decoder.async_decode.await_count == 3
+    assert history.prune.await_count == 3
