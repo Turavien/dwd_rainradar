@@ -190,8 +190,7 @@ class Parser:
         if not data.startswith(_HDF5_SIGNATURE):
             raise ValueError("Invalid DWD HDF5 signature.")
 
-        # h5py supports file-like objects. h5py-stubs 0.1.2 only declares paths.
-        with h5py.File(BytesIO(data), "r") as hdf5:  # type: ignore[arg-type]
+        with h5py.File(BytesIO(data), "r") as hdf5:
             try:
                 dataset = _internal_group(hdf5, "dataset1")
                 data_group = _internal_group(dataset, "data1")
