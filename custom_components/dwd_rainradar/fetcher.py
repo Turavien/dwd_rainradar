@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from io import BytesIO
 import logging
 import re
 
@@ -99,17 +100,15 @@ async def _async_read_limited(
             f"DWD response exceeds size limit of {limit} bytes."
         )
 
-    data = bytearray()
+    with BytesIO() as data:
+        async for chunk in response.content.iter_chunked(_READ_CHUNK_BYTES):
+            if data.tell() + len(chunk) > limit:
+                raise ClientPayloadError(
+                    f"DWD response exceeds size limit of {limit} bytes."
+                )
+            data.write(chunk)
 
-    async for chunk in response.content.iter_chunked(_READ_CHUNK_BYTES):
-        if len(data) + len(chunk) > limit:
-            raise ClientPayloadError(
-                f"DWD response exceeds size limit of {limit} bytes."
-            )
-
-        data.extend(chunk)
-
-    return bytes(data)
+        return data.getvalue()
 
 
 def _trusted_directory(product: Product) -> str:
