@@ -12,7 +12,7 @@ from .models import (
     TimeInterval,
 )
 from .products import RUN_CLOCK_TOLERANCE, Product
-from .storage import Storage
+from .storage import CacheSizeError, Storage
 
 
 class Series:
@@ -30,7 +30,7 @@ class Series:
         self._decoder = decoder
         self._product = product
         self._interval_lock = asyncio.Lock()
-        self._unreadable: set[datetime] = set()
+        self._unreadable: dict[datetime, set[tuple[int, int]]] = {}
 
         self._intervals: list[
             TimeInterval
@@ -100,7 +100,7 @@ class Series:
                 )
                 return await self._decoder.async_decode_cells(result, grid_cells)
             except PRODUCT_FILE_ERRORS:
-                self._unreadable.add(interval.valid_from)
+                self._unreadable.setdefault(interval.valid_from, set()).update(grid_cells)
                 raise
 
     async def read_latest(
@@ -122,20 +122,48 @@ class Series:
 
         async with self._interval_lock:
             try:
-                if result.valid_from is None:
+                if result.valid_from is None or result.valid_until is None:
                     raise ValueError("Validity interval missing.")
 
                 start = result.valid_from.replace(second=0, microsecond=0)
 
                 if not update_metadata and start in self._unreadable:
-                    # Replace only a known bad interval. Live HTTP validators are separate.
-                    await self._storage.async_store_file(result, overwrite=True)
+                    await self._repair_interval(result, start)
                 else:
                     await self._storage.async_store_product(result, update_metadata=update_metadata)
 
-                self._unreadable.discard(start)
+                self._unreadable.pop(start, None)
             finally:
                 self._invalidate()
+
+    async def _repair_interval(self, result: FetchResult, start: datetime) -> None:
+        """Recheck the current revision and validate all affected cells under the series lock."""
+        cells = tuple(sorted(self._unreadable[start]))
+        overwrite = True
+        try:
+            existing = await self._storage.async_read_product(
+                self._product, start, include_metadata=False,
+            )
+        except FileNotFoundError:
+            # A missing name is a gap, not permission to overwrite a new file.
+            overwrite = False
+        except CacheSizeError:
+            # A regular file still exceeds the resource limit.
+            pass
+        else:
+            try:
+                await self._decoder.async_decode_cells(existing, cells)
+            except PRODUCT_FILE_ERRORS:
+                # The bounded read succeeded but the current bytes fail decoding.
+                pass
+            else:
+                # A transient failure has resolved or the revision was corrected.
+                return
+
+        # Other read errors propagate above. Keep the marker and never overwrite
+        # on the basis of an ordinary I/O error or an unsafe file type.
+        await self._decoder.async_decode_cells(result, cells)
+        await self._storage.async_store_file(result, overwrite=overwrite)
 
     async def prune(
         self,
@@ -146,7 +174,11 @@ class Series:
         async with self._interval_lock:
             now = datetime.now(UTC) + RUN_CLOCK_TOLERANCE
             intervals = [item for item in await self._sorted_intervals() if item.valid_until <= now]
-            self._unreadable.intersection_update(item.valid_from for item in intervals)
+            retained = {item.valid_from for item in intervals}
+            self._unreadable = {
+                start: cells for start, cells in self._unreadable.items()
+                if start in retained
+            }
             if intervals:
                 try:
                     await self._storage.async_delete_old_files(self._product, intervals[-1].valid_until - max_age)

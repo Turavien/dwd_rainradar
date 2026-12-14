@@ -38,6 +38,10 @@ class CacheReadError(OSError):
     """A cached file has an invalid type, size or changed during reading."""
 
 
+class CacheSizeError(CacheReadError):
+    """A regular cached file exceeds its permitted size."""
+
+
 class Storage:
     """Manage original DWD product files.
 
@@ -578,7 +582,7 @@ class Storage:
             if not stat.S_ISREG(info.st_mode):
                 raise CacheReadError("Expected a regular DWD cache file.")
             if not 0 <= info.st_size <= limit:
-                raise CacheReadError("DWD cache file exceeds size limit.")
+                raise CacheSizeError("DWD cache file exceeds size limit.")
 
             # Use the observed size, not the full limit, for small files.
             # Reading one extra byte detects growth without unbounded allocation.
