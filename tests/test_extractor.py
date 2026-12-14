@@ -224,10 +224,6 @@ def test_extract_accepts_exact_resource_limits(monkeypatch):
         6,
     )
     monkeypatch.setattr(
-        "custom_components.dwd_rainradar.extractor.MAX_TAR_EXPANDED_BYTES",
-        11,
-    )
-    monkeypatch.setattr(
         "custom_components.dwd_rainradar.extractor.MAX_TAR_MEMBERS",
         3,
     )
@@ -250,11 +246,6 @@ def test_extract_accepts_exact_resource_limits(monkeypatch):
             "MAX_HDF5_BYTES",
             5,
             "member exceeds size limit",
-        ),
-        (
-            "MAX_TAR_EXPANDED_BYTES",
-            10,
-            "contents exceed total size limit",
         ),
         (
             "MAX_TAR_MEMBERS",

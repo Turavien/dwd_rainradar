@@ -6,7 +6,6 @@ import tarfile
 from .limits import (
     MAX_HDF5_BYTES,
     MAX_TAR_BYTES,
-    MAX_TAR_EXPANDED_BYTES,
     MAX_TAR_MEMBERS,
 )
 
@@ -21,7 +20,6 @@ class Extractor:
 
         names: set[str] = set()
         frames: list[tuple[int, int]] = []
-        total_size = 0
         offset = 0
         count = 0
         block = tarfile.BLOCKSIZE
@@ -70,10 +68,7 @@ class Extractor:
                 raise ValueError(f"Duplicate DWD archive member: {member.name}")
             names.add(member.name)
 
-            total_size += member.size
-            if total_size > MAX_TAR_EXPANDED_BYTES:
-                raise ValueError("DWD TAR member contents exceed total size limit.")
-
+            # Members are non-overlapping slices of the size-bounded archive.
             frames.append((start, end))
 
         if (

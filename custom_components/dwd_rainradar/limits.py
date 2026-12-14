@@ -9,9 +9,8 @@ from .products import FileType, Product
 MAX_HDF5_BYTES = 16 * 1024 * 1024
 MAX_TAR_BYTES = 192 * 1024 * 1024
 
-# Bound the number and combined size of members in radar archives.
+# Bound the number of members in radar archives.
 MAX_TAR_MEMBERS = 64
-MAX_TAR_EXPANDED_BYTES = MAX_TAR_BYTES
 
 # DWD directory listings are normally well below 100 KiB.
 MAX_DIRECTORY_BYTES = 2 * 1024 * 1024
