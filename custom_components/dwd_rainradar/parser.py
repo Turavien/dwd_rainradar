@@ -10,12 +10,14 @@ from datetime import (
 
 from io import BytesIO
 from math import isclose, isfinite, prod
+from sys import float_info
 from contextlib import closing
 
 import numpy as np
 
 import h5py
 
+from .const import ROLLING_HOURS
 from .limits import MAX_HDF5_BYTES
 from .models import ParsedValue
 from .products import HYMEC, HYMEC_UNDETECT, PRECIPITATION_TYPES, RW, Product
@@ -23,6 +25,12 @@ from .radar.dwd_projection import GRID_SHAPE, GRID_SIZE, LL_LAT, LL_LON, matches
 
 
 _HDF5_SIGNATURE = b"\x89HDF\r\n\x1a\n"
+
+# Keep numerical headroom for the largest rolling sum and the RV mm/h factor.
+# This is a representability limit, not a meteorological maximum.
+_MAX_SAFE_PRECIPITATION = float_info.max / (2 * max(12, *ROLLING_HOURS))
+# Later RW archive retention calculations subtract this duration from the run.
+_MIN_ANALYSIS_TIME = datetime.min.replace(tzinfo=UTC) + RW.retention
 
 
 def _require_hard_link(parent: h5py.Group, name: str) -> None:
@@ -232,7 +240,9 @@ class Parser:
                 elif raw == undetect:
                     value = 0.0
                 else:
-                    value = max(raw * gain + offset, 0.0)
+                    value = max(_number(raw * gain + offset), 0.0)
+                    if value > _MAX_SAFE_PRECIPITATION:
+                        raise ValueError("DWD precipitation exceeds safe numeric range.")
                 values[cell] = ParsedValue(timestamp, start, end, value)
             return values
 
@@ -270,7 +280,7 @@ def _validate_frame(
         valid = start == end == timestamp
     else:
         valid = end - start == expected.interval and (
-            end == timestamp if expected == RW else timestamp <= end <= timestamp + timedelta(hours=2)
+            end == timestamp if expected == RW else timedelta(0) <= end - timestamp <= timedelta(hours=2)
         )
-    if not valid:
+    if not valid or timestamp < _MIN_ANALYSIS_TIME:
         raise ValueError(f"Invalid time interval for {expected.key}.")

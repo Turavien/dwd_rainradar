@@ -1,0 +1,171 @@
+"""Exercise time and numerical boundaries with actual HDF5 objects."""
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
+from math import isfinite, nextafter
+from types import SimpleNamespace
+import tarfile
+from unittest.mock import AsyncMock, MagicMock
+
+import h5py
+import numpy as np
+import pytest
+
+from custom_components.dwd_rainradar.const import ROLLING_HOURS
+from custom_components.dwd_rainradar.decoder import Decoder
+from custom_components.dwd_rainradar.engine import Engine
+from custom_components.dwd_rainradar.models import FetchResult
+from custom_components.dwd_rainradar.parser import Parser, _MAX_SAFE_PRECIPITATION
+from custom_components.dwd_rainradar.products import RS, RV, RW
+
+CELL = (0, 0)
+STAMP = datetime(2026, 8, 29, 10, tzinfo=UTC)
+
+
+def _date(value):
+    return np.bytes_(f"{value.year:04d}{value.month:02d}{value.day:02d}")
+
+
+def _frame(product, stamp=STAMP, *, start=None, end=None, raw=3.0, gain=1.0, offset=0.0):
+    """Use small allocated chunks, with the original DE1200 grid metadata."""
+    if start is None:
+        start = stamp - product.interval if product == RW else stamp
+    if end is None:
+        end = start + product.interval
+    buffer = BytesIO()
+    with h5py.File(buffer, "w") as file:
+        file.create_group("what").attrs.update(
+            date=_date(stamp), time=np.bytes_(stamp.strftime("%H%M%S")), object=np.bytes_("COMP"),
+        )
+        file.create_group("where").attrs.update(
+            ysize=1200, xsize=1100, yscale=1000, xscale=1000,
+            projdef=np.bytes_(
+                "+proj=stere +lat_0=90 +lat_ts=60 +lon_0=10 +a=6378137 +b=6356752.31424518 "
+                "+x_0=543196.835217764 +y_0=3622588.861931002 +units=m"
+            ),
+            LL_lat=45.69642538, LL_lon=3.566994635,
+        )
+        dataset = file.create_group("dataset1")
+        dataset.create_group("what").attrs.update(
+            startdate=_date(start), starttime=np.bytes_(start.strftime("%H%M%S")),
+            enddate=_date(end), endtime=np.bytes_(end.strftime("%H%M%S")),
+            prodname=np.bytes_("RW" if product == RW else f"{product.key.upper()}_top_view"),
+        )
+        data = dataset.create_group("data1")
+        data.create_group("what").attrs.update(
+            quantity=np.bytes_("ACRR"), gain=gain, offset=offset, nodata=255, undetect=254,
+        )
+        raster = data.create_dataset("data", (1200, 1100), chunks=(1, 2), dtype="f8")
+        raster[CELL] = raw
+    return buffer.getvalue()
+
+
+def _tar(frame):
+    buffer = BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        member = tarfile.TarInfo("frame.hdf5")
+        member.size = len(frame)
+        archive.addfile(member, BytesIO(frame))
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(("raw", "gain", "offset", "message"), [
+    (3.0, 1e308, 0.0, "Non-finite"),
+    (1.0, 1e308, 1e308, "Non-finite"),
+    (-3.0, 1e308, 0.0, "Non-finite"),
+    (1.0, nextafter(_MAX_SAFE_PRECIPITATION, float("inf")), 0.0, "safe numeric range"),
+])
+def test_scaled_precipitation_rejects_unsafe_results(raw, gain, offset, message):
+    with pytest.raises(ValueError, match=message):
+        Parser().read_cells(_frame(RW, raw=raw, gain=gain, offset=offset), (CELL,), expected=RW)
+
+
+@pytest.mark.parametrize(("raw", "gain", "offset", "value"), [
+    (3.0, 0.5, 0.25, 1.75),
+    (1.0, 1.0, -5.0, 0.0),
+    (1.0, _MAX_SAFE_PRECIPITATION, 0.0, _MAX_SAFE_PRECIPITATION),
+])
+def test_scaled_precipitation_preserves_valid_results(raw, gain, offset, value):
+    parsed = Parser().read_cells(_frame(RW, raw=raw, gain=gain, offset=offset), (CELL,), expected=RW)
+    assert parsed[CELL].value == value
+
+
+def test_numeric_headroom_covers_all_current_aggregations():
+    limit = _MAX_SAFE_PRECIPITATION
+    assert isfinite(sum([limit] * max(ROLLING_HOURS)))
+    assert isfinite(limit * 2)
+    assert isfinite(limit * 12)
+
+
+def test_forecast_near_datetime_max_does_not_overflow():
+    stamp = datetime(9999, 12, 31, 22, 30, tzinfo=UTC)
+    frame = _frame(RS, stamp)
+    parsed = Parser().read_cells(frame, (CELL,), expected=RS)
+    assert parsed[CELL].valid_until == stamp + RS.interval
+    with pytest.raises(ValueError, match="future"):
+        Decoder(SimpleNamespace()).decode_cells(FetchResult(RS, True, None, data=_tar(frame)), (CELL,))
+
+
+@pytest.mark.parametrize("end_offset", [-5, 125])
+def test_forecast_outside_window_is_rejected(end_offset):
+    end = STAMP + timedelta(minutes=end_offset)
+    with pytest.raises(ValueError, match="Invalid time interval"):
+        Parser().read_cells(_frame(RV, end=end, start=end - RV.interval), (CELL,), expected=RV)
+
+
+def test_earliest_datetime_rejected_before_archive_arithmetic():
+    stamp = datetime.min.replace(tzinfo=UTC) + RW.interval
+    with pytest.raises(ValueError, match="Invalid time interval"):
+        Parser().read_cells(_frame(RW, stamp), (CELL,), expected=RW)
+
+
+def test_earliest_representable_retention_boundary_is_valid():
+    stamp = datetime.min.replace(tzinfo=UTC) + RW.retention
+    parsed = Parser().read_cells(_frame(RW, stamp), (CELL,), expected=RW)
+    assert parsed[CELL].timestamp == stamp
+
+
+@pytest.mark.parametrize("failure", ["date", "number"])
+async def test_invalid_forecast_keeps_last_snapshot_and_other_product(failure):
+    """Use the real engine/decoder path; substitute only executor and storage."""
+    async def execute(function, *args):
+        return await asyncio.to_thread(function, *args)
+
+    decoder = Decoder(SimpleNamespace(async_add_executor_job=execute))
+    stamp = (datetime.now(UTC) - timedelta(minutes=1)).replace(second=0, microsecond=0)
+    old_stamp = stamp - timedelta(minutes=5)
+    old_result = FetchResult(RS, True, None, data=_tar(_frame(RS, old_stamp)))
+    old_snapshot = await decoder.async_decode_cells(old_result, (CELL,))
+    old_rv = FetchResult(RV, True, None, data=_tar(_frame(RV, old_stamp)))
+    rv_snapshot = await decoder.async_decode_cells(old_rv, (CELL,))
+    if failure == "date":
+        frame = _frame(RS, datetime(9999, 12, 31, 22, 30, tzinfo=UTC))
+    else:
+        frame = _frame(RS, stamp, gain=1e308)
+    bad = FetchResult(RS, True, None, data=_tar(frame))
+    good = FetchResult(RV, True, None, data=_tar(_frame(RV, stamp, raw=7.0)))
+
+    engine = object.__new__(Engine)
+    engine._products = (RS, RV)
+    engine._grid_cell_references = {CELL: 1}
+    engine._snapshots = {RS.key: old_snapshot, RV.key: rv_snapshot}
+    engine._latest_product_timestamps = {RS.key: old_stamp, RV.key: old_stamp}
+    engine._metadata_cache = {}
+    engine._state_cache = {}
+    engine._decoder = decoder
+    engine._storage = SimpleNamespace(async_store_product=AsyncMock(), async_delete_old_files=AsyncMock())
+    engine._update_failed = MagicMock()
+    engine._update_resumed = MagicMock()
+
+    state = await engine._async_build_state(CELL, {RS.key: bad, RV.key: good})
+    assert state._products[RS.key] is old_snapshot[CELL]
+    assert state._products[RV.key].values[0].value == 7.0
+    assert engine._latest_product_timestamps == {RS.key: old_stamp, RV.key: stamp}
+    engine._storage.async_store_product.assert_awaited_once_with(good)
+    engine._storage.async_delete_old_files.assert_awaited_once_with(RV, stamp + RV.interval)
+    engine._update_failed.assert_called_once()
+    key, error = engine._update_failed.call_args.args
+    assert key == RS.key and isinstance(error, ValueError)
+    assert ("future" if failure == "date" else "Non-finite") in str(error)
+    engine._update_resumed.assert_called_once_with(RV.key)
