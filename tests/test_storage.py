@@ -578,6 +578,8 @@ def test_write_metadata_cleans_temporary_file_on_replace_failure(
                 ProductMetadata(
                     etag='"etag"',
                 ),
+                directory / "rw202608291000_202608291100.hdf5",
+                b"test-data",
             )
 
     assert not list(directory.glob(".dwd-*.tmp"))

@@ -296,7 +296,7 @@ async def test_damaged_rw_keeps_short_windows_and_repairs_only_bad_revision(hass
     cells = (CELL,)
     archive = engine._history
     raw = {}
-    for age in range(48):
+    for age in reversed(range(48)):
         end = stamp - age * hour
         raw[end] = _frame(RW, end)
         result = FetchResult(RW, True, end, end-hour, end, raw[end], ProductMetadata(etag='"live"'))

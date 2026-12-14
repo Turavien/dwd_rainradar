@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
+from hashlib import sha256
 import json
 import logging
 import os
@@ -13,7 +14,7 @@ import stat
 from datetime import UTC, datetime, timedelta
 
 from pathlib import Path
-from threading import Lock, RLock
+from threading import RLock
 
 from homeassistant.core import HomeAssistant
 
@@ -24,12 +25,13 @@ from .models import (
     FetchResult,
     ProductMetadata,
 )
-from .products import RS, RV, RUN_CLOCK_TOLERANCE, Product
+from .products import HYMEC, RS, RV, RW, RUN_CLOCK_TOLERANCE, Product
 
 _LOGGER = logging.getLogger(__name__)
 
 _METADATA_FILENAME = "metadata.json"
 _MAX_METADATA_BYTES = 32 * 1024
+_PRODUCTS = {product.key: product for product in (RW, RS, RV, HYMEC)}
 
 
 class CacheReadError(OSError):
@@ -79,7 +81,7 @@ class Storage:
         ] = {}
 
         self._cache_lock = RLock()
-        self._write_lock = Lock()
+        self._write_lock = RLock()
 
     def get_product_directory(
         self,
@@ -239,19 +241,6 @@ class Storage:
             product_key,
         )
 
-    async def async_write_metadata(
-        self,
-        product_key: str,
-        metadata: ProductMetadata,
-    ) -> None:
-        """Write metadata for one product."""
-
-        await self._hass.async_add_executor_job(
-            self._write_metadata,
-            product_key,
-            metadata,
-        )
-
     async def async_store_product(
         self,
         result: FetchResult,
@@ -260,15 +249,19 @@ class Storage:
     ) -> None:
         """Store one downloaded product."""
 
-        # Historical RW downloads fill gaps. A live revision may arrive while
-        # the backfill is downloading the same interval.
-        await self.async_store_file(result, overwrite=update_metadata)
+        await self._hass.async_add_executor_job(
+            self._store_product, result, update_metadata,
+        )
 
-        if update_metadata:
-            await self.async_write_metadata(
-                result.product.key,
-                result.metadata,
-            )
+    def _store_product(self, result: FetchResult, update_metadata: bool) -> None:
+        """Publish the file and its bound validators without interleaving writers."""
+        # The nested atomic writes use the same reentrant lock. A historical
+        # download must not overwrite an accepted live revision.
+        with self._write_lock:
+            path = self._store_file(result, overwrite=update_metadata)
+            if update_metadata:
+                assert result.data is not None
+                self._write_metadata(result.product.key, result.metadata, path, result.data)
 
     def _ensure_product_directory(
         self,
@@ -615,21 +608,20 @@ class Storage:
             )
 
         file_path, valid_until = entry
+        data = self._read_bounded(file_path, product_size_limit(product))
 
         return self._build_cached_result(
             product,
             valid_from,
             valid_until,
-            self._read_bounded(file_path, product_size_limit(product)),
-            self._read_metadata(product.key) if include_metadata else ProductMetadata(),
+            data,
+            self._read_metadata(product.key, file_path, data) if include_metadata else ProductMetadata(),
         )
 
-    def _read_latest_product(
-        self,
-        product: Product,
-    ) -> FetchResult:
-        """Read the newest stored DWD file."""
-
+    def _latest_product_entry(
+        self, product: Product,
+    ) -> tuple[datetime, tuple[Path, datetime]]:
+        """Select the newest eligible archive entry without reading its payload."""
         index = self._get_interval_index(
             product,
         )
@@ -643,29 +635,24 @@ class Storage:
                 f"No stored file for {product.key}"
             )
 
-        valid_from, (
-            file_path,
-            valid_until,
-        ) = max(
-            candidates,
-            key=lambda item: item[1][1],
-        )
+        return max(candidates, key=lambda item: item[1][1])
 
+    def _read_latest_product(self, product: Product) -> FetchResult:
+        """Read the newest stored DWD file and only its matching validators."""
+        valid_from, (file_path, valid_until) = self._latest_product_entry(product)
+        data = self._read_bounded(file_path, product_size_limit(product))
         return self._build_cached_result(
-            product,
-            valid_from,
-            valid_until,
-            self._read_bounded(file_path, product_size_limit(product)),
-            self._read_metadata(
-                product.key,
-            ),
+            product, valid_from, valid_until, data,
+            self._read_metadata(product.key, file_path, data),
         )
 
     def _read_metadata(
         self,
         product_key: str,
+        file_path: Path | None = None,
+        payload: bytes | None = None,
     ) -> ProductMetadata:
-        """Read metadata for one product."""
+        """Return validators only for the exact cached file revision."""
 
         metadata_path = self._get_metadata_path(
             product_key,
@@ -724,14 +711,38 @@ class Storage:
 
             return ProductMetadata()
 
+        filename = data.get("filename")
+        digest = data.get("sha256")
+        # Old metadata has no revision binding. Keep the archive but fetch
+        # unconditionally until a new accepted representation is stored.
+        if not isinstance(filename, str) or not isinstance(digest, str):
+            return ProductMetadata()
+        if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+            return ProductMetadata()
+        if file_path is None:
+            product = _PRODUCTS.get(product_key)
+            if product is None:
+                return ProductMetadata()
+            try:
+                _, (file_path, _) = self._latest_product_entry(product)
+                if filename != file_path.name:
+                    return ProductMetadata()
+                payload = self._read_bounded(file_path, product_size_limit(product))
+            except OSError:
+                # Missing or unreadable local data must not suppress a download.
+                return ProductMetadata()
+        if payload is None or filename != file_path.name or sha256(payload).hexdigest() != digest:
+            return ProductMetadata()
         return metadata
 
     def _write_metadata(
         self,
         product_key: str,
         metadata: ProductMetadata,
+        file_path: Path,
+        payload: bytes,
     ) -> None:
-        """Write metadata for one product."""
+        """Write validators bound to the exact bytes just published."""
 
         directory = self._ensure_product_directory(
             product_key,
@@ -745,6 +756,8 @@ class Storage:
         metadata = validated_metadata(metadata.etag, metadata.last_modified)
         content = json.dumps(
             {
+                "filename": file_path.name,
+                "sha256": sha256(payload).hexdigest(),
                 "etag": metadata.etag,
                 "last_modified": metadata.last_modified,
             },

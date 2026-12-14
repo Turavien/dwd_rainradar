@@ -116,7 +116,10 @@ async def test_fallback_preserves_older_archive(storage, monkeypatch, product, f
     path = storage._store_file(FetchResult(product, True, end, new_start, end, b"12345" if failure == "oversized" else b"bad"))
     future = end + timedelta(days=1)
     storage._store_file(FetchResult(product, True, future, future - product.interval, future, b"late"))
-    storage._write_metadata(product.key, ProductMetadata(etag='"latest"'))
+    storage._write_metadata(
+        product.key, ProductMetadata(etag='"latest"'), path,
+        b"12345" if failure == "oversized" else b"bad",
+    )
     if failure == "missing":
         storage._get_interval_index(product)
         path.unlink()
