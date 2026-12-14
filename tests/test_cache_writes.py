@@ -199,3 +199,78 @@ def test_prune_invalidates_index_if_directory_sync_fails(storage):
             storage._delete_old_files(RW, end + timedelta(hours=1))
     assert not path.exists()
     assert storage._get_interval_index(RW) == {}
+
+
+def test_directory_creation_rejects_parent_components(storage, tmp_path):
+    path = tmp_path / ".cache" / ".." / "unexpected"
+    with pytest.raises(ValueError, match="Invalid DWD cache directory"):
+        with storage._open_directory(path, create=True):
+            pytest.fail("Unsafe path was opened")
+    assert not (tmp_path / ".cache").exists()
+    assert not (tmp_path / "unexpected").exists()
+
+
+@pytest.mark.parametrize("substitute_link", [False, True])
+def test_concurrent_directory_creation_checks_entry_type(storage, tmp_path, substitute_link):
+    parent = storage._ensure_product_directory("rs").parent
+    path = parent / "rw"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    protected = outside / "protected"
+    protected.write_bytes(b"untouched")
+    original = os.mkdir
+
+    def concurrent(name, *args, **kwargs):
+        assert name == "rw"
+        assert kwargs["dir_fd"] is not None
+        if substitute_link:
+            os.symlink(outside, name, dir_fd=kwargs["dir_fd"])
+        else:
+            original(name, *args, **kwargs)
+        # The original mkdir must encounter the competing entry.
+        original(name, *args, **kwargs)
+
+    with patch("custom_components.dwd_rainradar.storage.os.mkdir", side_effect=concurrent) as mkdir:
+        if substitute_link:
+            with pytest.raises(OSError):
+                storage._ensure_product_directory("rw")
+        else:
+            assert storage._ensure_product_directory("rw") == path
+    assert mkdir.call_count == 1
+    assert path.is_dir()
+    assert path.is_symlink() is substitute_link
+    assert protected.read_bytes() == b"untouched"
+    assert list(outside.iterdir()) == [protected]
+
+
+@pytest.mark.parametrize("substitute_link", [False, True])
+def test_replaced_temporary_file_is_not_published(storage, tmp_path, substitute_link):
+    path = storage._ensure_product_directory("rw") / "data.hdf5"
+    path.write_bytes(b"previous")
+    outside = tmp_path / "outside"
+    outside.write_bytes(b"untouched")
+    token = "1" * 32
+    temporary = path.parent / f".dwd-{token}.tmp"
+    displaced = path.parent / "displaced"
+    original = os.fsync
+
+    def substitute(fd):
+        original(fd)
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            temporary.rename(displaced)
+            if substitute_link:
+                temporary.symlink_to(outside)
+            else:
+                temporary.write_bytes(b"replacement")
+
+    with (
+        patch("custom_components.dwd_rainradar.storage.secrets.token_hex", return_value=token),
+        patch("custom_components.dwd_rainradar.storage.os.fsync", side_effect=substitute),
+    ):
+        with pytest.raises(OSError, match="temporary file was replaced"):
+            storage._atomic_write(path, b"new")
+    assert path.read_bytes() == b"previous"
+    assert outside.read_bytes() == b"untouched"
+    assert displaced.read_bytes() == b"new"
+    assert not temporary.exists()
+    assert not temporary.is_symlink()

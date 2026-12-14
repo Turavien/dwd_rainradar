@@ -123,3 +123,19 @@ def test_unreadable_latest_data_drops_validators(storage, defect, monkeypatch):
     else:
         monkeypatch.setattr("custom_components.dwd_rainradar.storage.product_size_limit", lambda product: 1)
     assert storage._read_metadata(RW.key) == ProductMetadata()
+
+
+def test_unknown_product_never_reuses_valid_metadata(storage):
+    accepted = result()
+    storage._store_product(accepted, True)
+    record = storage._get_metadata_path(RW.key).read_bytes()
+    unknown = "unknown"
+    directory = storage._ensure_product_directory(unknown)
+    metadata_path = storage._get_metadata_path(unknown)
+    metadata_path.write_bytes(record)
+    filename = json.loads(record)["filename"]
+    (directory / filename).write_bytes(accepted.data)
+    assert storage._read_metadata(unknown) == ProductMetadata()
+    assert storage._read_metadata(RW.key) == accepted.metadata
+    assert metadata_path.read_bytes() == record
+    assert (directory / filename).read_bytes() == accepted.data
