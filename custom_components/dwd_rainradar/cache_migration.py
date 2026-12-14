@@ -170,12 +170,13 @@ def _merge(source: int, target: int) -> None:
             raise ArchiveConflictError(f"Unsupported archive entry: {name}")
 
 
-def _directory_entry(parent: int, name: str) -> bool:
-    info = _entry(parent, name)
+def _directory_entry(parent: int, path: Path) -> bool:
+    # Use only the basename for descriptor-relative access; the path is diagnostic.
+    info = _entry(parent, path.name)
     if info is None:
         return False
     if not stat.S_ISDIR(info.st_mode):
-        raise ArchiveConflictError(f"Expected an archive directory: {name}")
+        raise ArchiveConflictError(f"Expected an archive directory: {path}")
     return True
 
 
@@ -185,12 +186,15 @@ def migrate_archive(config_dir: Path) -> None:
         # The HA configuration directory itself is the trusted root.
         config = os.open(config_dir, os.O_RDONLY | os.O_DIRECTORY)
         stack.callback(os.close, config)
-        cache = stack.enter_context(_directory(config, ".cache")) if _directory_entry(config, ".cache") else None
+        cache = (
+            stack.enter_context(_directory(config, ".cache"))
+            if _directory_entry(config, config_dir / ".cache") else None
+        )
         target = (
             stack.enter_context(_directory(cache, ARCHIVE_NAME))
-            if cache is not None and _directory_entry(cache, ARCHIVE_NAME) else None
+            if cache is not None and _directory_entry(cache, cache_directory(config_dir)) else None
         )
-        if not _directory_entry(config, ARCHIVE_NAME):
+        if not _directory_entry(config, config_dir / ARCHIVE_NAME):
             return
         source = stack.enter_context(_directory(config, ARCHIVE_NAME))
         _check(source, target)

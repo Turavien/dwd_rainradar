@@ -99,6 +99,21 @@ class TestArchiveMigration:
         assert self.source.exists()
         assert list(outside.iterdir()) == []
 
+    @pytest.mark.parametrize("relative", [".cache", "dwd_rainradar", ".cache/dwd_rainradar"])
+    def test_directory_conflict_reports_full_path(self, relative):
+        conflict = self.config / relative
+        conflict.parent.mkdir(parents=True, exist_ok=True)
+        conflict.write_bytes(b"conflict")
+        if conflict != self.source:
+            self.source.mkdir()
+            (self.source / "radar").write_bytes(b"original")
+        with pytest.raises(migration.ArchiveConflictError) as raised:
+            self.migrate()
+        assert str(raised.value) == f"Expected an archive directory: {conflict}"
+        assert conflict.read_bytes() == b"conflict"
+        if conflict != self.source:
+            assert (self.source / "radar").read_bytes() == b"original"
+
     def test_permission_failure_keeps_source(self):
         self.source.mkdir()
         with (
@@ -306,7 +321,8 @@ class TestArchiveMigration:
 
     @pytest.mark.parametrize("side", ["source", "target"])
     @pytest.mark.parametrize("kind", ["file", "directory", "fifo"])
-    def test_rejects_late_unsafe_entry(self, side, kind):
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_rejects_late_unsafe_entry(self, side, kind, reverse):
         """Never follow a substituted entry after the initial conflict scan."""
         self.source.mkdir()
         self.target.mkdir(parents=True)
@@ -332,15 +348,34 @@ class TestArchiveMigration:
                 os.mkfifo(changed)
             else:
                 changed.symlink_to(outside if kind == "directory" else outside / "protected")
-            merge(source, target)
+            listdir = os.listdir
+            with (
+                patch.object(migration, "_merge", new=merge),
+                patch.object(migration.os, "listdir", side_effect=lambda fd: sorted(listdir(fd), reverse=reverse)),
+            ):
+                merge(source, target)
 
         with patch.object(migration, "_merge", side_effect=substitute):
             with pytest.raises(OSError):
                 self.migrate()
         assert (outside / "protected").read_bytes() == b"untouched"
-        assert preserved.exists()
+        assert changed.is_fifo() if kind == "fifo" else changed.is_symlink()
         if side == "target":
-            assert old.exists()
+            assert preserved.exists()
+            if kind == "directory":
+                assert preserved.is_dir()
+                assert (old / "protected").read_bytes() == b"original"
+            else:
+                assert preserved.read_bytes() == old.read_bytes() == b"original"
+        else:
+            # Migration is retryable, not transactional. A safe entry may
+            # have moved before the later unsafe entry caused the abort.
+            saved = [path for path in (preserved, self.target / preserved.name) if path.exists()]
+            assert len(saved) == 1
+            if kind == "directory":
+                assert (saved[0] / "protected").read_bytes() == b"original"
+            else:
+                assert saved[0].read_bytes() == b"original"
 
     def test_changed_source_name_is_not_removed(self):
         self.source.mkdir()
