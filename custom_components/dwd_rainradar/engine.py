@@ -80,6 +80,7 @@ class Engine:
         self._products = (RS, RV, RW)
 
         self._update_lock = asyncio.Lock()
+        self._completed_checks = 0
         self._failed_products: set[str] = set()
         self._update_errors: defaultdict[str, Failures] = defaultdict(Failures)
 
@@ -261,8 +262,14 @@ class Engine:
     ) -> State:
         """Update all configured DWD products."""
 
+        # A slow sequential pass can outlast the first product's retry interval.
+        # Share only completed passes with callers already waiting for this lock.
+        observed = self._completed_checks
         async with self._update_lock:
-            state = await self._async_build_state(grid_cell)
+            check_remote = observed == self._completed_checks
+            state = await self._async_build_state(grid_cell, check_remote=check_remote)
+            if check_remote:
+                self._completed_checks += 1
             self._state_cache[grid_cell] = state
             return state
 
@@ -281,12 +288,14 @@ class Engine:
                 self._update_resumed(product.key)
         return by_cell
 
-    async def _async_build_state(self, grid_cell: tuple[int, int]) -> State:
+    async def _async_build_state(
+        self, grid_cell: tuple[int, int], *, check_remote: bool = True,
+    ) -> State:
         """Fetch and consume one publication before requesting the next."""
         deferred: list[tuple[Product, FetchResult | None]] = []
         refreshed: dict[str, dict[tuple[int, int], DecodedProduct]] = {}
         for product in self._products:
-            result = await self._async_fetch_latest_product(product)
+            result = await self._async_fetch_latest_product(product) if check_remote else None
             retry = product.key in self._failed_products or (
                 product == RW and "rw_history" in self._failed_products
             )

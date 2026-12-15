@@ -1,7 +1,7 @@
 """Exercise the complete lifetime of one downloaded radar publication."""
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import gzip
 from pathlib import Path
 from types import SimpleNamespace
@@ -163,3 +163,69 @@ async def test_cancelled_processing_does_not_start_next_download(engine):
         await task
     assert fetched == [RS]
     assert not engine._update_lock.locked()
+
+
+@pytest.mark.parametrize("count", [1, 3, 14])
+@pytest.mark.parametrize("seconds", [16, 30])
+async def test_slow_outage_shares_one_pass(engine, monkeypatch, count, seconds):
+    """Queued locations share timeouts, while the next independent poll can recover."""
+    engine._products = (RS, RV, RW)
+    cells = tuple((CELL[0], CELL[1] + n) for n in range(count))
+    for cell in cells[1:]:
+        engine.register_grid_cell(cell)
+
+    now = datetime(2026, 12, 1, tzinfo=UTC)
+    clock = MagicMock()
+    clock.now.side_effect = lambda tz: now
+    monkeypatch.setattr("custom_components.dwd_rainradar.fetcher.datetime", clock)
+    requests = []
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def timeout(product, url, metadata):
+        nonlocal now
+        requests.append(product)
+        entered.set()
+        await release.wait()
+        now += timedelta(seconds=seconds)
+        raise TimeoutError
+
+    engine._fetcher._async_download = timeout
+    first = asyncio.create_task(engine.async_update(CELL))
+    await asyncio.wait_for(entered.wait(), 10)
+    waiting = [asyncio.create_task(engine.async_update(cell)) for cell in cells[1:]]
+    await asyncio.sleep(0)
+    release.set()
+    states = await asyncio.gather(first, *waiting)
+    assert requests == [RS, RV, RW], "duplicate checks during one outage"
+    assert all(not state._products for state in states)
+    assert engine._failed_products == {"rs", "rv", "rw"}
+
+    # A new caller must not be suppressed by previous waiters.
+    now += timedelta(seconds=30)
+    await engine.async_update(CELL)
+    assert requests == [RS, RV, RW] * 2
+
+
+async def test_cancelled_check_does_not_suppress_waiter(engine):
+    """An interrupted pass must not count as a completed check."""
+    entered = asyncio.Event()
+    requests = []
+
+    async def fetch(product):
+        requests.append(product)
+        if len(requests) == 1:
+            entered.set()
+            await asyncio.Event().wait()
+        return None
+
+    engine._async_fetch_latest_product = fetch
+    first = asyncio.create_task(engine.async_update(CELL))
+    await asyncio.wait_for(entered.wait(), 10)
+    waiting = asyncio.create_task(engine.async_update(CELL))
+    await asyncio.sleep(0)
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    await waiting
+    assert requests == [RS, RS, RV]

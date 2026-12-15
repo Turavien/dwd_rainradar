@@ -1,5 +1,6 @@
 """Exercise product outages across downloads, the on-disk cache and HA entities."""
 
+import asyncio
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
@@ -388,3 +389,60 @@ async def test_connection_transitions_log_once_and_product_errors_warn(hass, cap
         ("INFO", "rs updates resumed"),
         ("WARNING", "Could not update rs: invalid grid"),
     ]
+
+
+@pytest.mark.parametrize("archived", [False, True])
+async def test_queued_location_during_partial_outage(hass, radar, monkeypatch, archived):
+    """Keep distinct cell values during slow failures and recover on the next poll."""
+    _, requests, _, stamp = radar
+    if archived:
+        initial = Engine(hass)
+        initial.register_grid_cell(CELL)
+        await initial.async_update(CELL)
+        await initial.async_shutdown()
+        requests.clear()
+
+    engine = Engine(hass)
+    engine.register_grid_cell(CELL)
+    other = (0, 1)
+    now = stamp + timedelta(minutes=1)
+    clock = MagicMock()
+    clock.now.side_effect = lambda tz: now
+    monkeypatch.setattr("custom_components.dwd_rainradar.fetcher.datetime", clock)
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    download = engine._fetcher._async_download
+
+    async def partial(product, url, metadata):
+        nonlocal now
+        if product == RV:
+            return await download(product, url, metadata)
+        requests[product] += 1
+        if product == RW:
+            entered.set()
+            await release.wait()
+        now += timedelta(seconds=30)
+        raise TimeoutError
+
+    engine._fetcher._async_download = partial
+    try:
+        first = asyncio.create_task(engine.async_update(CELL))
+        await asyncio.wait_for(entered.wait(), 10)
+        # RV has already been processed for the first location.
+        engine.register_grid_cell(other)
+        waiting = asyncio.create_task(engine.async_update(other))
+        await asyncio.sleep(0)
+        release.set()
+        left, right = await asyncio.gather(first, waiting)
+        assert requests == Counter(PRODUCTS)
+        assert left.intensity_now == 36
+        assert right.intensity_now == 84
+        assert right.precipitation_last_1h == (7 if archived else None)
+        assert right.precipitation_next_1h == (7 if archived else None)
+        engine._fetcher._async_download = download
+        now = stamp + RW.publication_interval + RW.publication_delay
+        recovered = await engine.async_update(other)
+        assert recovered.precipitation_next_1h == 7
+        assert not engine._failed_products
+    finally:
+        await engine.async_shutdown()
