@@ -105,10 +105,7 @@ class Engine:
 
         self._rolling_cache_anchor: datetime | None = None
 
-        self._rolling_cache_grid_cells: tuple[
-            tuple[int, int],
-            ...
-        ] = ()
+        self._rolling_cache_grid_cells: tuple[tuple[int, int], ...] = ()
 
         self._rolling_cache: dict[
             tuple[int, int],

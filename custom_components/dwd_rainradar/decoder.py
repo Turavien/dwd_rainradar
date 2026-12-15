@@ -54,10 +54,7 @@ class Decoder:
     async def async_decode_cells(
         self,
         result: FetchResult,
-        grid_cells: tuple[
-            tuple[int, int],
-            ...
-        ],
+        grid_cells: tuple[tuple[int, int], ...],
     ) -> dict[
         tuple[int, int],
         DecodedProduct,

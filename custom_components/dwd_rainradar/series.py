@@ -82,10 +82,7 @@ class Series:
     async def read_interval_cells(
         self,
         interval: TimeInterval,
-        grid_cells: tuple[
-            tuple[int, int],
-            ...
-        ],
+        grid_cells: tuple[tuple[int, int], ...],
     ) -> dict[
         tuple[int, int],
         DecodedProduct,
