@@ -24,7 +24,7 @@ CELL = (0, 0)
 PRODUCTS = (RS, RV, RW)
 
 
-def _frame(product, stamp):
+def _frame(product, stamp, *, values=(3, 7)):
     """Build a small ODIM product with the same wrapper used by the downloader."""
     start = stamp - product.interval if product == RW else stamp
     end = stamp if product == HYMEC else start + product.interval
@@ -49,7 +49,7 @@ def _frame(product, stamp):
         data.create_group("what").attrs.update(quantity=np.bytes_("CLASS" if product == HYMEC else "ACRR"), gain=1, offset=0, nodata=255, undetect=254)
         shape = (1200, 1100)
         raster = data.create_dataset("data", shape, chunks=(1, 2), dtype="u1")
-        raster[0, :2] = [3, 7]
+        raster[0, :2] = values
     if product.file_type == FileType.HDF5:
         return buffer.getvalue()
     archive = BytesIO()
@@ -444,5 +444,88 @@ async def test_queued_location_during_partial_outage(hass, radar, monkeypatch, a
         recovered = await engine.async_update(other)
         assert recovered.precipitation_next_1h == 7
         assert not engine._failed_products
+    finally:
+        await engine.async_shutdown()
+
+
+@pytest.mark.parametrize("product", PRODUCTS, ids=["rs", "rv", "rw"])
+@pytest.mark.parametrize("revision", ["unchanged", "corrected", "newer"])
+async def test_location_uses_one_archive_revision(hass, radar, monkeypatch, product, revision):
+    """Replace all cells together, including corrections with an unchanged run time."""
+    _, requests, frames, stamp = radar
+    other = (0, 1)
+    original = stamp - product.publication_interval if revision == "newer" else stamp
+    frames[product] = _frame(product, original)
+    engine = Engine(hass)
+    engine._products = (product,)
+    monkeypatch.setattr(engine, "_start_backfill", lambda since: False)
+    engine.register_grid_cell(CELL)
+    try:
+        first = await engine.async_update(CELL)
+        assert first._products[product.key].values[0].value == 3
+        expected = (3, 7)
+        metadata = ProductMetadata(etag='"1"')
+        if revision != "unchanged":
+            expected = (9, 0)
+            if revision == "newer":
+                metadata = ProductMetadata(etag='"2"')
+            replacement = FetchResult(
+                product, True, None, data=_frame(product, stamp, values=expected), metadata=metadata,
+            )
+            await engine._decoder.async_decode_cells(replacement, (CELL, other))
+            await engine._storage.async_store_product(replacement)
+
+        decode = AsyncMock(wraps=engine._decoder.async_decode_cells)
+        monkeypatch.setattr(engine._decoder, "async_decode_cells", decode)
+        engine.register_grid_cell(other)
+        added = await engine.async_update(other)
+        existing = await engine.async_update(CELL)
+        pair = [state._products[product.key] for state in (existing, added)]
+        assert tuple(p.values[0].value for p in pair) == expected, "mixed archive revisions"
+        assert all(p.values[0].timestamp == stamp and p.metadata == metadata for p in pair)
+        assert engine._latest_product_timestamps[product.key] == stamp
+        assert engine._metadata_cache[product.key] == metadata
+        assert not engine._failed_products
+        assert requests == Counter([product])
+        decode.assert_awaited_once()
+        assert other in decode.await_args.args[1]
+    finally:
+        await engine.async_shutdown()
+
+
+async def test_location_after_rw_backfill_refreshes_rolling_totals(hass, radar, monkeypatch):
+    """A newer historical file has no live validators and changes both locations' totals."""
+    from custom_components.dwd_rainradar.models import RemoteProduct
+
+    _, requests, frames, stamp = radar
+    stamp = stamp.replace(second=0)
+    other = (0, 1)
+    hour = RW.interval
+    frames[RW] = _frame(RW, stamp - RW.publication_interval)
+    engine = Engine(hass)
+    engine._products = (RW,)
+    monkeypatch.setattr(engine, "_start_backfill", lambda since: False)
+    engine.register_grid_cell(CELL)
+    try:
+        first = await engine.async_update(CELL)
+        assert first.precipitation_last_1h == 3 and first.precipitation_last_2h is None
+        ends = (stamp - hour, stamp)
+        remote = [RemoteProduct(RW, end, "historical") for end in ends]
+        engine._fetcher.async_list_remote_products = AsyncMock(return_value=remote)
+        engine._fetcher.async_download_remote = AsyncMock(side_effect=[
+            FetchResult(RW, True, end, data=_frame(RW, end, values=values))
+            for end, values in zip(ends, ((2, 4), (9, 0)), strict=True)
+        ])
+        await engine._async_backfill(stamp - 2 * hour)
+        assert engine._fetcher.async_download_remote.await_count == 2
+        engine.register_grid_cell(other)
+        added = await engine.async_update(other)
+        existing = await engine.async_update(CELL)
+        assert (existing.precipitation_last_1h, added.precipitation_last_1h) == (9, 0)
+        assert (existing.precipitation_last_2h, added.precipitation_last_2h) == (11, 4)
+        assert engine._latest_product_timestamps[RW.key] == stamp
+        assert engine._metadata_cache[RW.key] == ProductMetadata()
+        assert not engine._failed_products
+        assert requests == Counter([RW])
     finally:
         await engine.async_shutdown()

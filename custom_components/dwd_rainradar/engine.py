@@ -359,16 +359,16 @@ class Engine:
     async def _async_product_cells(
         self, product: Product, result: FetchResult | None, cells: tuple[tuple[int, int], ...],
     ) -> dict[tuple[int, int], DecodedProduct]:
-        """Use a new frame, or extend the accepted snapshot for additional cells."""
+        """Keep all cells of each snapshot on a single product revision."""
         cached = self._snapshots.get(product.key, {})
         needs_download = result is not None and result.downloaded
         if not needs_download or product.key not in self._latest_product_timestamps:
-            missing = tuple(cell for cell in cells if cell not in cached)
-            if not missing:
+            if all(cell in cached for cell in cells):
                 return cached
-            reload_snapshot = bool(cached) and product.key in self._failed_products
             try:
-                stored, values = await self._async_cached_cells(product, cells if reload_snapshot else missing)
+                # The archive may have been corrected even at the same analysis time.
+                # Decode all requested cells together before replacing the snapshot.
+                stored, values = await self._async_cached_cells(product, cells)
                 latest = self._latest_product_timestamps.get(product.key)
                 if latest is not None and next(iter(values.values())).values[0].timestamp < latest:
                     raise ValueError(f"{product.key} cache predates the accepted radar run")
@@ -381,11 +381,12 @@ class Engine:
                 if not result.downloaded:
                     result = await self._fetcher.async_download(product, force=True)
             else:
-                if reload_snapshot:
-                    self._state_cache.clear()
-                    if product == RW:
-                        self._rolling_cache_anchor = None
-                cached = self._remember_product(stored, values if reload_snapshot else cached | values)
+                self._state_cache.clear()
+                # Only replacing an existing RW snapshot can hide a same-time
+                # correction from the normal interval and cell checks.
+                if product == RW and cached:
+                    self._rolling_cache_anchor = None
+                cached = self._remember_product(stored, values)
                 del stored
                 if not needs_download:
                     return cached
