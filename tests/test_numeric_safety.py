@@ -18,6 +18,7 @@ from custom_components.dwd_rainradar.engine import Engine
 from custom_components.dwd_rainradar.models import FetchResult
 from custom_components.dwd_rainradar.parser import Parser, _MAX_SAFE_PRECIPITATION
 from custom_components.dwd_rainradar.products import RS, RV, RW
+from custom_components.dwd_rainradar.storage import ArchiveCleanup
 
 CELL = (0, 0)
 STAMP = datetime(2026, 8, 29, 10, tzinfo=UTC)
@@ -148,6 +149,7 @@ async def test_invalid_forecast_keeps_last_snapshot_and_other_product(failure):
     good = FetchResult(RV, True, None, data=_tar(_frame(RV, stamp, raw=7.0)))
 
     engine = object.__new__(Engine)
+    engine._cleanup = ArchiveCleanup()
     engine._products = (RS, RV)
     engine._grid_cell_references = {CELL: 1}
     engine._snapshots = {RS.key: old_snapshot, RV.key: rv_snapshot}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from functools import partial
 from collections.abc import Callable
 from time import monotonic
 
@@ -16,7 +17,7 @@ from .metrics import Failures, age_seconds, update_failure_level
 from .models import DecodedProduct, FetchResult
 from .products import HYMEC
 from .state import State
-from .storage import Storage
+from .storage import ArchiveCleanup, Storage
 
 _LOGGER = logging.getLogger(__name__)
 Cell = tuple[int, int]
@@ -27,6 +28,7 @@ class Hymec:
 
     def __init__(self, hass: HomeAssistant, fetcher: Fetcher, decoder: Decoder, storage: Storage) -> None:
         self._hass = hass
+        self._cleanup = ArchiveCleanup()
         self._fetcher = fetcher
         self._decoder = decoder
         self._storage = storage
@@ -62,6 +64,7 @@ class Hymec:
 
     async def _update(self) -> None:
         try:
+            await self._cleanup.retry_due()
             if self._latest is None:
                 try:
                     cached = await self._storage.async_read_latest_product(HYMEC)
@@ -128,9 +131,13 @@ class Hymec:
             return
         if result.downloaded:
             await self._storage.async_store_product(result)
-            await self._storage.async_delete_old_files(HYMEC, values[cells[0]].values[-1].valid_until)
         self._latest = result
         self._publish(values, replace=True)
+        if result.downloaded:
+            cutoff = values[cells[0]].values[-1].valid_until
+            await self._cleanup.run(
+                HYMEC.key, partial(self._storage.async_delete_old_files, HYMEC, cutoff),
+            )
 
     def diagnostics(self, state: State | None) -> dict[str, object]:
         """Expose analysis freshness without station coordinates."""
@@ -141,6 +148,7 @@ class Hymec:
             "last_product_timestamp": timestamp.isoformat() if timestamp else None,
             "fresh": state.is_product_fresh(HYMEC) if state else None,
             "update_failed": self._failed,
+            "archive_cleanup": self._cleanup.diagnostics(),
             "update_errors": self._update_errors.snapshot(),
         }
 

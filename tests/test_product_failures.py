@@ -201,8 +201,9 @@ async def test_timeout_retry_is_measured_from_failure(hass, freezer, monkeypatch
     assert not (await fetcher.async_download(RS)).remote_checked
 
 
-async def test_new_location_after_partial_rw_write_uses_one_revision(hass, radar, monkeypatch):
+async def test_new_location_after_rw_cleanup_failure_uses_one_revision(hass, radar, monkeypatch):
     engine = Engine(hass)
+    monkeypatch.setattr(engine, "_start_backfill", lambda since: False)
     engine.register_grid_cell(CELL)
     first = await engine.async_update(CELL)
     assert first.precipitation_last_1h == 3
@@ -217,7 +218,10 @@ async def test_new_location_after_partial_rw_write_uses_one_revision(hass, radar
         *(FetchResult(p, False, None, remote_checked=False) for p in PRODUCTS),
         *(FetchResult(p, False, None, remote_checked=False) for p in PRODUCTS),
     ]))
-    assert (await engine.async_update(CELL)).precipitation_last_1h == 3
+    assert (await engine.async_update(CELL)).precipitation_last_1h == 9, "RW cleanup hid revision"
+    assert engine._metadata_cache[RW.key] == revision.metadata
+    assert RW.key not in engine._failed_products
+    assert engine.get_diagnostics(None)["archive_cleanup"]["pending"] == [RW.key]
     engine.register_grid_cell((0, 1))
     assert (await engine.async_update((0, 1))).precipitation_last_1h == 5
     assert (await engine.async_update(CELL)).precipitation_last_1h == 9
@@ -527,5 +531,125 @@ async def test_location_after_rw_backfill_refreshes_rolling_totals(hass, radar, 
         assert engine._metadata_cache[RW.key] == ProductMetadata()
         assert not engine._failed_products
         assert requests == Counter([RW])
+    finally:
+        await engine.async_shutdown()
+
+
+@pytest.mark.parametrize("product", [RS, RV, RW, HYMEC], ids=["rs", "rv", "rw", "hymec"])
+async def test_live_cleanup_retries_without_download(hass, radar, monkeypatch, caplog, product):
+    """Keep the saved revision at both cells when deleting an older file fails."""
+    _, _, _, stamp = radar
+    now = 100.0
+    monkeypatch.setattr(
+        "custom_components.dwd_rainradar.storage.monotonic", lambda: now, raising=False,
+    )
+    engine = Engine(hass)
+    engine._products = (product,)
+    monkeypatch.setattr(engine, "_start_backfill", lambda since: False)
+    cells = (CELL, (0, 1))
+    callbacks = (MagicMock(), MagicMock())
+    for cell, callback in zip(cells, callbacks, strict=True):
+        if product == HYMEC:
+            engine.hymec.subscribe(cell, callback)
+        else:
+            engine.register_grid_cell(cell)
+
+    old = FetchResult(product, True, None, data=_frame(product, stamp - timedelta(hours=60)))
+    new = FetchResult(
+        product, True, None, data=_frame(product, stamp, values=(9, 5)),
+        metadata=ProductMetadata(etag='"revision"'),
+    )
+    unchanged = FetchResult(product, False, None)
+    fetch = AsyncMock(side_effect=[old, new, unchanged, unchanged, unchanged, unchanged])
+    monkeypatch.setattr(engine._fetcher, "async_download", fetch)
+
+    async def refresh():
+        if product == HYMEC:
+            await engine.hymec._update()
+            return engine.hymec._values, engine.hymec.diagnostics(None)
+        await engine.async_update(CELL)
+        return engine._snapshots[product.key], engine.get_diagnostics(None)
+
+    try:
+        await refresh()
+        unlink = engine._storage._unlink_cached_file
+        blocked = MagicMock(side_effect=PermissionError("private-path"))
+        monkeypatch.setattr(engine._storage, "_unlink_cached_file", blocked)
+        data, diagnostics = await refresh()
+        assert tuple(data[cell].values[0].value for cell in cells) == (9, 5), "cleanup hid new data"
+        assert not engine._failed_products
+        assert not engine.hymec.diagnostics(None)["update_failed"]
+        if product == HYMEC:
+            assert engine.hymec._latest is new
+            assert all(callback.call_count == 2 for callback in callbacks)
+        else:
+            assert engine._metadata_cache[product.key] == new.metadata
+        assert diagnostics["archive_cleanup"]["pending"] == [product.key]
+        assert "private-path" not in repr(diagnostics)
+        assert (await engine._storage.async_read_latest_product(product)).data == new.data
+        assert len(await engine._storage.async_list_intervals(product)) == 2
+
+        now = 399.0
+        await refresh()
+        blocked.assert_called_once()
+        now = 400.0
+        _, diagnostics = await refresh()
+        assert blocked.call_count == 2
+        assert diagnostics["archive_cleanup"]["errors"][product.key]["errors"] == 2
+        assert caplog.text.count("Archive cleanup failed for") == 1
+        assert "private-path" not in caplog.text
+
+        monkeypatch.setattr(engine._storage, "_unlink_cached_file", unlink)
+        now = 700.0
+        _, diagnostics = await refresh()
+        assert diagnostics["archive_cleanup"]["pending"] == []
+        assert len(await engine._storage.async_list_intervals(product)) == 1
+        saved = await engine._storage.async_read_latest_product(product)
+        assert saved.data == new.data and saved.metadata == new.metadata
+        now = 1100.0
+        await refresh()
+        assert fetch.await_count == 6
+        assert all(call.args[1] == new.metadata for call in fetch.await_args_list[2:])
+    finally:
+        await engine.async_shutdown()
+
+
+async def test_hymec_store_failure_keeps_previous_revision(hass, radar, monkeypatch):
+    """A failed write must never follow the cleanup-only recovery path."""
+    _, _, _, stamp = radar
+    engine = Engine(hass)
+    service = engine.hymec
+    listener = MagicMock()
+    service.subscribe(CELL, listener)
+    old = FetchResult(HYMEC, True, None, data=_frame(HYMEC, stamp))
+    new = FetchResult(HYMEC, True, None, data=_frame(HYMEC, stamp, values=(9, 5)))
+    try:
+        await service._accept(old)
+        monkeypatch.setattr(engine._storage, "async_store_product", AsyncMock(side_effect=OSError()))
+        cleanup = AsyncMock()
+        monkeypatch.setattr(engine._storage, "async_delete_old_files", cleanup)
+        with pytest.raises(OSError):
+            await service._accept(new)
+        assert service._latest is old
+        assert service._values[CELL].values[0].value == 3
+        listener.assert_called_once()
+        cleanup.assert_not_awaited()
+    finally:
+        await engine.async_shutdown()
+
+
+async def test_live_cleanup_propagates_cancellation(hass, radar, monkeypatch):
+    """Cancellation must still propagate after the durable write."""
+    _, _, frames, _ = radar
+    engine = Engine(hass)
+    engine.register_grid_cell(CELL)
+    result = FetchResult(RW, True, None, data=frames[RW], metadata=ProductMetadata(etag='"ok"'))
+    monkeypatch.setattr(engine._history, "prune", AsyncMock(side_effect=asyncio.CancelledError))
+    try:
+        with pytest.raises(asyncio.CancelledError):
+            await engine._async_product_cells(RW, result, (CELL,))
+        assert engine._metadata_cache[RW.key] == result.metadata
+        assert (await engine._history.read_latest()).metadata == result.metadata
+        assert engine.get_diagnostics(None)["archive_cleanup"]["pending"] == []
     finally:
         await engine.async_shutdown()

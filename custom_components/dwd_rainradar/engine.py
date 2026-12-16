@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from functools import partial
 from time import monotonic
 
 from collections import defaultdict
@@ -37,7 +38,7 @@ from .products import (
     RW,
 )
 from .state import State
-from .storage import Storage
+from .storage import ArchiveCleanup, Storage
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,6 +56,7 @@ class Engine:
         """Initialize the engine."""
 
         self._hass = hass
+        self._cleanup = ArchiveCleanup()
         self._metrics = Metrics()
 
         self._storage = Storage(
@@ -270,6 +272,7 @@ class Engine:
         observed = self._completed_checks
         async with self._update_lock:
             check_remote = observed == self._completed_checks
+            await self._cleanup.retry_due()
             state = await self._async_build_state(grid_cell, check_remote=check_remote)
             if check_remote:
                 self._completed_checks += 1
@@ -408,14 +411,20 @@ class Engine:
             raise ValueError(f"{product.key} download predates the accepted radar run")
         if product == RW:
             await self._history.store(result)
-            await self._history.prune()
             self._rolling_cache_anchor = None
         else:
             await self._storage.async_store_product(result)
-            await self._storage.async_delete_old_files(product, next(iter(values.values())).values[-1].valid_until)
 
         self._state_cache.clear()
-        return self._remember_product(result, values)
+        accepted = self._remember_product(result, values)
+        if product == RW:
+            await self._cleanup.run(product.key, self._history.prune)
+        else:
+            cutoff = next(iter(values.values())).values[-1].valid_until
+            await self._cleanup.run(
+                product.key, partial(self._storage.async_delete_old_files, product, cutoff),
+            )
+        return accepted
 
     async def _async_cached_cells(
         self, product: Product, cells: tuple[tuple[int, int], ...],
@@ -541,6 +550,7 @@ class Engine:
         return {
             "products": products,
             "operations": self._metrics.snapshot(),
+            "archive_cleanup": self._cleanup.diagnostics(),
             "update_errors": {key: value.snapshot() for key, value in self._update_errors.items()},
             "failed_products": sorted(self._failed_products),
             "unreadable_rw_intervals": self._history.unreadable_count,

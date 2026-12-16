@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 import json
@@ -15,12 +15,14 @@ from datetime import UTC, datetime, timedelta
 
 from pathlib import Path
 from threading import RLock
+from time import monotonic
 
 from homeassistant.core import HomeAssistant
 
 from .cache_migration import cache_directory
 from .http_metadata import validated_metadata
 from .limits import product_size_limit
+from .metrics import Failures
 from .models import (
     FetchResult,
     ProductMetadata,
@@ -40,6 +42,42 @@ class CacheReadError(OSError):
 
 class CacheSizeError(CacheReadError):
     """A regular cached file exceeds its permitted size."""
+
+
+class ArchiveCleanup:
+    """Track failed live retention separately from publication, once per product."""
+
+    _RETRY_SECONDS = 300
+
+    def __init__(self) -> None:
+        self._pending: dict[str, tuple[float, Callable[[], Awaitable[None]]]] = {}
+        self._errors: dict[str, Failures] = {}
+
+    async def run(self, product: str, prune: Callable[[], Awaitable[None]]) -> None:
+        """Only filesystem errors during cleanup leave a retry pending."""
+        try:
+            await prune()
+        except OSError as err:
+            self._errors.setdefault(product, Failures()).record(err)
+            if product not in self._pending:
+                _LOGGER.warning("Archive cleanup failed for %s (%s)", product, type(err).__name__)
+            self._pending[product] = (monotonic() + self._RETRY_SECONDS, prune)
+        else:
+            if self._pending.pop(product, None) is not None:
+                _LOGGER.info("Archive cleanup resumed for %s", product)
+
+    async def retry_due(self) -> None:
+        """Retry locally during regular updates, even without a new download."""
+        for product, (due, prune) in tuple(self._pending.items()):
+            if monotonic() >= due:
+                await self.run(product, prune)
+
+    def diagnostics(self) -> dict[str, object]:
+        """Expose counts and status without file paths."""
+        return {
+            "pending": sorted(self._pending),
+            "errors": {key: value.snapshot() for key, value in self._errors.items()},
+        }
 
 
 class Storage:
