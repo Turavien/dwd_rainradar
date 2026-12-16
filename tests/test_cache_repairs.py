@@ -221,3 +221,15 @@ async def test_repair_validates_concurrent_revision(repair, valid):
         assert series._unreadable == {START: set(CELLS)}
     storage.async_store_file.assert_awaited_once_with(candidate, overwrite=False)
     assert decoder.async_decode_cells.await_args_list == [call(candidate, CELLS), call(winner, CELLS)]
+
+
+async def test_recheck_skips_cleared_marker(repair):
+    """A queued live correction may clear a marker while recheck waits for the lock."""
+    series, storage, _ = repair
+    series._unreadable[START] = set(CELLS)
+    async with series._interval_lock:
+        task = asyncio.create_task(series.recheck_unreadable())
+        await asyncio.sleep(0)
+        series._unreadable.clear()
+    assert await task is False
+    storage.async_read_product.assert_not_awaited()

@@ -41,6 +41,10 @@ class History:
     def unreadable_count(self) -> int:
         return self._series.unreadable_count
 
+    async def recheck_unreadable(self) -> bool:
+        """Report restored access to previously unreadable RW data."""
+        return await self._series.recheck_unreadable()
+
     async def read_latest(
         self,
     ) -> FetchResult:

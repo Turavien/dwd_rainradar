@@ -106,6 +106,23 @@ class Series:
             self._unreadable.setdefault(start, set()).update(grid_cells)
             raise
 
+    async def recheck_unreadable(self) -> bool:
+        """Recover local intervals before contacting DWD, without writing files."""
+        recovered = False
+        # Release the lock between files so live updates can proceed.
+        for start in tuple(self._unreadable):
+            async with self._interval_lock:
+                cells = self._unreadable.get(start)
+                if cells is None:
+                    continue
+                try:
+                    await self._read_cells(start, tuple(sorted(cells)))
+                except PRODUCT_FILE_ERRORS:
+                    continue
+                del self._unreadable[start]
+                recovered = True
+        return recovered
+
     async def read_latest(
         self,
     ) -> FetchResult:

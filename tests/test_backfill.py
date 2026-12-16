@@ -1,6 +1,7 @@
 """Test DWD Rain Radar historical backfill."""
 
 import asyncio
+import errno
 from datetime import (
     UTC,
     datetime,
@@ -9,6 +10,7 @@ from datetime import (
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+from aiohttp import ClientError, ClientResponseError
 import pytest
 
 from custom_components.dwd_rainradar.backfill import Backfill
@@ -83,6 +85,8 @@ def _backfill() -> tuple[
 
     fetcher = MagicMock()
     history = MagicMock()
+    history.recheck_unreadable = AsyncMock(return_value=False)
+    history.unreadable_count = 0
     decoder = MagicMock()
 
     fetcher.async_list_remote_products = AsyncMock()
@@ -388,3 +392,110 @@ async def test_backfill_accumulates_changes(outcomes):
     history.store.side_effect = outcomes
     assert await backfill.async_backfill(BASE_TIME) == (True, any(outcomes))
     assert history.store.await_count == 2
+
+
+@pytest.mark.parametrize("failure,limit", [
+    pytest.param(TimeoutError(), 3, id="timeout"),
+    pytest.param(ClientError("offline"), 3, id="connection"),
+    pytest.param(ClientResponseError(MagicMock(), (), status=503), 3, id="server"),
+    pytest.param(OSError(errno.ENOSPC, "full"), 1, id="full"),
+    pytest.param(PermissionError(errno.EACCES, "denied"), 1, id="denied"),
+])
+async def test_backfill_bounds_outage(failure, limit, caplog):
+    """Stop repeated failures, log one summary and allow the next run to succeed."""
+    backfill, fetcher, history, _ = _backfill()
+    products = [_remote(i) for i in range(1, 289)]
+    fetcher.async_list_remote_products.return_value = products
+    fetcher.async_download_remote.side_effect = _result
+    if limit == 1:
+        history.store.side_effect = failure
+    else:
+        fetcher.async_download_remote.side_effect = failure
+    assert await backfill.async_backfill(BASE_TIME) == (False, False)
+    assert fetcher.async_download_remote.await_count == limit, "unbounded RW requests"
+    records = [r for r in caplog.records if r.name.endswith(".backfill") and r.levelno >= 30]
+    assert len(records) == 1
+    assert str(limit) in records[0].getMessage()
+    history.prune.assert_awaited_once()
+    fetcher.async_list_remote_products.return_value = products[:1]
+    fetcher.async_download_remote.side_effect = _result
+    history.store.side_effect = None
+    assert await backfill.async_backfill(BASE_TIME) == (True, True)
+
+
+async def test_backfill_isolates_file_errors():
+    """A missing file, an invalid frame and a success each break a failure streak."""
+    backfill, fetcher, history, _ = _backfill()
+    items = [_remote(i) for i in range(1, 14)]
+    fetcher.async_list_remote_products.return_value = items
+    fetcher.async_download_remote.side_effect = [
+        TimeoutError(), TimeoutError(), ClientResponseError(MagicMock(), (), status=404),
+        TimeoutError(), TimeoutError(), ValueError("bad frame"),
+        TimeoutError(), TimeoutError(), _result(items[8]),
+        TimeoutError(), TimeoutError(), TimeoutError(), _result(items[12]),
+    ]
+    assert await backfill.async_backfill(BASE_TIME) == (False, True)
+    assert fetcher.async_download_remote.await_count == 12
+    history.store.assert_awaited_once_with(_result(items[8]), update_metadata=False)
+
+
+async def test_backfill_recovers_locally_offline():
+    """A temporary read error can resolve without a replacement download."""
+    _, fetcher, _, decoder = _backfill()
+    item = _remote(1)
+    storage = MagicMock()
+    storage.async_read_product = AsyncMock(side_effect=[OSError("temporary"), _result(item)])
+    decoder.async_decode_cells = AsyncMock(return_value={})
+    history = History(storage, decoder)
+    cells = ((1, 2), (3, 4))
+    with pytest.raises(OSError):
+        await history._series.read_interval_cells(TimeInterval(BASE_TIME, item.timestamp), cells)
+    fetcher.async_list_remote_products.side_effect = TimeoutError()
+    backfill = Backfill(fetcher, history, decoder)
+    outcome = await backfill.async_backfill(BASE_TIME)
+    assert outcome == (False, True), "local recovery lost during DWD outage"
+    assert history.unreadable_count == 0
+    decoder.async_decode_cells.assert_awaited_once_with(_result(item), cells)
+    fetcher.async_download_remote.assert_not_awaited()
+    storage.async_store_file.assert_not_called()
+    storage.async_store_product.assert_not_called()
+
+
+async def test_backfill_keeps_unresolved_marker():
+    """No matching remote product must not silence future local recovery."""
+    _, fetcher, _, decoder = _backfill()
+    item = _remote(1)
+    storage = MagicMock()
+    storage.async_read_product = AsyncMock(return_value=_result(item))
+    storage.async_list_intervals = AsyncMock(return_value=[(BASE_TIME, item.timestamp)])
+    storage.async_delete_old_files = AsyncMock()
+    decoder.async_decode_cells = AsyncMock(side_effect=ValueError("damaged"))
+    history = History(storage, decoder)
+    history._series._unreadable[BASE_TIME] = {(2, 4)}
+    fetcher.async_list_remote_products.return_value = []
+    backfill = Backfill(fetcher, history, decoder)
+    assert await backfill.async_backfill(BASE_TIME) == (False, False)
+    assert history.unreadable_count == 1
+    decoder.async_decode_cells.assert_awaited_once()
+    storage.async_store_file.assert_not_called()
+    fetcher.async_download_remote.assert_not_awaited()
+
+
+async def test_backfill_honors_cancellation():
+    backfill, fetcher, history, _ = _backfill()
+    fetcher.async_list_remote_products.return_value = [_remote(1)]
+    fetcher.async_download_remote.side_effect = asyncio.CancelledError
+    with pytest.raises(asyncio.CancelledError):
+        await backfill.async_backfill(BASE_TIME)
+    history.prune.assert_not_awaited()
+
+
+async def test_backfill_skips_bad_hdf5_files():
+    """Several native decode errors must not block a later valid frame."""
+    backfill, fetcher, history, decoder = _backfill()
+    items = [_remote(i) for i in range(1, 5)]
+    fetcher.async_list_remote_products.return_value = items
+    fetcher.async_download_remote.side_effect = _result
+    decoder.async_decode.side_effect = [OSError("bad HDF5") for _ in range(3)] + [None]
+    assert await backfill.async_backfill(BASE_TIME) == (False, True)
+    history.store.assert_awaited_once_with(_result(items[-1]), update_metadata=False)

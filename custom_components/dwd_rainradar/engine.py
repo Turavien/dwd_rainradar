@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from time import monotonic
 
 from collections import defaultdict
 from collections.abc import Callable
@@ -40,6 +41,7 @@ from .storage import Storage
 
 
 _LOGGER = logging.getLogger(__name__)
+_BACKFILL_RETRY_SECONDS = 300
 _PRODUCT_ERRORS = (ClientError, *PRODUCT_FILE_ERRORS)
 
 
@@ -121,6 +123,7 @@ class Engine:
         ] = set()
 
         self._backfill_anchor: datetime | None = None
+        self._backfill_retry_at = 0.0
 
         self._backfill_tasks: set[
             asyncio.Task[None]
@@ -312,6 +315,8 @@ class Engine:
 
         cached_state = self._state_cache.get(grid_cell)
         if cached_state is not None:
+            if cached_state.rw:
+                self._schedule_backfill(cached_state.rw[-1].valid_until)
             return cached_state.with_reference_time(datetime.now(UTC))
 
         # A later publication may have invalidated the cache. Earlier unchanged
@@ -340,7 +345,6 @@ class Engine:
         """Anchor history and rolling totals to the current RW snapshot."""
         grid_cells = tuple(sorted(rw))
         latest = rw[grid_cells[0]].values[-1]
-        needs_backfill = self._backfill_anchor != latest.valid_until
         anchor = latest.valid_from
         if self._rolling_cache_anchor != anchor or self._rolling_cache_grid_cells != grid_cells:
             with self._metrics.measure("rw.rolling"):
@@ -349,12 +353,18 @@ class Engine:
                 )
             self._rolling_cache_anchor = anchor
             self._rolling_cache_grid_cells = grid_cells
-            needs_backfill = needs_backfill or bool(self._history.unreadable_count)
+            if self._history.unreadable_count:
+                self._backfill_anchor = None
 
-        if needs_backfill:
-            since = latest.valid_until - RW.retention + RW.interval / 2
-            if self._start_backfill(since):
-                self._backfill_anchor = latest.valid_until
+        self._schedule_backfill(latest.valid_until)
+
+    def _schedule_backfill(self, end: datetime) -> None:
+        """Retry on regular updates, including cache hits, without a timer task."""
+        if self._backfill_anchor == end or monotonic() < self._backfill_retry_at:
+            return
+        since = end - RW.retention + RW.interval / 2
+        if self._start_backfill(since):
+            self._backfill_anchor = end
 
     async def _async_product_cells(
         self, product: Product, result: FetchResult | None, cells: tuple[tuple[int, int], ...],
@@ -460,6 +470,7 @@ class Engine:
 
         if not completed:
             self._backfill_anchor = None
+            self._backfill_retry_at = monotonic() + _BACKFILL_RETRY_SECONDS
 
         if not changed:
             return

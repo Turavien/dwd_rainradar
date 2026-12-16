@@ -1498,3 +1498,32 @@ async def test_rolling_update_retries_backfill_when_already_running(hass: HomeAs
         start_backfill.assert_called_once_with(end - RW.retention + RW.interval / 2)
         assert engine._backfill_anchor == end
         engine._history.rolling_summaries_cells.assert_awaited_once()
+
+
+async def test_cached_rw_retries_incomplete_backfill(hass):
+    """Retries use the ordinary refresh cadence and share one run across locations."""
+    engine = Engine(hass)
+    start = datetime(2026, 8, 29, 10, tzinfo=UTC)
+    end = start + RW.interval
+    since = end - RW.retention + RW.interval / 2
+    rw = DecodedProduct(RW, ProductMetadata(), (ParsedValue(end, start, end, 1.0),))
+    cached = State({RW.key: rw}, {})
+    engine._state_cache = {GRID_CELL: cached, OTHER_GRID_CELL: cached}
+    engine._backfill_anchor = end
+    engine._backfill.async_backfill = AsyncMock(return_value=(False, False))
+    engine._async_fetch_latest_product = AsyncMock(return_value=None)
+    engine._async_refresh_product = AsyncMock()
+    engine._start_backfill = MagicMock(return_value=True)
+    with patch("custom_components.dwd_rainradar.engine.monotonic", create=True) as clock:
+        clock.return_value = 40.0
+        await engine._async_backfill(since)
+        clock.return_value = 339.9
+        await engine.async_update(GRID_CELL)
+        engine._start_backfill.assert_not_called()
+        clock.return_value = 340.0
+        await engine.async_update(OTHER_GRID_CELL)
+        await engine.async_update(GRID_CELL)
+    assert engine._start_backfill.call_count == 1, "cached RW failed to retry"
+    engine._start_backfill.assert_called_once_with(since)
+    assert engine._backfill_anchor == end
+    engine._async_refresh_product.assert_not_awaited()
