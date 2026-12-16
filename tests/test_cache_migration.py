@@ -80,6 +80,44 @@ class TestArchiveMigration:
         assert (self.source / "metadata.json").read_bytes() == b"aaa"
         assert (self.target / "metadata.json").read_bytes() == b"bbb"
 
+    @pytest.mark.parametrize("phase", ["preflight", "merge"])
+    def test_nested_metadata_conflict_path(self, phase):
+        relative = "rw/history/metadata.json"
+        old = self.source / relative
+        new = self.target / relative
+        for path in (old, new):
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"old")
+        merge = migration._merge
+
+        def change_after_check(source, target):
+            new.write_bytes(b"new")
+            with patch.object(migration, "_merge", new=merge):
+                merge(source, target)
+
+        if phase == "preflight":
+            new.write_bytes(b"new")
+        with (
+            patch.object(migration, "_merge", new=change_after_check if phase == "merge" else merge),
+            pytest.raises(migration.ArchiveConflictError) as raised,
+        ):
+            self.migrate()
+        assert old.read_bytes() == b"old"
+        assert new.read_bytes() == b"new"
+        assert str(raised.value) == f"Archive files differ: {relative}", "missing nested conflict path"
+
+    def test_nested_type_conflict_path(self):
+        relative = "rs/metadata.json"
+        old, new = self.source / relative, self.target / relative
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"source")
+        new.mkdir(parents=True)
+        with pytest.raises(migration.ArchiveConflictError) as raised:
+            self.migrate()
+        assert old.read_bytes() == b"source"
+        assert new.is_dir()
+        assert str(raised.value) == f"Archive entry type conflict: {relative}", "missing nested conflict path"
+
     def test_type_conflict(self):
         self.source.mkdir()
         self.target.mkdir(parents=True)

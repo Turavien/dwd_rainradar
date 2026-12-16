@@ -375,6 +375,33 @@ async def test_migration_error_is_retryable(hass: HomeAssistant, tmp_path: Path)
         assert ir.async_get(hass).async_get_issue(DOMAIN, "archive_migration_conflict") is None
 
 
+@pytest.mark.parametrize("conflict", ["rs", "rw"])
+async def test_nested_archive_repair_path(hass: HomeAssistant, tmp_path: Path, conflict: str) -> None:
+    """Identify the conflicting product in both HA diagnostics, preserving both trees."""
+    hass.config.config_dir = str(tmp_path)
+    files = {}
+    for product in ("rs", "rw"):
+        for root in (tmp_path, tmp_path / ".cache"):
+            path = root / DOMAIN / product / "metadata.json"
+            path.parent.mkdir(parents=True)
+            files[path] = b"new" if product == conflict and root != tmp_path else b"old"
+            path.write_bytes(files[path])
+    with (
+        patch("custom_components.dwd_rainradar.async_remove_disabled_entities", new_callable=AsyncMock),
+        patch("custom_components.dwd_rainradar.Engine") as engine,
+        pytest.raises(ConfigEntryNotReady) as raised,
+    ):
+        await async_setup_entry(hass, MagicMock())
+    engine.assert_not_called()
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "archive_migration_conflict")
+    assert issue.severity == ir.IssueSeverity.ERROR
+    assert raised.value.translation_key == "archive_migration_failed"
+    assert all(path.read_bytes() == data for path, data in files.items())
+    reason = f"Archive files differ: {conflict}/metadata.json"
+    assert issue.translation_placeholders["reason"] == reason, "missing nested conflict path"
+    assert raised.value.translation_placeholders["reason"] == reason
+
+
 async def test_temporary_migration_error_has_no_repair(hass):
     def unavailable(config_dir):
         raise OSError("I/O error")
