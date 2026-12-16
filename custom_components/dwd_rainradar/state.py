@@ -10,11 +10,15 @@ from datetime import (
 )
 from math import ceil
 
+from .const import (
+    SENSOR_GROUP_CURRENT, SENSOR_GROUP_EVENT, SENSOR_GROUP_FORECAST,
+    SENSOR_GROUP_HISTORY, SENSOR_GROUP_ROLLING,
+)
 from .models import (
     DecodedProduct,
     ParsedValue,
 )
-from .products import HYMEC, HYMEC_UNDETECT, NO_TYPE_DETECTED, PRECIPITATION_TYPES, RUN_CLOCK_TOLERANCE, RV, Product
+from .products import HYMEC, HYMEC_UNDETECT, NO_TYPE_DETECTED, PRECIPITATION_TYPES, RUN_CLOCK_TOLERANCE, RS, RV, RW, Product
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +94,25 @@ class State:
             <= latest_timestamp
             + product.freshness_window
         )
+
+    def has_initial_radar(self, groups: frozenset[str]) -> bool:
+        """Check this entry's outputs, independent of other entries sharing the cell."""
+        if SENSOR_GROUP_FORECAST in groups and self.is_product_fresh(RS) and self.precipitation_next_1h is not None:
+            return True
+        # A current RW measurement anchors the backfill even before a window is complete.
+        if groups.intersection((SENSOR_GROUP_HISTORY, SENSOR_GROUP_ROLLING)) and self.is_product_fresh(RW):
+            if self.precipitation_last_1h is not None:
+                return True
+        if not self.is_product_fresh(RV):
+            return False
+        if SENSOR_GROUP_CURRENT in groups and any(value is not None for value in (
+            self.intensity_now, self.intensity_in_5min, self.intensity_in_10min,
+            self.intensity_in_15min, self.maximum_precipitation_intensity,
+        )):
+            return True
+        return SENSOR_GROUP_EVENT in groups and any(value is not None for value in (
+            self.precipitation_active, self.precipitation_start, self.precipitation_outlook,
+        ))
 
     def _values(
         self,

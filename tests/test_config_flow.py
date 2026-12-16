@@ -539,3 +539,31 @@ async def test_missing_selector_translation_uses_group_key(hass, monkeypatch):
     labels = {item["value"]: item["label"] for item in options}
     assert labels["current"] == "Intensitäten"
     assert labels[SENSOR_GROUP_TYPE] == SENSOR_GROUP_TYPE
+
+
+async def test_user_offline_choice(hass, mock_setup_entry, mock_dwd_connection):
+    """Only a failed probe offers the one-time choice to continue."""
+    mock_dwd_connection.side_effect = TimeoutError
+    flow = hass.config_entries.flow
+    result = await flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert "continue_offline" not in result["data_schema"].schema
+    result = await flow.async_configure(result["flow_id"], user_input=USER_INPUT)
+    assert result["errors"] == {"base": "cannot_connect"}
+    schema = result["data_schema"]
+    assert "continue_offline" in schema.schema, "offline choice missing"
+    assert schema(USER_INPUT)["continue_offline"] is False
+    result = await flow.async_configure(
+        result["flow_id"], user_input={**USER_INPUT, "continue_offline": True},
+    )
+    assert result["step_id"] == "sensor_groups"
+    result = await flow.async_configure(
+        result["flow_id"], user_input={CONF_SENSOR_GROUPS: [SENSOR_GROUP_CURRENT]},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == ENTRY_DATA
+    assert result["options"] == {CONF_SENSOR_GROUPS: [SENSOR_GROUP_CURRENT]}
+    mock_dwd_connection.assert_awaited_once()
+    await hass.async_block_till_done()
+    mock_setup_entry.assert_awaited_once()
+    with patch("custom_components.dwd_rainradar.async_unload_entry", return_value=True):
+        assert await hass.config_entries.async_unload(result["result"].entry_id)

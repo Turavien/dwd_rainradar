@@ -7,7 +7,8 @@
         "description": "حدّد الموقع واسمه.",
         "data": {
           "name": "الاسم",
-          "coordinates": "الإحداثيات"
+          "coordinates": "الإحداثيات",
+          "continue_offline": "متابعة الإعداد دون اتصال"
         },
         "data_description": {
           "name": "الاسم الذي يظهر به الموقع في Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "تعذّر نقل أرشيف الرادار: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "لا تتوفر بيانات رادار حديثة للمجموعات المحددة. سيعيد Home Assistant المحاولة تلقائيًا."
     }
   },
   "entity": {

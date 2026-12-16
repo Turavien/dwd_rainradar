@@ -7,15 +7,17 @@
 from __future__ import annotations
 import logging
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from .runtime import RadarConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
 )
 
-from .const import SENSOR_GROUP_ROLLING, SENSOR_GROUP_TYPE
+from .const import DOMAIN, SENSOR_GROUP_ROLLING, SENSOR_GROUP_TYPE
+from .products import HYMEC
 from .entity_groups import enabled_sensor_groups, radar_demand
 from .engine import Engine
 from .state import State
@@ -62,6 +64,9 @@ class UpdateCoordinator(
         )
 
         groups = enabled_sensor_groups(entry)
+        self._groups = frozenset(groups)
+        self._starting = False
+        self._refresh_pending = False
         self._demand = radar_demand(groups)
         self._include_hymec = SENSOR_GROUP_TYPE in groups
         if self._include_hymec:
@@ -71,11 +76,37 @@ class UpdateCoordinator(
         if SENSOR_GROUP_ROLLING in self._demand:
             self._engine.register_update_callback(self._handle_background_update)
 
+    async def async_initial_refresh(self) -> None:
+        """Require one usable source before forwarding this entry to platforms."""
+        self._starting = True
+        try:
+            await self.async_config_entry_first_refresh()
+            if self._demand and not self.data.has_initial_radar(self._groups):
+                if self._include_hymec and not self._has_analysis():
+                    analysis = await self._engine.hymec.async_wait_current(self._grid_cell)
+                    if analysis is not None:
+                        self.data = self.data.with_product(analysis).with_reference_time(datetime.now(UTC))
+                if not (self._include_hymec and self._has_analysis()):
+                    raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="radar_unavailable")
+        finally:
+            self._starting = False
+        if self._refresh_pending:
+            self._refresh_pending = False
+            self._handle_background_update()
+
+    def _has_analysis(self) -> bool:
+        """A usable analysis needs a fresh, classified pixel."""
+        return self.data.is_product_fresh(HYMEC) and self.data.precipitation_type is not None
+
     def _handle_background_update(
         self,
     ) -> None:
         """Request an update after background data changed."""
 
+        # Avoid launching a refresh on an entry that may still fail setup.
+        if self._starting:
+            self._refresh_pending = True
+            return
         self.config_entry.async_create_task(
             self.hass,
             self.async_request_refresh(),

@@ -97,7 +97,7 @@ async def async_setup_entry(
     )
 
     try:
-        await coordinator.async_config_entry_first_refresh()
+        await coordinator.async_initial_refresh()
         entry.runtime_data = MyData(coordinator)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except BaseException:

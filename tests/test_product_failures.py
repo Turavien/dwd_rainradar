@@ -11,6 +11,7 @@ from aiohttp import ClientResponseError
 import h5py
 import numpy as np
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -729,3 +730,109 @@ async def test_product_demand_options_reload(hass, radar):
         assert (await storage.async_read_latest_product(RS)).data == original.data
     finally:
         assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+def _startup_entry(hass, groups, title="Radar"):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title=title, version=1, minor_version=7,
+        data={"grid_cell": CELL}, options={"sensor_groups": groups},
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.mark.parametrize("case", ["offline", "type", "stale", "missing", "corrupt"])
+async def test_setup_retry_and_recovery(hass, radar, case):
+    """An empty initial snapshot must not turn into a loaded config entry."""
+    failures, _, frames, stamp = radar
+    groups = ["forecast"]
+    original = frames[RS]
+    if case == "offline":
+        groups = DEFAULT_SENSOR_GROUPS
+        failures.update((*PRODUCTS, HYMEC))
+    elif case == "type":
+        groups = ["precipitation_type"]
+        failures.add(HYMEC)
+    elif case == "stale":
+        frames[RS] = _frame(RS, stamp - timedelta(minutes=30))
+    elif case == "missing":
+        frames[RS] = _frame(RS, stamp - timedelta(minutes=5), values=(255, 7))
+    else:
+        frames[RS] = b"broken"
+    entry = _startup_entry(hass, groups)
+    try:
+        await hass.config_entries.async_setup(entry.entry_id)
+        assert entry.state is ConfigEntryState.SETUP_RETRY, "empty setup accepted"
+        assert "engine" not in hass.data.get(DOMAIN, {})
+        failures.clear()
+        frames[RS] = original
+        await hass.config_entries.async_reload(entry.entry_id)
+        assert entry.state is ConfigEntryState.LOADED
+        state = entry.runtime_data.coordinator.data
+        if case == "type":
+            assert state.precipitation_type == "rain"
+        else:
+            assert state.precipitation_next_1h == 3
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_setup_same_cell_other_demand(hass, radar):
+    """A working RV entry cannot satisfy a second entry that needs only RS."""
+    failures, _, _, _ = radar
+    failures.add(RS)
+    current = _startup_entry(hass, ["current"])
+    assert await hass.config_entries.async_setup(current.entry_id)
+    # Register only after the first setup, which can load all existing entries.
+    forecast = _startup_entry(hass, ["forecast"], "Forecast")
+    try:
+        assert forecast.state is ConfigEntryState.NOT_LOADED
+        engine = current.runtime_data.coordinator._engine
+        await hass.config_entries.async_setup(forecast.entry_id)
+        assert forecast.state is ConfigEntryState.SETUP_RETRY, "foreign product accepted"
+        assert current.state is ConfigEntryState.LOADED
+        assert hass.data[DOMAIN]["engine"] is engine
+        assert current.runtime_data.coordinator.data.intensity_now == 36
+    finally:
+        await hass.config_entries.async_unload(forecast.entry_id)
+        await hass.config_entries.async_unload(current.entry_id)
+
+
+async def test_setup_cached_dry_forecast(hass, radar):
+    failures, requests, frames, stamp = radar
+    frames[RS] = _frame(RS, stamp, values=(0, 7))
+    first = Engine(hass)
+    first.register_grid_cell(CELL, frozenset({RS.key}))
+    try:
+        await first.async_update(CELL)
+    finally:
+        await first.async_shutdown()
+    failures.add(RS)
+    entry = _startup_entry(hass, ["forecast"])
+    try:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        assert entry.runtime_data.coordinator.data.precipitation_next_1h == 0
+        assert requests[RS] >= 1
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("groups", [[], ["rolling"], ["event"], ["precipitation_type"]])
+async def test_setup_selected_groups(hass, radar, groups):
+    _, requests, frames, stamp = radar
+    frames[RV] = _frame(RV, stamp, values=(0, 7))
+    entry = _startup_entry(hass, groups)
+    try:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        state = entry.runtime_data.coordinator.data
+        if not groups:
+            assert not requests
+        elif groups == ["rolling"]:
+            assert state.precipitation_last_1h == 3
+        elif groups == ["event"]:
+            assert state.precipitation_active is False
+        else:
+            assert state.precipitation_type == "rain"
+            assert requests[HYMEC] == 1
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)

@@ -7,7 +7,8 @@
         "description": "Définissez l’emplacement et son nom.",
         "data": {
           "name": "Nom",
-          "coordinates": "Coordonnées"
+          "coordinates": "Coordonnées",
+          "continue_offline": "Poursuivre la configuration hors ligne"
         },
         "data_description": {
           "name": "Nom affiché pour cet emplacement dans Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Impossible de migrer les archives radar : {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Aucune donnée radar récente n’est disponible pour les groupes sélectionnés. Home Assistant réessaiera automatiquement."
     }
   },
   "entity": {

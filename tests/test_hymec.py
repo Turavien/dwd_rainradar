@@ -17,8 +17,8 @@ from custom_components.dwd_rainradar.coordinator import UpdateCoordinator
 from custom_components.dwd_rainradar.decoder import Decoder
 from custom_components.dwd_rainradar.fetcher import Fetcher
 from custom_components.dwd_rainradar.hymec import Hymec
-from custom_components.dwd_rainradar.models import FetchResult, ProductMetadata
-from custom_components.dwd_rainradar.products import HYMEC, NO_TYPE_DETECTED, PRECIPITATION_TYPES
+from custom_components.dwd_rainradar.models import DecodedProduct, FetchResult, ParsedValue, ProductMetadata
+from custom_components.dwd_rainradar.products import HYMEC, NO_TYPE_DETECTED, PRECIPITATION_TYPES, RV
 from custom_components.dwd_rainradar.sensor import DwdRainRadarSensor, TYPE_SENSORS
 from custom_components.dwd_rainradar.state import State
 from custom_components.dwd_rainradar.storage import Storage
@@ -194,7 +194,9 @@ async def test_registered_sensor_opt_in_and_reload(hass, tmp_path, code, expecte
                             data={"grid_cell": cell}, options={CONF_SENSOR_GROUPS: original_groups})
     entry.add_to_hass(hass)
     now = datetime.now(UTC)
-    state = State({}, {}, now)
+    # The initial selection excludes HymecNG and needs a usable radar source.
+    dry = ParsedValue(now, now, now + RV.interval, 0.0)
+    state = State({RV.key: DecodedProduct(RV, ProductMetadata(), (dry,))}, {}, now)
     registry = er.async_get(hass)
     with (
         patch.object(Engine, "async_update", new_callable=AsyncMock, return_value=state),
@@ -358,3 +360,63 @@ async def test_hymec_repair_preserves_valid_cells(hass, tmp_path, failure):
         b.assert_called_once()
     finally:
         await service.shutdown()
+
+
+async def test_start_analysis_waiter_cancellation(hass):
+    """Cancelling one entry must not interrupt a shared analysis."""
+    service = Hymec(hass, AsyncMock(), Decoder(hass), Storage(hass))
+    assert await service.async_wait_current(CELLS[0]) is None
+    gate = asyncio.Event()
+    service._task = asyncio.create_task(gate.wait())
+    waiter = asyncio.create_task(service.async_wait_current(CELLS[0]))
+    try:
+        await asyncio.sleep(0)
+        waiter.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiter
+        assert not service._task.done()
+    finally:
+        await service.shutdown()
+
+
+@pytest.mark.parametrize("cached", [False, True])
+async def test_start_analysis_callback(hass, cached):
+    """Queue just one background refresh, even during the first refresh."""
+    now = datetime.now(UTC)
+    cell = CELLS[3]
+    entry = MagicMock()
+    entry.data = {"grid_cell": cell}
+    entry.options = {"sensor_groups": ["precipitation_type"]}
+    engine = MagicMock()
+    product = Decoder(hass).decode_cells(analysis(timestamp=now), (cell,))[cell]
+    engine.hymec.async_wait_current = AsyncMock(return_value=product)
+    coordinator = UpdateCoordinator(hass, entry, engine)
+    coordinator.async_request_refresh = AsyncMock()
+
+    async def initial():
+        state = State({}, {}, now)
+        coordinator.data = state.with_product(product) if cached else state
+        coordinator._handle_background_update()
+        coordinator._handle_background_update()
+        entry.async_create_task.assert_not_called()
+
+    coordinator.async_config_entry_first_refresh = AsyncMock(side_effect=initial)
+    await coordinator.async_initial_refresh()
+    entry.async_create_task.assert_called_once()
+    await entry.async_create_task.call_args.args[1]
+    coordinator.async_request_refresh.assert_awaited_once()
+    assert coordinator.data.precipitation_type == "rain"
+    assert engine.hymec.async_wait_current.await_count == int(not cached)
+    coordinator.unregister_engine()
+
+
+def test_start_missing_pixel():
+    """Fresh file timestamps alone say nothing about the selected pixel."""
+    from custom_components.dwd_rainradar.products import RW
+
+    products = {}
+    for product in (RW, RV):
+        missing = ParsedValue(NOW, NOW, NOW + product.interval, None)
+        products[product.key] = DecodedProduct(product, ProductMetadata(), (missing,))
+    state = State(products, {}, NOW)
+    assert not state.has_initial_radar(frozenset({"history", "current", "event"}))

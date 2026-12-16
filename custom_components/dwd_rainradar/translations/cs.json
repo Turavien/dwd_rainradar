@@ -7,7 +7,8 @@
         "description": "Zadejte místo a jeho název.",
         "data": {
           "name": "Název",
-          "coordinates": "Souřadnice"
+          "coordinates": "Souřadnice",
+          "continue_offline": "Pokračovat v nastavení offline"
         },
         "data_description": {
           "name": "Název, pod kterým se místo zobrazuje v Home Assistantu.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Radarový archiv se nepodařilo přesunout: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Pro vybrané skupiny nejsou dostupná aktuální radarová data. Home Assistant akci automaticky zopakuje."
     }
   },
   "entity": {

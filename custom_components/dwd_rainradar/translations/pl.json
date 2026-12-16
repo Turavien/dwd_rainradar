@@ -7,7 +7,8 @@
         "description": "Podaj lokalizację i jej nazwę.",
         "data": {
           "name": "Nazwa",
-          "coordinates": "Współrzędne"
+          "coordinates": "Współrzędne",
+          "continue_offline": "Kontynuuj konfigurację offline"
         },
         "data_description": {
           "name": "Nazwa, pod którą lokalizacja jest wyświetlana w Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Nie udało się przenieść archiwum radarowego: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Brak aktualnych danych radarowych dla wybranych grup. Home Assistant automatycznie ponowi próbę."
     }
   },
   "entity": {

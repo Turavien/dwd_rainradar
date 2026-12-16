@@ -7,7 +7,8 @@
         "description": "Indica la ubicación y su nombre.",
         "data": {
           "name": "Nombre",
-          "coordinates": "Coordenadas"
+          "coordinates": "Coordenadas",
+          "continue_offline": "Continuar la configuración sin conexión"
         },
         "data_description": {
           "name": "Nombre con el que aparece esta ubicación en Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "No se han podido migrar los datos radar: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "No hay datos de radar actuales para los grupos seleccionados. Home Assistant volverá a intentarlo automáticamente."
     }
   },
   "entity": {

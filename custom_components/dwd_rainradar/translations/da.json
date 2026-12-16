@@ -7,7 +7,8 @@
         "description": "Angiv lokaliteten og dens navn.",
         "data": {
           "name": "Navn",
-          "coordinates": "Koordinater"
+          "coordinates": "Koordinater",
+          "continue_offline": "Fortsæt opsætningen offline"
         },
         "data_description": {
           "name": "Navnet, som lokaliteten vises med i Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Radararkivet kunne ikke flyttes: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Der er ingen aktuelle radardata for de valgte grupper. Home Assistant prøver automatisk igen."
     }
   },
   "entity": {

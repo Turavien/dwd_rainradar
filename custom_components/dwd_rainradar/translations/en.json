@@ -7,7 +7,8 @@
         "description": "Configure location and name",
         "data": {
           "name": "Name",
-          "coordinates": "Coordinates"
+          "coordinates": "Coordinates",
+          "continue_offline": "Continue setup offline"
         },
         "data_description": {
           "name": "Name used to display this location in Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Could not migrate the radar archive: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "No current radar data is available for the selected groups. Home Assistant will retry automatically."
     }
   },
   "entity": {

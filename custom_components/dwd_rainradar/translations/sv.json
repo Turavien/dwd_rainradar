@@ -7,7 +7,8 @@
         "description": "Ange platsen och dess namn.",
         "data": {
           "name": "Namn",
-          "coordinates": "Koordinater"
+          "coordinates": "Koordinater",
+          "continue_offline": "Fortsätt konfigurera offline"
         },
         "data_description": {
           "name": "Namnet som platsen visas med i Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Det gick inte att flytta radararkivet: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Det finns inga aktuella radardata för de valda grupperna. Home Assistant försöker igen automatiskt."
     }
   },
   "entity": {

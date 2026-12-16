@@ -37,6 +37,7 @@ from .fetcher import Fetcher
 from .radar import get_dwd_grid_cell
 
 _LOGGER = logging.getLogger(__name__)
+_CONTINUE_OFFLINE = "continue_offline"
 
 
 async def _sensor_group_selector(
@@ -167,6 +168,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         super().__init__()
 
         self._entry_data: dict[str, Any] = {}
+        self._offer_offline = False
 
     async def async_step_user(
         self,
@@ -186,9 +188,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
                 self._async_abort_entries_match(_coordinates(data))
 
-                connection_error = await _async_check_connection(
-                    self.hass,
-                )
+                # This transient choice must never become part of a config entry.
+                offline = data.pop(_CONTINUE_OFFLINE, False)
+                connection_error = None
+                if not (self._offer_offline and offline):
+                    connection_error = await _async_check_connection(self.hass)
 
                 if connection_error is None:
 
@@ -196,11 +200,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
                     return await self.async_step_sensor_groups()
 
+                self._offer_offline = connection_error == "cannot_connect"
                 errors["base"] = connection_error
 
         return self.async_show_form(
             step_id="user",
-            data_schema=self.get_schema_user_step(),
+            data_schema=self.add_suggested_values_to_schema(self.get_schema_user_step(), user_input or {}),
             errors=errors,
         )
 
@@ -338,7 +343,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def get_schema_user_step(self) -> vol.Schema:
         """Return the schema for the user step."""
 
-        schema = {
+        schema: dict[object, object] = {
             vol.Required(
                 CONF_NAME,
                 default=self.hass.config.location_name
@@ -361,6 +366,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ),
          }
 
+        if self._offer_offline:
+            schema[vol.Optional(_CONTINUE_OFFLINE, default=False)] = bool
         return vol.Schema(schema)
 
 

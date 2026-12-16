@@ -62,6 +62,13 @@ class Hymec:
             )
         return self._values.get(cell)
 
+    async def async_wait_current(self, cell: Cell) -> DecodedProduct | None:
+        """Join the existing analysis without cancelling work shared with other entries."""
+        task = self._task
+        if task is not None and not task.done():
+            await asyncio.shield(task)
+        return self._values.get(cell)
+
     async def _update(self) -> None:
         try:
             await self._cleanup.retry_due()

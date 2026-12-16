@@ -7,7 +7,8 @@
         "description": "Odredite lokaciju i njezin naziv.",
         "data": {
           "name": "Naziv",
-          "coordinates": "Koordinate"
+          "coordinates": "Koordinate",
+          "continue_offline": "Nastavi postavljanje izvan mreže"
         },
         "data_description": {
           "name": "Naziv pod kojim se lokacija prikazuje u sustavu Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Radarsku arhivu nije moguće premjestiti: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Za odabrane grupe nema aktualnih radarskih podataka. Home Assistant automatski će pokušati ponovno."
     }
   },
   "entity": {

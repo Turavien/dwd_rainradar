@@ -7,7 +7,8 @@
         "description": "Stel de locatie en de naam in.",
         "data": {
           "name": "Naam",
-          "coordinates": "Coördinaten"
+          "coordinates": "Coördinaten",
+          "continue_offline": "Installatie offline voortzetten"
         },
         "data_description": {
           "name": "Naam waaronder de locatie in Home Assistant wordt weergegeven.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Het radararchief kon niet worden gemigreerd: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Er zijn geen actuele radargegevens beschikbaar voor de geselecteerde groepen. Home Assistant probeert het automatisch opnieuw."
     }
   },
   "entity": {

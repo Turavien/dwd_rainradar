@@ -7,7 +7,8 @@
         "description": "Add meg a helyet és a nevét.",
         "data": {
           "name": "Név",
-          "coordinates": "Koordináták"
+          "coordinates": "Koordináták",
+          "continue_offline": "Beállítás folytatása offline módban"
         },
         "data_description": {
           "name": "A hely ezen a néven jelenik meg a Home Assistantban.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Nem sikerült áthelyezni a radararchívumot: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "A kiválasztott csoportokhoz nem állnak rendelkezésre friss radaradatok. A Home Assistant automatikusan újrapróbálkozik."
     }
   },
   "entity": {
