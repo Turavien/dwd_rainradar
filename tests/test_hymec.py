@@ -15,6 +15,7 @@ from homeassistant.helpers.icon import async_get_icons
 
 from custom_components.dwd_rainradar.coordinator import UpdateCoordinator
 from custom_components.dwd_rainradar.decoder import Decoder
+from custom_components.dwd_rainradar.fetcher import Fetcher
 from custom_components.dwd_rainradar.hymec import Hymec
 from custom_components.dwd_rainradar.models import FetchResult, ProductMetadata
 from custom_components.dwd_rainradar.products import HYMEC, NO_TYPE_DETECTED, PRECIPITATION_TYPES
@@ -27,7 +28,7 @@ CODES = [*range(11), 254, 255, 42]
 CELLS = tuple((0, n) for n in range(len(CODES)))
 
 
-def analysis(codes=CODES, timestamp=NOW, quantity="CLASS", shape=(1200, 1100)):
+def analysis(codes=CODES, timestamp=NOW, quantity="CLASS", shape=(1200, 1100), *, dtype="uint8"):
     """Construct a real ODIM byte stream with the published categorical encoding."""
     buffer = BytesIO()
     with h5py.File(buffer, "w") as file:
@@ -44,7 +45,7 @@ def analysis(codes=CODES, timestamp=NOW, quantity="CLASS", shape=(1200, 1100)):
         group = file.create_group("dataset1")
         group.create_group("what").attrs.update(prodname=np.bytes_("HymecNG_top_view"), startdate=date, starttime=time, enddate=date, endtime=time)
         data = group.create_group("data1")
-        raster = data.create_dataset("data", shape, chunks=(1, 32), dtype="uint8")
+        raster = data.create_dataset("data", shape, chunks=(1, 32), dtype=dtype)
         raster[0, :len(codes)] = codes
         data.create_group("what").attrs.update(quantity=np.bytes_(quantity), nodata=255, undetect=254, gain=1, offset=0)
     return FetchResult(HYMEC, True, None, data=buffer.getvalue(), metadata=ProductMetadata(etag=str(codes)))
@@ -278,3 +279,82 @@ async def test_location_joining_during_executor_decode(hass, tmp_path):
     a.assert_called_once()
     b.assert_called_once()
     await service.shutdown()
+
+
+@pytest.mark.parametrize("delay", [0, 5], ids=["corrected", "newer"])
+async def test_hymec_recovers_unreadable_cell(hass, tmp_path, delay):
+    """A bad second pixel must not block a full refresh for both listeners."""
+    hass.config.config_dir = str(tmp_path)
+    fetcher = Fetcher(MagicMock())
+    storage = Storage(hass)
+    service = Hymec(hass, fetcher, Decoder(hass), storage)
+    a, b = MagicMock(), MagicMock()
+    service.subscribe(CELLS[0], a)
+    stamp = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=5)
+    old = analysis([3, float("nan")], stamp, dtype="f4")
+    old.metadata = ProductMetadata(etag='"old"')
+    fresh = analysis([7, 0], stamp + timedelta(minutes=delay))
+    fresh.metadata = ProductMetadata(etag='"fresh"')
+    fetcher._async_download = AsyncMock(return_value=fresh)
+    try:
+        await service._accept(old)
+        service.subscribe(CELLS[1], b)
+        await service._update()
+        assert fetcher._async_download.await_count == 1, "unreadable cell blocked download"
+        assert fetcher._async_download.await_args.kwargs["metadata"] is None
+        assert service._latest is fresh
+        assert service.current(CELLS[0]).values[0].value == 7
+        assert service.current(CELLS[1]).values[0].value == 0
+        assert a.call_count == 2
+        b.assert_called_once()
+        saved = await storage.async_read_latest_product(HYMEC)
+        assert saved.data == fresh.data and saved.metadata == fresh.metadata
+        assert not service.diagnostics(None)["update_failed"]
+    finally:
+        await service.shutdown()
+
+
+@pytest.mark.parametrize("failure", ["timeout", "damaged", "older"])
+async def test_hymec_repair_preserves_valid_cells(hass, tmp_path, failure):
+    """One failed repair retains usable data and respects the retry delay."""
+    hass.config.config_dir = str(tmp_path)
+    fetcher = AsyncMock()
+    storage = Storage(hass)
+    service = Hymec(hass, fetcher, Decoder(hass), storage)
+    a, b = MagicMock(), MagicMock()
+    service.subscribe(CELLS[0], a)
+    old = analysis([3, float("nan")], dtype="f4")
+    failed = {
+        "timeout": TimeoutError(),
+        "damaged": analysis([7, float("nan")], dtype="f4"),
+        "older": analysis([7, 7], NOW - timedelta(minutes=5)),
+    }[failure]
+    fresh = analysis([7, 3], NOW + timedelta(minutes=5))
+    fetcher.async_download.side_effect = [failed, fresh]
+    try:
+        await service._accept(old)
+        service.subscribe(CELLS[1], b)
+        service.current(CELLS[1])
+        task = service._task
+        await task
+        fetcher.async_download.assert_awaited_once_with(HYMEC, force=True)
+        assert service.diagnostics(None)["update_failed"]
+        assert service.current(CELLS[0]).values[0].value == 3
+        assert service.current(CELLS[1]) is None
+        assert service._task is task
+        assert service._latest is old
+        assert (await storage.async_read_latest_product(HYMEC)).data == old.data
+        a.assert_called_once()
+        b.assert_not_called()
+
+        service._next_check = 0
+        service.current(CELLS[1])
+        await service._task
+        assert fetcher.async_download.await_count == 2
+        assert service._latest is fresh
+        assert service.current(CELLS[1]).values[0].value == 3
+        assert not service.diagnostics(None)["update_failed"]
+        assert service.diagnostics(None)["update_errors"]["errors"] == 1
+        b.assert_called_once()
+    finally:
+        await service.shutdown()

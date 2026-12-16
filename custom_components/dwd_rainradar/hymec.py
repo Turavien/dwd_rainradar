@@ -70,11 +70,15 @@ class Hymec:
                     # A missing or damaged local analysis can be replaced remotely.
                     pass
 
-            await self._fill_missing_cells()
-            latest = self._latest
-            result = await self._fetcher.async_download(
-                HYMEC, latest.metadata if latest else None, latest.timestamp if latest else None,
-            )
+            if await self._fill_missing_cells(before_download=True):
+                latest = self._latest
+                result = await self._fetcher.async_download(
+                    HYMEC, latest.metadata if latest else None, latest.timestamp if latest else None,
+                )
+            else:
+                # A 304 cannot repair an unreadable cell. Keep the last usable
+                # values until a full replacement passes validation.
+                result = await self._fetcher.async_download(HYMEC, force=True)
             if result.downloaded:
                 await self._accept(result)
             await self._fill_missing_cells()
@@ -100,14 +104,20 @@ class Hymec:
                 self._values[cell] = values[cell]
                 callback()
 
-    async def _fill_missing_cells(self) -> None:
-        """Include subscribers that joined while a download or decode was in flight."""
+    async def _fill_missing_cells(self, *, before_download: bool = False) -> bool:
+        """Return False if a local decode failure needs the pending download."""
         while self._latest is not None:
             missing = set(self._listeners.values()) - self._values.keys()
             if not missing:
-                return
-            values = await self._decoder.async_decode_cells(self._latest, tuple(missing))
+                break
+            try:
+                values = await self._decoder.async_decode_cells(self._latest, tuple(missing))
+            except PRODUCT_FILE_ERRORS:
+                if before_download:
+                    return False
+                raise
             self._publish(values, replace=False)
+        return True
 
     async def _accept(self, result: FetchResult) -> None:
         cells = tuple(set(self._listeners.values()))
