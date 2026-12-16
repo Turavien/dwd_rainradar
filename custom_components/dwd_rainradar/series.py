@@ -91,14 +91,20 @@ class Series:
 
         # Keep the failure marker and a concurrent live correction in revision order.
         async with self._interval_lock:
-            try:
-                result = await self._storage.async_read_product(
-                    self._product, interval.valid_from, include_metadata=False,
-                )
-                return await self._decoder.async_decode_cells(result, grid_cells)
-            except PRODUCT_FILE_ERRORS:
-                self._unreadable.setdefault(interval.valid_from, set()).update(grid_cells)
-                raise
+            return await self._read_cells(interval.valid_from, grid_cells)
+
+    async def _read_cells(
+        self, start: datetime, grid_cells: tuple[tuple[int, int], ...],
+    ) -> dict[tuple[int, int], DecodedProduct]:
+        """Check the stored revision while holding the interval lock."""
+        try:
+            result = await self._storage.async_read_product(
+                self._product, start, include_metadata=False,
+            )
+            return await self._decoder.async_decode_cells(result, grid_cells)
+        except PRODUCT_FILE_ERRORS:
+            self._unreadable.setdefault(start, set()).update(grid_cells)
+            raise
 
     async def read_latest(
         self,
@@ -114,8 +120,8 @@ class Series:
         result: FetchResult,
         *,
         update_metadata: bool = True,
-    ) -> None:
-        """Store a downloaded product."""
+    ) -> bool:
+        """Report a published file or restored access to a marked interval."""
 
         async with self._interval_lock:
             try:
@@ -127,9 +133,16 @@ class Series:
                 if not update_metadata and start in self._unreadable:
                     await self._repair_interval(result, start)
                 else:
-                    await self._storage.async_store_product(result, update_metadata=update_metadata)
+                    published = await self._storage.async_store_product(
+                        result, update_metadata=update_metadata,
+                    )
+                    if not published:
+                        # Verify the winner at the same cell used by Backfill.
+                        await self._read_cells(start, ((0, 0),))
+                        return False
 
                 self._unreadable.pop(start, None)
+                return True
             finally:
                 self._invalidate()
 
@@ -160,7 +173,10 @@ class Series:
         # Other read errors propagate above. Keep the marker and never overwrite
         # on the basis of an ordinary I/O error or an unsafe file type.
         await self._decoder.async_decode_cells(result, cells)
-        await self._storage.async_store_file(result, overwrite=overwrite)
+        if await self._storage.async_store_file(result, overwrite=overwrite) is None:
+            # A different revision filled the gap. Check every affected cell
+            # before clearing the marker for this interval.
+            await self._read_cells(start, cells)
 
     async def prune(
         self,

@@ -175,8 +175,8 @@ class Storage:
         result: FetchResult,
         *,
         overwrite: bool = True,
-    ) -> Path:
-        """Store one original DWD file."""
+    ) -> Path | None:
+        """Return the published path, or None if an existing file won."""
 
         return await self._hass.async_add_executor_job(
             self._store_file,
@@ -251,22 +251,25 @@ class Storage:
         result: FetchResult,
         *,
         update_metadata: bool = True,
-    ) -> None:
-        """Store one downloaded product."""
+    ) -> bool:
+        """Return whether this call published the downloaded product."""
 
-        await self._hass.async_add_executor_job(
+        return await self._hass.async_add_executor_job(
             self._store_product, result, update_metadata,
         )
 
-    def _store_product(self, result: FetchResult, update_metadata: bool) -> None:
+    def _store_product(self, result: FetchResult, update_metadata: bool) -> bool:
         """Publish the file and its bound validators without interleaving writers."""
         # The nested atomic writes use the same reentrant lock. A historical
         # download must not overwrite an accepted live revision.
         with self._write_lock:
             path = self._store_file(result, overwrite=update_metadata)
+            if path is None:
+                return False
             if update_metadata:
                 assert result.data is not None
                 self._write_metadata(result.product.key, result.metadata, path, result.data)
+            return True
 
     def _ensure_product_directory(
         self,
@@ -448,8 +451,8 @@ class Storage:
         self,
         result: FetchResult,
         overwrite: bool = True,
-    ) -> Path:
-        """Store one original DWD file."""
+    ) -> Path | None:
+        """Return the published path, or None if an existing file won."""
 
         if (
             result.valid_from is None
@@ -477,7 +480,8 @@ class Storage:
         file_path = directory / filename
 
         try:
-            self._atomic_write(file_path, result.data, overwrite=overwrite)
+            if not self._atomic_write(file_path, result.data, overwrite=overwrite):
+                return None
         finally:
             # Publication may have succeeded before a directory fsync failed.
             self._invalidate_file_cache(result.product.key)
@@ -772,16 +776,23 @@ class Storage:
 
         self._atomic_write(metadata_path, content.encode("utf-8"))
 
-    def _atomic_write(self, path: Path, data: bytes, *, overwrite: bool = True) -> None:
-        """Publish one complete file, preserving an existing interval during backfill."""
+    @staticmethod
+    def _require_regular_target(directory: int, name: str) -> None:
+        """Reject unsafe destinations without opening or following them."""
+        info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError(f"Expected a regular DWD cache file: {name}")
+
+    def _atomic_write(self, path: Path, data: bytes, *, overwrite: bool = True) -> bool:
+        """Return False only when preserving an existing regular file."""
         with self._write_lock, self._open_directory(path.parent) as directory:
             if not overwrite:
                 try:
-                    os.stat(path.name, dir_fd=directory, follow_symlinks=False)
+                    self._require_regular_target(directory, path.name)
                 except FileNotFoundError:
                     pass
                 else:
-                    return
+                    return False
 
             temporary = f".dwd-{secrets.token_hex(16)}.tmp"
             fd = os.open(
@@ -805,8 +816,9 @@ class Storage:
                         os.link(temporary, path.name, src_dir_fd=directory,
                                 dst_dir_fd=directory, follow_symlinks=False)
                     except FileExistsError:
-                        # A newer writer may have published the interval meanwhile.
-                        pass
+                        # The name appeared after the initial check.
+                        self._require_regular_target(directory, path.name)
+                        return False
             finally:
                 os.close(fd)
                 try:
@@ -814,6 +826,7 @@ class Storage:
                 except FileNotFoundError:
                     pass
             os.fsync(directory)
+            return True
 
     def _unlink_cached_file(self, path: Path) -> None:
         """Remove an archive name without following directory or file links."""

@@ -53,10 +53,10 @@ class History:
         result: FetchResult,
         *,
         update_metadata: bool = True,
-    ) -> None:
-        """Store a downloaded product."""
+    ) -> bool:
+        """Report whether the available history changed."""
 
-        await self._series.store(
+        return await self._series.store(
             result,
             update_metadata=update_metadata,
         )

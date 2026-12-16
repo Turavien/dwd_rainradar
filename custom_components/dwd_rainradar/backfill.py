@@ -91,12 +91,8 @@ class Backfill:
                     (0, 0),
                 )
 
-                await self._history.store(
-                    result,
-                    update_metadata=False,
-                )
-
-                changed = True
+                if await self._history.store(result, update_metadata=False):
+                    changed = True
 
             except Exception:
 

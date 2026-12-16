@@ -57,7 +57,7 @@ async def test_transient_read_failure_preserves_recovered_live_revision(repair):
     storage.async_read_product.side_effect = [OSError("temporary I/O"), existing]
     with pytest.raises(OSError, match="temporary I/O"):
         await series.read_interval_cells(INTERVAL, CELLS)
-    await series.store(_result(b"historical"), update_metadata=False)
+    assert await series.store(_result(b"historical"), update_metadata=False) is True
     decoder.async_decode_cells.assert_awaited_once_with(existing, CELLS)
     storage.async_store_file.assert_not_awaited()
     storage.async_store_product.assert_not_awaited()
@@ -200,3 +200,24 @@ async def test_real_hdf5_repair_requires_affected_cells(tmp_path):
     assert (await storage.async_read_product(RW, interval.valid_from)).data == original
     assert series.unreadable_count == 0
     assert set(await series.read_interval_cells(interval, CELLS)) == set(CELLS)
+
+
+@pytest.mark.parametrize("valid", [False, True])
+async def test_repair_validates_concurrent_revision(repair, valid):
+    """A validated candidate cannot vouch for a different file that won the race."""
+    series, storage, decoder = repair
+    series._unreadable[START] = set(CELLS)
+    winner = _result(b"concurrent", False)
+    candidate = _result(b"historical")
+    storage.async_read_product.side_effect = [FileNotFoundError(), winner]
+    storage.async_store_file.return_value = None
+    decoder.async_decode_cells.side_effect = [{}, {} if valid else ValueError("bad winner")]
+    if valid:
+        assert await series.store(candidate, update_metadata=False) is True
+        assert series.unreadable_count == 0
+    else:
+        with pytest.raises(ValueError, match="bad winner"):
+            await series.store(candidate, update_metadata=False)
+        assert series._unreadable == {START: set(CELLS)}
+    storage.async_store_file.assert_awaited_once_with(candidate, overwrite=False)
+    assert decoder.async_decode_cells.await_args_list == [call(candidate, CELLS), call(winner, CELLS)]

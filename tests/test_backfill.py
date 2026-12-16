@@ -1,19 +1,25 @@
 """Test DWD Rain Radar historical backfill."""
 
+import asyncio
 from datetime import (
     UTC,
     datetime,
     timedelta,
 )
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from custom_components.dwd_rainradar.backfill import Backfill
+from custom_components.dwd_rainradar.history import History
 from custom_components.dwd_rainradar.models import (
     FetchResult,
     RemoteProduct,
     TimeInterval,
 )
 from custom_components.dwd_rainradar.products import RW
+from custom_components.dwd_rainradar.storage import Storage
 
 
 BASE_TIME = datetime(
@@ -86,7 +92,7 @@ def _backfill() -> tuple[
         return_value=[]
     )
 
-    history.store = AsyncMock()
+    history.store = AsyncMock(return_value=True)
     history.prune = AsyncMock()
 
     decoder.async_decode = AsyncMock()
@@ -314,6 +320,7 @@ async def test_backfill_continues_after_work_limit():
     async def store(result, *, update_metadata):
         assert not update_metadata
         intervals.append(TimeInterval(result.valid_from, result.valid_until))
+        return True
 
     history.store.side_effect = store
     assert await backfill.async_backfill(BASE_TIME) == (False, True)
@@ -322,3 +329,62 @@ async def test_backfill_continues_after_work_limit():
     assert fetcher.async_download_remote.await_count == 3
     assert decoder.async_decode.await_count == 3
     assert history.prune.await_count == 3
+
+
+@pytest.mark.parametrize("target", ["directory", "live", "damaged", "missing"])
+async def test_backfill_publication_outcome(tmp_path, target):
+    """Use real history and storage when the destination changes after listing."""
+    hass = SimpleNamespace(
+        config=SimpleNamespace(config_dir=str(tmp_path)),
+        async_add_executor_job=asyncio.to_thread,
+    )
+    storage = Storage(hass)
+    _, fetcher, _, decoder = _backfill()
+    decoder.async_decode_cells = AsyncMock(return_value={})
+    history = History(storage, decoder)
+    backfill = Backfill(fetcher, history, decoder)
+    remote = _remote(1)
+    fetcher.async_list_remote_products.return_value = [remote]
+    path = storage.get_product_directory(RW.key) / storage._build_filename(
+        RW, BASE_TIME, remote.timestamp,
+    )
+
+    async def download(product):
+        if target == "directory":
+            await asyncio.to_thread(path.mkdir)
+        elif target != "missing":
+            await asyncio.to_thread(path.write_bytes, target.encode())
+        return _result(product)
+
+    fetcher.async_download_remote.side_effect = download
+    if target == "damaged":
+        decoder.async_decode_cells.side_effect = ValueError("unreadable revision")
+
+    outcome = await backfill.async_backfill(BASE_TIME)
+    if target == "directory":
+        assert outcome == (False, False), "unsafe target reported as published"
+        assert await asyncio.to_thread(path.is_dir)
+        decoder.async_decode_cells.assert_not_awaited()
+    elif target == "missing":
+        assert outcome == (True, True)
+        assert await asyncio.to_thread(path.read_bytes) == b"rw"
+        decoder.async_decode_cells.assert_not_awaited()
+    else:
+        assert outcome == (target == "live", False), "preserved file reported as published"
+        assert await asyncio.to_thread(path.read_bytes) == target.encode()
+        decoder.async_decode_cells.assert_awaited_once()
+        saved, cells = decoder.async_decode_cells.await_args.args
+        assert saved.data == target.encode()
+        assert cells == ((0, 0),)
+        assert history.unreadable_count == int(target == "damaged")
+
+
+@pytest.mark.parametrize("outcomes", [(True, False), (False, True), (False, False)])
+async def test_backfill_accumulates_changes(outcomes):
+    """Preserving a revision must neither erase a change nor skip the next store."""
+    backfill, fetcher, history, _ = _backfill()
+    fetcher.async_list_remote_products.return_value = [_remote(1), _remote(2)]
+    fetcher.async_download_remote.side_effect = _result
+    history.store.side_effect = outcomes
+    assert await backfill.async_backfill(BASE_TIME) == (True, any(outcomes))
+    assert history.store.await_count == 2

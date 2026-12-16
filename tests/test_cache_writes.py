@@ -18,8 +18,8 @@ def storage(tmp_path):
 
 def test_publish_and_preserve_existing(storage):
     path = storage._ensure_product_directory("rw") / "data.hdf5"
-    storage._atomic_write(path, b"first", overwrite=False)
-    storage._atomic_write(path, b"history", overwrite=False)
+    assert storage._atomic_write(path, b"first", overwrite=False) is True
+    assert storage._atomic_write(path, b"history", overwrite=False) is False
     assert path.read_bytes() == b"first"
     storage._atomic_write(path, b"corrected")
     assert path.read_bytes() == b"corrected"
@@ -59,7 +59,11 @@ def test_destination_link_does_not_change_target(storage, tmp_path, overwrite):
     target = tmp_path / "outside"
     target.write_bytes(b"outside")
     path.symlink_to(target)
-    storage._atomic_write(path, b"new", overwrite=overwrite)
+    if overwrite:
+        assert storage._atomic_write(path, b"new") is True
+    else:
+        with pytest.raises(OSError, match="regular DWD cache file"):
+            storage._atomic_write(path, b"new", overwrite=False)
     assert target.read_bytes() == b"outside"
     assert path.is_symlink() is not overwrite
     assert path.read_bytes() == (b"new" if overwrite else b"outside")
@@ -94,7 +98,7 @@ def test_no_overwrite_when_target_appears_during_publish(storage):
         original(source, destination, **kwargs)
 
     with patch("custom_components.dwd_rainradar.storage.os.link", side_effect=concurrent):
-        storage._atomic_write(path, b"historical", overwrite=False)
+        assert storage._atomic_write(path, b"historical", overwrite=False) is False
     assert path.read_bytes() == b"live"
     assert not list(path.parent.glob(".dwd-*.tmp"))
 
@@ -274,3 +278,34 @@ def test_replaced_temporary_file_is_not_published(storage, tmp_path, substitute_
     assert displaced.read_bytes() == b"new"
     assert not temporary.exists()
     assert not temporary.is_symlink()
+
+
+@pytest.mark.parametrize("kind", ["symlink", "directory", "fifo", "vanished"])
+def test_historical_publish_rechecks_collision(storage, tmp_path, kind):
+    """A competing entry must be regular and still present at the recheck."""
+    path = storage._ensure_product_directory("rw") / "data.hdf5"
+    outside = tmp_path / "outside"
+    outside.write_bytes(b"untouched")
+    original = os.link
+
+    def concurrent(source, destination, **kwargs):
+        if kind == "symlink":
+            path.symlink_to(outside)
+        elif kind == "directory":
+            path.mkdir()
+        elif kind == "fifo":
+            os.mkfifo(path)
+        else:
+            raise FileExistsError
+        original(source, destination, **kwargs)
+
+    error = FileNotFoundError if kind == "vanished" else OSError
+    with patch("custom_components.dwd_rainradar.storage.os.link", side_effect=concurrent):
+        with pytest.raises(error):
+            storage._atomic_write(path, b"history", overwrite=False)
+    assert outside.read_bytes() == b"untouched"
+    assert not list(path.parent.glob(".dwd-*.tmp"))
+    if kind == "vanished":
+        assert not path.exists()
+    else:
+        assert {"symlink": path.is_symlink, "directory": path.is_dir, "fifo": path.is_fifo}[kind]()
