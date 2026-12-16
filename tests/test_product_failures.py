@@ -653,3 +653,79 @@ async def test_live_cleanup_propagates_cancellation(hass, radar, monkeypatch):
         assert engine.get_diagnostics(None)["archive_cleanup"]["pending"] == []
     finally:
         await engine.async_shutdown()
+
+
+async def test_mixed_location_product_cells(hass, radar):
+    """Use actual HDF5, storage and fetch scheduling across overlapping subscriptions."""
+    from custom_components.dwd_rainradar.coordinator import UpdateCoordinator
+
+    _, requests, _, _ = radar
+    other = (0, 1)
+    engine = Engine(hass)
+    engine._start_backfill = MagicMock(return_value=True)
+    engine._history.rolling_summaries_cells = AsyncMock(wraps=engine._history.rolling_summaries_cells)
+    engine._decoder.async_decode_cells = AsyncMock(wraps=engine._decoder.async_decode_cells)
+    locations = []
+    for cell, groups in [
+        (CELL, ["forecast", "history"]),
+        (other, ["event", "rolling"]),
+        (other, ["current"]),
+    ]:
+        entry = MagicMock()
+        entry.data = {"grid_cell": cell}
+        entry.options = {"sensor_groups": groups}
+        locations.append(UpdateCoordinator(hass, entry, engine))
+    try:
+        first, second, duplicate = locations
+        left = await first._async_update_data()
+        assert set(left._products) == {"rs", "rw"}
+        assert left.precipitation_last_1h == 3 and left.precipitation_next_1h == 3
+        assert not left._rolling
+        engine._history.rolling_summaries_cells.assert_not_awaited()
+        right = await second._async_update_data()
+        assert set(right._products) == {"rv", "rw"}
+        assert right.precipitation_last_1h == 7
+        assert (await duplicate._async_update_data()).intensity_now == 84
+        assert requests == Counter([RS, RV, RW])
+        assert [(c.args[0].product, c.args[1]) for c in engine._decoder.async_decode_cells.await_args_list] == [
+            (RS, (CELL,)), (RV, (other,)), (RW, (CELL, other)),
+        ]
+        engine._history.rolling_summaries_cells.assert_awaited_once_with(latest_rw={other: right._products["rw"]})
+        engine._start_backfill.assert_called_once()
+        locations.pop(1).unregister_engine()
+        assert (await duplicate._async_update_data())._products.keys() == {"rv"}
+        await first._async_update_data()
+        engine._start_backfill.assert_called_once()
+        engine._history.rolling_summaries_cells.assert_awaited_once()
+        assert requests == Counter([RS, RV, RW])
+    finally:
+        for location in locations:
+            location.unregister_engine()
+        await engine.async_shutdown()
+
+
+async def test_product_demand_options_reload(hass, radar):
+    """Changing a real config entry must leave the previous product archive intact."""
+    _, requests, _, _ = radar
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Radar", version=1, minor_version=7,
+        data={"grid_cell": CELL}, options={"sensor_groups": ["forecast"]},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    try:
+        await hass.async_block_till_done()
+        assert requests == Counter([RS])
+        storage = entry.runtime_data.coordinator._engine._storage
+        original = await storage.async_read_latest_product(RS)
+        hass.config_entries.async_update_entry(entry, options={"sensor_groups": ["history"]})
+        await hass.async_block_till_done()
+        coordinator = entry.runtime_data.coordinator
+        await coordinator.async_refresh()
+        assert coordinator.data.precipitation_last_1h == 3
+        assert not coordinator.data._rolling
+        assert requests == Counter([RS, RW])
+        assert coordinator._engine._backfill_anchor is None
+        assert (await storage.async_read_latest_product(RS)).data == original.data
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)

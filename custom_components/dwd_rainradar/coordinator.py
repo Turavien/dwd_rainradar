@@ -15,8 +15,8 @@ from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
 )
 
-from .const import SENSOR_GROUP_TYPE
-from .entity_groups import enabled_sensor_groups
+from .const import SENSOR_GROUP_ROLLING, SENSOR_GROUP_TYPE
+from .entity_groups import enabled_sensor_groups, radar_demand
 from .engine import Engine
 from .state import State
 
@@ -62,17 +62,14 @@ class UpdateCoordinator(
         )
 
         groups = enabled_sensor_groups(entry)
+        self._demand = radar_demand(groups)
         self._include_hymec = SENSOR_GROUP_TYPE in groups
         if self._include_hymec:
             engine.hymec.subscribe(self._grid_cell, self._handle_background_update)
 
-        self._engine.register_grid_cell(
-            self._grid_cell,
-        )
-
-        self._engine.register_update_callback(
-            self._handle_background_update,
-        )
+        self._engine.register_grid_cell(self._grid_cell, self._demand)
+        if SENSOR_GROUP_ROLLING in self._demand:
+            self._engine.register_update_callback(self._handle_background_update)
 
     def _handle_background_update(
         self,
@@ -100,16 +97,13 @@ class UpdateCoordinator(
     ) -> None:
         """Unregister this coordinator from the shared engine."""
 
-        self._engine.unregister_update_callback(
-            self._handle_background_update,
-        )
+        if SENSOR_GROUP_ROLLING in self._demand:
+            self._engine.unregister_update_callback(self._handle_background_update)
 
         if self._include_hymec:
             self._engine.hymec.unsubscribe(self._handle_background_update)
 
-        self._engine.unregister_grid_cell(
-            self._grid_cell,
-        )
+        self._engine.unregister_grid_cell(self._grid_cell, self._demand)
 
     async def _async_update_data(
         self,

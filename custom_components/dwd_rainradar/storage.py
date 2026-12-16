@@ -66,10 +66,12 @@ class ArchiveCleanup:
             if self._pending.pop(product, None) is not None:
                 _LOGGER.info("Archive cleanup resumed for %s", product)
 
-    async def retry_due(self) -> None:
+    async def retry_due(
+        self, needed: Callable[[str], bool] | None = None,
+    ) -> None:
         """Retry locally during regular updates, even without a new download."""
         for product, (due, prune) in tuple(self._pending.items()):
-            if monotonic() >= due:
+            if monotonic() >= due and (needed is None or needed(product)):
                 await self.run(product, prune)
 
     def diagnostics(self) -> dict[str, object]:

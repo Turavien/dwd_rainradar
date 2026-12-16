@@ -20,6 +20,7 @@ from aiohttp import ClientError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.core import HomeAssistant
 from .backfill import Backfill
+from .const import SENSOR_GROUP_ROLLING
 from .decoder import PRODUCT_FILE_ERRORS, Decoder
 from .fetcher import Fetcher
 from .history import History
@@ -43,6 +44,7 @@ from .storage import ArchiveCleanup, Storage
 
 _LOGGER = logging.getLogger(__name__)
 _BACKFILL_RETRY_SECONDS = 300
+_ALL_DEMAND = frozenset((RS.key, RV.key, RW.key, SENSOR_GROUP_ROLLING))
 _PRODUCT_ERRORS = (ClientError, *PRODUCT_FILE_ERRORS)
 
 
@@ -84,7 +86,8 @@ class Engine:
         self._products = (RS, RV, RW)
 
         self._update_lock = asyncio.Lock()
-        self._completed_checks = 0
+        self._completed_checks: dict[str, int] = {}
+        self._demand_version = 0
         self._failed_products: set[str] = set()
         self._update_errors: defaultdict[str, Failures] = defaultdict(Failures)
 
@@ -103,10 +106,7 @@ class Engine:
             State,
         ] = {}
 
-        self._grid_cell_references: dict[
-            tuple[int, int],
-            int,
-        ] = {}
+        self._grid_cell_references: dict[tuple[int, int], list[frozenset[str]]] = {}
 
         self._rolling_cache_anchor: datetime | None = None
 
@@ -136,59 +136,49 @@ class Engine:
         """Include coordinators whose first refresh is still running."""
         return bool(self._grid_cell_references)
 
-    def register_grid_cell(
-        self,
-        grid_cell: tuple[int, int],
-    ) -> None:
-        """Register one configured grid cell."""
+    def _needed(self, key: str) -> bool:
+        """Short-circuit before touching metadata, storage or the network."""
+        return any(key in request for entries in self._grid_cell_references.values() for request in entries)
 
-        self._grid_cell_references[
-            grid_cell
-        ] = (
-            self._grid_cell_references.get(
-                grid_cell,
-                0,
-            )
-            + 1
-        )
+    def _cells_for(self, key: str) -> set[tuple[int, int]]:
+        """Resolve the union without duplicating a cell shared by several entries."""
+        return {
+            cell for cell, requests in self._grid_cell_references.items()
+            if any(key in request for request in requests)
+        }
+
+    def register_grid_cell(
+        self, grid_cell: tuple[int, int], demand: frozenset[str] = _ALL_DEMAND,
+    ) -> None:
+        """Keep individual registrations so reloading one entry preserves the others."""
+        requests = self._grid_cell_references.setdefault(grid_cell, [])
+        if demand.difference(*requests):
+            self._state_cache.pop(grid_cell, None)
+            self._demand_version += 1
+        requests.append(demand)
 
     def unregister_grid_cell(
-        self,
-        grid_cell: tuple[int, int],
+        self, grid_cell: tuple[int, int], demand: frozenset[str] = _ALL_DEMAND,
     ) -> None:
-        """Unregister one configured grid cell."""
-
-        references = self._grid_cell_references.get(
-            grid_cell,
-            0,
-        )
-
-        if references <= 1:
-
-            self._grid_cell_references.pop(
-                grid_cell,
-                None,
-            )
-
-        else:
-
-            self._grid_cell_references[
-                grid_cell
-            ] = references - 1
-
-            return
-
-        for snapshot in self._snapshots.values():
-            snapshot.pop(grid_cell, None)
-
-        self._state_cache.pop(
-            grid_cell,
-            None,
-        )
-
-        self._rolling_cache_anchor = None
-        self._rolling_cache_grid_cells = ()
-        self._rolling_cache = {}
+        """Drop only the products no longer needed at this cell."""
+        requests = self._grid_cell_references[grid_cell]
+        requests.remove(demand)
+        if not requests:
+            del self._grid_cell_references[grid_cell]
+        removed = demand.difference(*requests)
+        if removed or not requests:
+            self._demand_version += 1
+            self._state_cache.pop(grid_cell, None)
+        for key in removed:
+            self._snapshots.get(key, {}).pop(grid_cell, None)
+        if SENSOR_GROUP_ROLLING in removed:
+            self._rolling_cache_anchor = None
+            self._rolling_cache_grid_cells = ()
+            self._rolling_cache = {}
+            if not self._needed(SENSOR_GROUP_ROLLING):
+                self._backfill_anchor = None
+                for task in self._backfill_tasks:
+                    task.cancel()
 
     def register_update_callback(
         self,
@@ -254,6 +244,8 @@ class Engine:
         """Check one product independently, respecting its publication schedule."""
         try:
             metadata = await self._async_get_metadata(product)
+            if not self._needed(product.key):
+                return None
             return await self._fetcher.async_download(
                 product, metadata, self._latest_product_timestamps.get(product.key),
             )
@@ -269,21 +261,37 @@ class Engine:
 
         # A slow sequential pass can outlast the first product's retry interval.
         # Share only completed passes with callers already waiting for this lock.
-        observed = self._completed_checks
+        observed = self._completed_checks.copy()
         async with self._update_lock:
-            check_remote = observed == self._completed_checks
-            await self._cleanup.retry_due()
-            state = await self._async_build_state(grid_cell, check_remote=check_remote)
-            if check_remote:
-                self._completed_checks += 1
-            self._state_cache[grid_cell] = state
+            if grid_cell not in self._grid_cell_references:
+                return State({}, {})
+            version = self._demand_version
+            # A waiting coordinator can introduce a product after its turn in
+            # the preceding pass. Share only checks that actually ran.
+            remote = {
+                p.key for p in self._products
+                if observed.get(p.key) == self._completed_checks.get(p.key)
+            }
+            await self._cleanup.retry_due(self._needed)
+            state = await self._async_build_state(grid_cell, remote=remote)
+            for key in remote:
+                self._completed_checks[key] = self._completed_checks.get(key, 0) + 1
+            if version == self._demand_version:
+                self._state_cache[grid_cell] = state
+            else:
+                # An executor job may have finished after a coordinator left.
+                for key, snapshot in self._snapshots.items():
+                    for stale in snapshot.keys() - self._cells_for(key):
+                        del snapshot[stale]
             return state
 
     async def _async_refresh_product(
         self, product: Product, result: FetchResult | None,
     ) -> dict[tuple[int, int], DecodedProduct]:
         """Accept one product or retain its last usable snapshot."""
-        cells = tuple(sorted(self._grid_cell_references))
+        cells = tuple(sorted(self._cells_for(product.key)))
+        if not cells:
+            return {}
         try:
             by_cell = await self._async_product_cells(product, result, cells)
         except _PRODUCT_ERRORS as err:
@@ -295,13 +303,22 @@ class Engine:
         return by_cell
 
     async def _async_build_state(
-        self, grid_cell: tuple[int, int], *, check_remote: bool = True,
+        self, grid_cell: tuple[int, int], *, remote: set[str] | None = None,
     ) -> State:
         """Fetch and consume one publication before requesting the next."""
         deferred: list[tuple[Product, FetchResult | None]] = []
         refreshed: dict[str, dict[tuple[int, int], DecodedProduct]] = {}
+        if remote is None:
+            remote = {p.key for p in self._products}
         for product in self._products:
-            result = await self._async_fetch_latest_product(product) if check_remote else None
+            if not self._needed(product.key):
+                remote.discard(product.key)
+                continue
+            result = await self._async_fetch_latest_product(product) if product.key in remote else None
+            if not self._needed(product.key):
+                remote.discard(product.key)
+                del result
+                continue
             retry = product.key in self._failed_products or (
                 product == RW and "rw_history" in self._failed_products
             )
@@ -318,7 +335,7 @@ class Engine:
 
         cached_state = self._state_cache.get(grid_cell)
         if cached_state is not None:
-            if cached_state.rw:
+            if cached_state.rw and grid_cell in self._cells_for(SENSOR_GROUP_ROLLING):
                 self._schedule_backfill(cached_state.rw[-1].valid_until)
             return cached_state.with_reference_time(datetime.now(UTC))
 
@@ -331,9 +348,12 @@ class Engine:
             key: by_cell[grid_cell] for key, by_cell in refreshed.items() if grid_cell in by_cell
         }
         rolling = {}
-        if RW.key in decoded_products:
+        rolling_cells = self._cells_for(SENSOR_GROUP_ROLLING)
+        if RW.key in decoded_products and grid_cell in rolling_cells:
             try:
-                await self._async_update_rolling(refreshed[RW.key])
+                await self._async_update_rolling({
+                    cell: value for cell, value in refreshed[RW.key].items() if cell in rolling_cells
+                })
             except _PRODUCT_ERRORS as err:
                 self._update_failed("rw_history", err)
             else:
@@ -351,9 +371,13 @@ class Engine:
         anchor = latest.valid_from
         if self._rolling_cache_anchor != anchor or self._rolling_cache_grid_cells != grid_cells:
             with self._metrics.measure("rw.rolling"):
-                self._rolling_cache = await self._history.rolling_summaries_cells(
+                summaries = await self._history.rolling_summaries_cells(
                     latest_rw=rw,
                 )
+            if not self._cells_for(SENSOR_GROUP_ROLLING).issuperset(grid_cells):
+                # A subscriber left while history was being read.
+                return
+            self._rolling_cache = summaries
             self._rolling_cache_anchor = anchor
             self._rolling_cache_grid_cells = grid_cells
             if self._history.unreadable_count:
@@ -392,6 +416,8 @@ class Engine:
                     self._update_failed(product.key, err)
                     return cached
                 if not result.downloaded:
+                    if not self._needed(product.key):
+                        return cached
                     result = await self._fetcher.async_download(product, force=True)
             else:
                 self._state_cache.clear()
@@ -558,7 +584,7 @@ class Engine:
                 self._grid_cell_references
             ),
             "config_entry_references": sum(
-                self._grid_cell_references.values()
+                len(requests) for requests in self._grid_cell_references.values()
             ),
             "state_cache_entries": len(
                 self._state_cache
