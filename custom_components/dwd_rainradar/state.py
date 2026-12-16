@@ -121,20 +121,6 @@ class State:
 
         return values[-1]
 
-    def _end_offset_minutes(
-        self,
-        value: ParsedValue,
-    ) -> int:
-        """Return the forecast interval end offset in minutes."""
-
-        return int(
-            (
-                value.valid_until
-                - value.timestamp
-            ).total_seconds()
-            / 60
-        )
-
     def _sum_rs_hours(
         self,
         hours: int,
@@ -166,15 +152,9 @@ class State:
     ) -> float | None:
         """Return one forecast value by interval end offset."""
 
-        for value in self._values(
-            key,
-        ):
-            if (
-                self._end_offset_minutes(
-                    value,
-                )
-                == offset_minutes
-            ):
+        offset = timedelta(minutes=offset_minutes)
+        for value in self._values(key):
+            if value.valid_until - value.timestamp == offset:
                 return value.value
 
         return None

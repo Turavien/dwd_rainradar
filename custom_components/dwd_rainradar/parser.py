@@ -24,6 +24,7 @@ from .products import HYMEC, HYMEC_UNDETECT, PRECIPITATION_TYPES, RW, Product
 from .radar.dwd_projection import GRID_SHAPE, GRID_SIZE, LL_LAT, LL_LON, matches_projection
 
 
+_FORECAST_STEP = timedelta(minutes=5)
 _HDF5_SIGNATURE = b"\x89HDF\r\n\x1a\n"
 
 # Keep numerical headroom for the largest rolling sum and the RV mm/h factor.
@@ -250,7 +251,11 @@ def _timestamp(attrs: _Attributes, prefix: str) -> datetime:
     """Read an ODIM date/time pair as UTC."""
     date = _text_attribute(attrs[f"{prefix}date"])
     time = _text_attribute(attrs[f"{prefix}time"])
-    return datetime.strptime(date + time, "%Y%m%d%H%M%S").replace(tzinfo=UTC)
+    digits = date + time
+    if len(date) != 8 or len(time) != 6 or not digits.isascii() or not digits.isdigit():
+        raise ValueError("Invalid ODIM date or time format.")
+    return datetime.strptime(digits, "%Y%m%d%H%M%S").replace(tzinfo=UTC)
+
 
 def _validate_frame(
     shape: tuple[int, ...], expected: Product,
@@ -277,9 +282,16 @@ def _validate_frame(
 
     if expected == HYMEC:
         valid = start == end == timestamp
+    elif expected == RW:
+        valid = end == timestamp and end - start == expected.interval
     else:
-        valid = end - start == expected.interval and (
-            end == timestamp if expected == RW else timedelta(0) <= end - timestamp <= timedelta(hours=2)
+        # Both forecasts advance in five-minute steps, including the lead-zero frame.
+        # RS covers a rolling hour, so only RV intervals must be disjoint.
+        lead = end - timestamp
+        valid = (
+            end - start == expected.interval
+            and timedelta(0) <= lead <= timedelta(hours=2)
+            and lead % _FORECAST_STEP == timedelta(0)
         )
     if not valid or timestamp < _MIN_ANALYSIS_TIME:
         raise ValueError(f"Invalid time interval for {expected.key}.")

@@ -61,12 +61,13 @@ def _frame(product, stamp=STAMP, *, start=None, end=None, raw=3.0, gain=1.0, off
     return buffer.getvalue()
 
 
-def _tar(frame):
+def _tar(*frames):
     buffer = BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as archive:
-        member = tarfile.TarInfo("frame.hdf5")
-        member.size = len(frame)
-        archive.addfile(member, BytesIO(frame))
+        for index, frame in enumerate(frames):
+            member = tarfile.TarInfo(f"frame-{index}.hdf5")
+            member.size = len(frame)
+            archive.addfile(member, BytesIO(frame))
     return buffer.getvalue()
 
 
@@ -172,3 +173,53 @@ async def test_invalid_forecast_keeps_last_snapshot_and_other_product(failure):
     assert key == RS.key and isinstance(error, ValueError)
     assert ("future" if failure == "date" else "Non-finite") in str(error)
     engine._update_resumed.assert_called_once_with(RV.key)
+
+
+@pytest.mark.parametrize(("prefix", "date", "time"), [
+    ("", "2026829", "100000"),
+    ("start", "20260829", "10000"),
+    ("end", "20260829", "1000000"),
+    ("", "2026082", "9100000"),
+    ("start", "20260829", "10:000"),
+    ("end", "２０２６0829", "100000"),
+])
+def test_odim_timestamp_requires_fixed_ascii_fields(prefix, date, time):
+    """Check both fields separately, even when concatenation yields a valid timestamp."""
+    buffer = BytesIO(_frame(RV))
+    with h5py.File(buffer, "r+") as file:
+        group = file["dataset1/what" if prefix else "what"]
+        group.attrs[prefix + "date"] = np.bytes_(date.encode("utf-8"))
+        group.attrs[prefix + "time"] = np.bytes_(time)
+    with pytest.raises(ValueError, match="Invalid ODIM date or time format"):
+        Parser().read_cells(buffer.getvalue(), (CELL,), expected=RV)
+
+
+@pytest.mark.parametrize("product", [RS, RV], ids=["rs", "rv"])
+@pytest.mark.parametrize("seconds", [30, 60])
+def test_forecast_rejects_misaligned_lead(product, seconds):
+    end = STAMP + timedelta(hours=1, seconds=seconds)
+    frame = _frame(product, start=end - product.interval, end=end)
+    with pytest.raises(ValueError, match="Invalid time interval"):
+        Parser().read_cells(frame, (CELL,), expected=product)
+
+
+def test_overlapping_rv_frames_are_rejected():
+    """Two distinct five-minute frames cannot start only four minutes apart."""
+    first = _frame(RV, raw=0)
+    second = _frame(RV, start=STAMP + timedelta(minutes=4), raw=1)
+    result = FetchResult(RV, True, None, data=_tar(first, second))
+    with pytest.raises(ValueError, match="Invalid time interval"):
+        Decoder(SimpleNamespace()).decode_cells(result, (CELL,))
+
+
+@pytest.mark.parametrize("product", [RS, RV], ids=["rs", "rv"])
+def test_forecast_accepts_aligned_gaps_and_midnight(product):
+    """Allow missing frames, the full horizon and legitimate overlapping RS windows."""
+    stamp = STAMP.replace(hour=23, minute=55, second=17)
+    ends = [stamp + timedelta(minutes=m) for m in (0, 5, 15, 120)]
+    frames = [_frame(product, stamp, start=end - product.interval, end=end) for end in ends]
+    result = FetchResult(product, True, None, data=_tar(*reversed(frames)))
+    decoded = Decoder(SimpleNamespace()).decode_cells(result, (CELL,))
+    assert [value.valid_until for value in decoded[CELL].values] == ends
+    assert result.valid_from == stamp - product.interval
+    assert result.valid_until == ends[-1]

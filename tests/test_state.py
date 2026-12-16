@@ -553,3 +553,15 @@ def test_maximum_precipitation_intensity_keeps_earlier_peak() -> None:
     )
 
     assert state.maximum_precipitation_intensity == pytest.approx(7.2)
+
+
+@pytest.mark.parametrize("extra", [timedelta(seconds=30), timedelta(microseconds=1)], ids=["seconds", "microsecond"])
+def test_rs_requires_exact_hour_offset(extra):
+    """A shifted hour must never contribute to the one- or two-hour forecast."""
+    start = BASE_TIME + extra
+    shifted = ParsedValue(BASE_TIME, start, start + RS.interval, 8.0)
+    second = ParsedValue(BASE_TIME, BASE_TIME + RS.interval, BASE_TIME + 2 * RS.interval, 2.0)
+    product = DecodedProduct(RS, ProductMetadata(), (shifted, second))
+    state = State({RS.key: product}, {}, BASE_TIME)
+    assert state.precipitation_next_1h is None, "RS offset was truncated"
+    assert state.precipitation_next_2h is None
