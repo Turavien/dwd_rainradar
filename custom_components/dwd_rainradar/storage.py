@@ -141,20 +141,21 @@ class Storage:
             "_",
         )
 
-        return (
-            datetime.strptime(
-                start,
-                "%Y%m%d%H%M",
-            ).replace(
-                tzinfo=UTC,
-            ),
-            datetime.strptime(
-                end,
-                "%Y%m%d%H%M",
-            ).replace(
-                tzinfo=UTC,
-            ),
-        )
+        # strptime accepts omitted leading zeros. RW entries share an index
+        # key by start time, so an alias could hide the canonical archive.
+        if product == RW and not (
+            len(start) == len(end) == 12
+            and start.isascii() and start.isdigit()
+            and end.isascii() and end.isdigit()
+        ):
+            raise ValueError("Invalid RW filename format.")
+
+        valid_from = datetime.strptime(start, "%Y%m%d%H%M").replace(tzinfo=UTC)
+        valid_until = datetime.strptime(end, "%Y%m%d%H%M").replace(tzinfo=UTC)
+        if product == RW and valid_until - valid_from != RW.interval:
+            raise ValueError("Invalid RW archive interval.")
+
+        return valid_from, valid_until
 
     def _get_metadata_path(
         self,
