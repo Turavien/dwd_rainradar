@@ -390,9 +390,9 @@ async def test_connection_transitions_log_once_and_product_errors_warn(hass, cap
     engine._update_failed("rs", ValueError("invalid grid"))
     messages = [(r.levelname, r.getMessage()) for r in caplog.records if r.name.endswith("dwd_rainradar.engine")]
     assert messages == [
-        ("INFO", "Could not update rs: timeout"),
+        ("INFO", "Could not update rs: TimeoutError"),
         ("INFO", "rs updates resumed"),
-        ("WARNING", "Could not update rs: invalid grid"),
+        ("WARNING", "Could not update rs: ValueError"),
     ]
 
 

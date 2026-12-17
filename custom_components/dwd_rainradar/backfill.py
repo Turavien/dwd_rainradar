@@ -12,6 +12,7 @@ from aiohttp import ClientError, ClientResponseError
 from .decoder import Decoder
 from .fetcher import Fetcher
 from .history import History
+from .metrics import error_summary
 from .products import RW
 
 _LOGGER = logging.getLogger(__name__)
@@ -56,12 +57,8 @@ class Backfill:
 
             local_valid_from = {interval.valid_from for interval in await self._history.intervals()}
 
-        except Exception:
-
-            _LOGGER.exception(
-                "Failed to list %s products for backfill",
-                RW.key,
-            )
+        except Exception as err:
+            _LOGGER.error("Failed to list %s products for backfill: %s", RW.key, error_summary(err))
 
             return False, changed
 
@@ -106,16 +103,13 @@ class Backfill:
             except Exception as err:
                 completed = False
                 failures += 1
-                last_error = f"{remote_product.filename}: {type(err).__name__}"
-                if isinstance(err, ClientResponseError):
-                    last_error += f" HTTP {err.status}"
+                last_error = f"{remote_product.timestamp.isoformat()}: {error_summary(err)}"
                 if decoding:
                     consecutive = 0
                     continue
                 if isinstance(err, OSError) and err.errno in (
                     errno.ENOSPC, errno.EDQUOT, errno.EROFS, errno.EACCES, errno.EPERM,
                 ):
-                    last_error += f" errno={err.errno}"
                     break
                 # A missing publication or invalid frame is specific to one file.
                 if isinstance(err, ClientResponseError) and err.status in (404, 410):
@@ -135,14 +129,9 @@ class Backfill:
         try:
             await self._history.prune()
 
-        except Exception:
-
+        except Exception as err:
             completed = False
-
-            _LOGGER.exception(
-                "Failed to prune %s history",
-                RW.key,
-            )
+            _LOGGER.error("Failed to prune %s history: %s", RW.key, error_summary(err))
 
         # A missing remote replacement must not leave a local marker hidden forever.
         return completed and not self._history.unreadable_count, changed

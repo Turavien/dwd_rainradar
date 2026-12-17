@@ -140,8 +140,7 @@ async def async_migrate_entry(
         )
     except (KeyError, TypeError, ValueError, OverflowError):
         _LOGGER.error(
-            "Cannot migrate radar location %s: invalid coordinates or location outside DWD grid",
-            entry.title,
+            "Cannot migrate radar location: invalid coordinates or location outside DWD grid",
         )
         return False
 

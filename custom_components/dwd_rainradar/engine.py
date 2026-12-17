@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from functools import partial
+from hashlib import sha256
 from time import monotonic
 
 from collections import defaultdict
@@ -24,7 +25,7 @@ from .decoder import PRODUCT_FILE_ERRORS, Decoder
 from .fetcher import Fetcher
 from .history import History
 from .hymec import Hymec
-from .metrics import Failures, Metrics, age_seconds, update_failure_level
+from .metrics import Failures, Metrics, age_seconds, error_summary, update_failure_level
 from .models import (
     DecodedProduct,
     FetchResult,
@@ -266,7 +267,7 @@ class Engine:
     def _update_failed(self, key: str, error: Exception) -> None:
         self._update_errors[key].record(error)
         if key not in self._failed_products:
-            _LOGGER.log(update_failure_level(error), "Could not update %s: %s", key, error)
+            _LOGGER.log(update_failure_level(error), "Could not update %s: %s", key, error_summary(error))
             self._failed_products.add(key)
 
     def _update_resumed(self, key: str) -> None:
@@ -598,7 +599,8 @@ class Engine:
                     product.freshness_window.total_seconds()
                 ),
                 "http_metadata": {
-                    "etag": metadata.etag,
+                    # Preserve revision comparisons without exporting an opaque HTTP value.
+                    "etag_sha256": sha256(metadata.etag.encode()).hexdigest() if metadata.etag else None,
                     "last_modified": metadata.last_modified,
                 },
             }

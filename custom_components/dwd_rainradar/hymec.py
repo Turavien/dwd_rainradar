@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 
 from .decoder import PRODUCT_FILE_ERRORS, Decoder
 from .fetcher import Fetcher
-from .metrics import Failures, age_seconds, update_failure_level
+from .metrics import Failures, age_seconds, error_summary, update_failure_level
 from .models import DecodedProduct, FetchResult
 from .products import HYMEC
 from .state import State
@@ -97,7 +97,7 @@ class Hymec:
         except (ClientError, *PRODUCT_FILE_ERRORS) as err:
             self._update_errors.record(err)
             if not self._failed:
-                _LOGGER.log(update_failure_level(err), "Could not update HymecNG: %s", err)
+                _LOGGER.log(update_failure_level(err), "Could not update HymecNG: %s", error_summary(err))
             self._failed = True
         else:
             if self._failed:

@@ -8,6 +8,7 @@ from hashlib import sha256
 import json
 import logging
 import os
+import re
 import secrets
 import stat
 
@@ -360,14 +361,7 @@ class Storage:
                 product_key
             ] = files
 
-        _LOGGER.debug(
-            "Storage[%s]: directory=%s files=%d first=%s last=%s",
-            product_key,
-            directory,
-            len(files),
-            files[0].name if files else "-",
-            files[-1].name if files else "-",
-        )
+        _LOGGER.debug("Storage[%s]: files=%d", product_key, len(files))
 
         return files
 
@@ -575,7 +569,9 @@ class Storage:
                 _LOGGER.warning(
                     "Storage[%s]: cannot parse filename %s",
                     product.key,
-                    file_path.name,
+                    file_path.name if re.fullmatch(
+                        r"(?:rw|rs|rv|hymecng)[\d ]{10,12}_[\d ]{10,12}\.(?:tar|hdf5)", file_path.name
+                    ) else "<redacted>",
                 )
 
                 continue
@@ -948,9 +944,8 @@ class Storage:
                 if valid_until < cutoff:
 
                     _LOGGER.debug(
-                        "Storage[%s]: deleting %s (%s -> %s), cutoff=%s",
+                        "Storage[%s]: deleting interval (%s -> %s), cutoff=%s",
                         product.key,
-                        file_path.name,
                         valid_from,
                         valid_until,
                         cutoff,

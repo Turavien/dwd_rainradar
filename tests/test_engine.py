@@ -1359,7 +1359,7 @@ async def test_engine_diagnostics_are_non_sensitive(hass, freezer) -> None:
         "publication_delay_seconds": 1440,
         "freshness_window_seconds": 2340,
         "http_metadata": {
-            "etag": '"rw-etag"',
+            "etag_sha256": "6016ccc1352ccb82590323285f8a0c7d1e85f34fcdc5e440edb730dda8149937",
             "last_modified": "Sat, 29 Aug 2026 10:00:00 GMT",
         },
     }

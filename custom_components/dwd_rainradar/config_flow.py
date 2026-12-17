@@ -34,6 +34,7 @@ from .const import (
 )
 from .entity_groups import enabled_sensor_groups
 from .fetcher import Fetcher
+from .metrics import error_summary
 from .radar import get_dwd_grid_cell
 
 _LOGGER = logging.getLogger(__name__)
@@ -139,10 +140,8 @@ async def _async_check_connection(
     ):
         return "cannot_connect"
 
-    except Exception:
-        _LOGGER.exception(
-            "Unexpected error while checking DWD radar service"
-        )
+    except Exception as err:
+        _LOGGER.error("Unexpected error while checking DWD radar service: %s", error_summary(err))
         return "unknown"
 
     return None

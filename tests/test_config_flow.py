@@ -236,9 +236,9 @@ async def test_user_flow_connection_error_and_retry(
     assert mock_dwd_connection.await_count == 2
 
 
-@pytest.mark.no_fail_on_log_exception
 async def test_user_flow_unknown_error(
     hass: HomeAssistant,
+    caplog,
     mock_dwd_connection: AsyncMock,
 ) -> None:
     """Test an unexpected connection-check error."""
@@ -262,6 +262,8 @@ async def test_user_flow_unknown_error(
     assert result["errors"] == {
         "base": "unknown",
     }
+    assert "Unexpected test error" not in caplog.text
+    assert "RuntimeError" in caplog.text
 
 
 async def test_options_flow_success(
