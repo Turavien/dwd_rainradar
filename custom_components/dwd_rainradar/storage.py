@@ -667,18 +667,46 @@ class Storage:
             self._read_metadata(product.key, file_path, data) if include_metadata else ProductMetadata(),
         )
 
+    def _forecast_intervals(self, product: Product) -> list[tuple[datetime, datetime, str]]:
+        """Keep distinct horizons with the same start, newest possible run first."""
+        limit = datetime.now(UTC) + RUN_CLOCK_TOLERANCE + timedelta(hours=2)
+        return sorted(
+            (
+                (start, end, path.name)
+                for path, start, end in self._iter_product_files(product, skip_invalid=True)
+                if end <= limit and end - start >= product.interval
+            ),
+            reverse=True,
+        )
+
+    async def async_forecast_intervals(self, product: Product) -> list[tuple[datetime, datetime, str]]:
+        """List candidates without opening their payloads."""
+        return await self._hass.async_add_executor_job(self._forecast_intervals, product)
+
+    async def async_read_forecast(
+        self, product: Product, start: datetime, end: datetime, filename: str,
+    ) -> FetchResult:
+        """Read an exact candidate, including only revision-bound validators."""
+        path = self.get_product_directory(product.key) / Path(filename).name
+        return await self._hass.async_add_executor_job(self._read_interval, product, start, end, path)
+
+    def _read_interval(self, product: Product, start: datetime, end: datetime, path: Path) -> FetchResult:
+        data = self._read_bounded(path, product_size_limit(product))
+        return self._build_cached_result(product, start, end, data, self._read_metadata(product.key, path, data))
+
     def _latest_product_entry(
         self, product: Product,
     ) -> tuple[datetime, tuple[Path, datetime]]:
-        """Select the newest eligible archive entry without reading its payload."""
-        index = self._get_interval_index(
-            product,
-        )
+        """Identify the first eligible candidate without reading its payload."""
+        if product in (RS, RV):
+            intervals = self._forecast_intervals(product)
+            if not intervals:
+                raise FileNotFoundError(f"No stored file for {product.key}")
+            start, end, filename = intervals[0]
+            return start, (self.get_product_directory(product.key) / filename, end)
 
         latest_end = datetime.now(UTC) + RUN_CLOCK_TOLERANCE
-        if product in (RS, RV):
-            latest_end += timedelta(hours=2)
-        candidates = [item for item in index.items() if item[1][1] <= latest_end]
+        candidates = [item for item in self._get_interval_index(product).items() if item[1][1] <= latest_end]
         if not candidates:
             raise FileNotFoundError(
                 f"No stored file for {product.key}"
@@ -689,11 +717,7 @@ class Storage:
     def _read_latest_product(self, product: Product) -> FetchResult:
         """Read the newest stored DWD file and only its matching validators."""
         valid_from, (file_path, valid_until) = self._latest_product_entry(product)
-        data = self._read_bounded(file_path, product_size_limit(product))
-        return self._build_cached_result(
-            product, valid_from, valid_until, data,
-            self._read_metadata(product.key, file_path, data),
-        )
+        return self._read_interval(product, valid_from, valid_until, file_path)
 
     def _read_metadata(
         self,

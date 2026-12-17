@@ -13,7 +13,6 @@ from collections.abc import Callable
 from datetime import (
     UTC,
     datetime,
-    timedelta,
 )
 
 from aiohttp import ClientError
@@ -46,6 +45,41 @@ _LOGGER = logging.getLogger(__name__)
 _BACKFILL_RETRY_SECONDS = 300
 _ALL_DEMAND = frozenset((RS.key, RV.key, RW.key, SENSOR_GROUP_ROLLING))
 _PRODUCT_ERRORS = (ClientError, *PRODUCT_FILE_ERRORS)
+
+
+async def _async_cached_forecast(
+    storage: Storage, decoder: Decoder, product: Product, cells: tuple[tuple[int, int], ...],
+) -> tuple[FetchResult, dict[tuple[int, int], DecodedProduct]]:
+    """Compare actual runs, even if leading or trailing frames are missing."""
+    best: tuple[FetchResult, dict[tuple[int, int], DecodedProduct]] | None = None
+    run: datetime | None = None
+    candidate: FetchResult | None
+    intervals = await storage.async_forecast_intervals(product)
+    for index, (start, end, filename) in enumerate(intervals):
+        # The first frame ends at or after the analysis time. Filenames
+        # omit seconds, so candidates in the same minute must be decoded.
+        if run is not None and start + product.interval < run.replace(second=0, microsecond=0):
+            break
+        if best is not None:
+            # Only the decoded cells and revision metadata are needed from here.
+            best[0].data = None
+        try:
+            candidate = await storage.async_read_forecast(product, start, end, filename)
+            values = await decoder.async_decode_cells(candidate, cells)
+        except _PRODUCT_ERRORS:
+            candidate = None
+            # Re-raise directly. Retaining an exception in the raising frame
+            # can keep the caller's downloaded payload alive via its traceback.
+            if best is None and index == len(intervals) - 1:
+                raise
+            continue
+        timestamp = next(iter(values.values())).values[0].timestamp
+        if run is None or timestamp > run:
+            best, run = (candidate, values), timestamp
+        candidate = None
+    if best is None:
+        raise FileNotFoundError(f"No stored file for {product.key}")
+    return best
 
 
 class Engine:
@@ -455,19 +489,15 @@ class Engine:
     async def _async_cached_cells(
         self, product: Product, cells: tuple[tuple[int, int], ...],
     ) -> tuple[FetchResult, dict[tuple[int, int], DecodedProduct]]:
+        if product in (RS, RV):
+            return await _async_cached_forecast(self._storage, self._decoder, product, cells)
+
         stored: FetchResult | None = None
         try:
-            stored = (
-                await self._history.read_latest() if product == RW
-                else await self._storage.async_read_latest_product(product)
-            )
+            stored = await self._history.read_latest()
             return stored, await self._decoder.async_decode_cells(stored, cells)
         except _PRODUCT_ERRORS:
-            # Opening and decoding can both fail. Retain the same time bound
-            # as the latest-file selection, even if opening never returned a result.
             latest_end = datetime.now(UTC) + RUN_CLOCK_TOLERANCE
-            if product in (RS, RV):
-                latest_end += timedelta(hours=2)
             intervals = await self._storage.async_list_intervals(product)
             for start, end in sorted(intervals, key=lambda item: item[1], reverse=True):
                 if end > latest_end:

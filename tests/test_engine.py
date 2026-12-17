@@ -329,7 +329,7 @@ async def test_failed_store_does_not_commit_product_markers(hass) -> None:
         ),
     )
 
-    engine._storage.async_read_latest_product = AsyncMock(side_effect=FileNotFoundError)
+    engine._storage.async_forecast_intervals = AsyncMock(return_value=[])
     engine._storage.async_list_intervals = AsyncMock(return_value=[])
     remote_results = {
         RV.key: FetchResult(
@@ -888,9 +888,7 @@ async def test_build_state_recovers_missing_cached_products(hass) -> None:
 
     engine._storage = MagicMock()
 
-    engine._storage.async_read_latest_product = AsyncMock(
-        side_effect=FileNotFoundError,
-    )
+    engine._storage.async_forecast_intervals = AsyncMock(return_value=[])
     engine._storage.async_list_intervals = AsyncMock(return_value=[])
 
     engine._storage.async_store_product = AsyncMock()
@@ -987,7 +985,7 @@ async def test_build_state_recovers_missing_cached_products(hass) -> None:
         RW.key: rw_metadata,
     }
 
-    engine._storage.async_read_latest_product.assert_awaited_once_with(
+    engine._storage.async_forecast_intervals.assert_awaited_once_with(
         RV,
     )
 
@@ -1129,9 +1127,10 @@ async def test_build_state_reuses_cached_products_and_rolling_data(hass) -> None
 
     engine._storage = MagicMock()
 
-    engine._storage.async_read_latest_product = AsyncMock(
-        return_value=rv_cached,
+    engine._storage.async_forecast_intervals = AsyncMock(
+        return_value=[(rv_timestamp, rv_timestamp + RV.interval, MagicMock())],
     )
+    engine._storage.async_read_forecast = AsyncMock(return_value=rv_cached)
 
     engine._storage.async_store_product = AsyncMock()
 
@@ -1417,7 +1416,7 @@ async def test_shared_snapshots_only_decode_changed_products(hass, count):
     engine._storage = AsyncMock()
     engine._history = AsyncMock()
     engine._history.read_latest.side_effect = FileNotFoundError
-    engine._storage.async_read_latest_product.side_effect = FileNotFoundError
+    engine._storage.async_forecast_intervals.return_value = []
     engine._storage.async_list_intervals.return_value = []
     engine._history.rolling_summaries_cells.return_value = {}
     engine._start_backfill = MagicMock(return_value=True)

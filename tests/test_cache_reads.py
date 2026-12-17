@@ -128,7 +128,7 @@ async def test_fallback_preserves_older_archive(storage, monkeypatch, product, f
         if result.data == b"bad":
             raise ValueError("Bad frame")
         assert result.data == b"good"
-        return {cells[0]: "decoded"}
+        return {cells[0]: SimpleNamespace(values=[SimpleNamespace(timestamp=old_end)])}
 
     engine = SimpleNamespace(
         _storage=storage,
@@ -144,7 +144,8 @@ async def test_fallback_preserves_older_archive(storage, monkeypatch, product, f
     assert result.valid_from == old_start
     assert result.data == b"good"
     assert result.metadata == ProductMetadata()
-    assert values == {(0, 0): "decoded"}
+    assert set(values) == {(0, 0)}
+    assert values[(0, 0)].values[0].timestamp == old_end
 
 
 async def test_fallback_without_valid_archive_preserves_failure(storage, monkeypatch):

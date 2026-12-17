@@ -15,7 +15,7 @@ import pytest
 from custom_components.dwd_rainradar.const import ROLLING_HOURS
 from custom_components.dwd_rainradar.decoder import Decoder
 from custom_components.dwd_rainradar.engine import Engine
-from custom_components.dwd_rainradar.models import FetchResult
+from custom_components.dwd_rainradar.models import FetchResult, ProductMetadata
 from custom_components.dwd_rainradar.parser import Parser, _MAX_SAFE_PRECIPITATION
 from custom_components.dwd_rainradar.products import RS, RV, RW
 
@@ -223,3 +223,56 @@ def test_forecast_accepts_aligned_gaps_and_midnight(product):
     assert [value.valid_until for value in decoded[CELL].values] == ends
     assert result.valid_from == stamp - product.interval
     assert result.valid_until == ends[-1]
+
+
+@pytest.mark.parametrize("product", [RS, RV], ids=["rs", "rv"])
+@pytest.mark.parametrize("scenario", ["short", "gap", "same", "broken", "older", "seconds", "broken_second"])
+async def test_offline_forecast_choice(hass, tmp_path, product, scenario):
+    """Restart from real competing TARs, including missing leading and trailing frames."""
+    hass.config.config_dir = str(tmp_path)
+    now = (datetime.now(UTC) - timedelta(minutes=2)).replace(second=37, microsecond=0)
+    old = now - timedelta(minutes=5)
+    reader = Engine(hass)
+    try:
+        with pytest.raises(FileNotFoundError):
+            await reader._storage.async_read_latest_product(product)
+
+        async def publish(run, leads, raw, tag, damaged=False):
+            ends = [run + timedelta(minutes=m) for m in leads]
+            body = _tar(*(
+                _frame(product, run, start=end - product.interval, end=end, raw=raw)
+                for end in ends
+            ))
+            result = FetchResult(
+                product, True, run, ends[0] - product.interval, ends[-1],
+                b"broken" if damaged else body, ProductMetadata(etag=tag),
+            )
+            await reader._storage.async_store_product(result)
+
+        if scenario == "seconds":
+            old = now - timedelta(seconds=20)
+        leading = {"short": 0, "same": 5, "gap": 15, "broken": 15, "older": 10, "seconds": 0, "broken_second": 10}
+        await publish(old, [leading[scenario], 120], 7, '"old"', scenario in ("broken", "broken_second"))
+        await publish(now, [10 if scenario in ("older", "broken_second") else 0], 3, '"new"')
+    finally:
+        await reader.async_shutdown()
+
+    restarted = Engine(hass)
+    cells = (CELL, (0, 1))
+    for cell in cells:
+        restarted.register_grid_cell(cell, frozenset({product.key}))
+    restarted._fetcher.async_download = AsyncMock(side_effect=TimeoutError)
+    decode = AsyncMock(wraps=restarted._decoder.async_decode_cells)
+    restarted._decoder.async_decode_cells = decode
+    try:
+        state = await restarted.async_update(CELL)
+        selected = state._products[product.key].values[0]
+        assert selected.timestamp == now, "older forecast selected"
+        assert selected.value == 3
+        assert restarted._metadata_cache[product.key].etag == '"new"'
+        assert set(restarted._snapshots[product.key]) == set(cells)
+        assert decode.await_count == (1 if scenario == "short" else 2)
+        assert all(call.args[1] == cells for call in decode.await_args_list)
+        assert len(await restarted._storage.async_forecast_intervals(product)) == 2
+    finally:
+        await restarted.async_shutdown()

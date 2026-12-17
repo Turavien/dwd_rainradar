@@ -492,8 +492,13 @@ async def test_location_uses_one_archive_revision(hass, radar, monkeypatch, prod
         assert engine._metadata_cache[product.key] == metadata
         assert not engine._failed_products
         assert requests == Counter([product])
-        decode.assert_awaited_once()
-        assert other in decode.await_args.args[1]
+        if revision == "newer" and product in (RS, RV):
+            # Neither single-frame fixture includes lead zero. Both archives
+            # can still contain the newest run, so check each exactly once.
+            assert [call.args[0].timestamp for call in decode.await_args_list] == [stamp, original]
+        else:
+            decode.assert_awaited_once()
+        assert all(call.args[1] == (CELL, other) for call in decode.await_args_list)
     finally:
         await engine.async_shutdown()
 
