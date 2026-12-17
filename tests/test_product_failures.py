@@ -841,3 +841,75 @@ async def test_setup_selected_groups(hass, radar, groups):
             assert requests[HYMEC] == 1
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("product", PRODUCTS, ids=["rs", "rv", "rw"])
+@pytest.mark.parametrize("mode", ["unchanged", "corrected", "offline", "unbound", "corrupt", "transient"])
+async def test_first_archive_check(hass, radar, monkeypatch, product, mode):
+    """Cold reads serve both cells and never delay a same-time correction."""
+    from custom_components.dwd_rainradar import storage
+
+    _, _, frames, stamp = radar
+    cells = (CELL, (0, 1))
+    old = ProductMetadata(etag='"first"')
+    new = ProductMetadata(etag='"second"')
+    seed = Engine(hass)
+    try:
+        archived = FetchResult(product, True, None, data=frames[product], metadata=old)
+        await seed._decoder.async_decode_cells(archived, cells)
+        if mode == "corrupt":
+            # A matching SHA-256 alone is insufficient to justify a validator.
+            archived.data = b"invalid archive"
+        await seed._storage.async_store_product(archived, update_metadata=mode != "unbound")
+    finally:
+        await seed.async_shutdown()
+
+    engine = Engine(hass)
+    for cell in cells:
+        engine.register_grid_cell(cell, frozenset({product.key}))
+    read = engine._storage._read_bounded
+    digest = storage.sha256
+    reads = []
+    hashes = []
+    calls = []
+
+    def observe_read(path, limit):
+        if path.name != "metadata.json":
+            reads.append(path.name)
+            if mode == "transient" and len(reads) == 1:
+                raise OSError("temporary read failure")
+        return read(path, limit)
+
+    def observe_hash(data):
+        hashes.append(len(data))
+        return digest(data)
+
+    async def remote(product, url, metadata):
+        calls.append(metadata)
+        if mode == "offline":
+            raise TimeoutError
+        if mode == "unchanged":
+            return FetchResult(product, False, None, metadata=metadata)
+        if mode == "transient":
+            return FetchResult(product, True, None, data=_frame(product, stamp - timedelta(minutes=5)))
+        return FetchResult(product, True, None, data=_frame(product, stamp, values=(9, 0)), metadata=new)
+
+    monkeypatch.setattr(engine._storage, "_read_bounded", observe_read)
+    monkeypatch.setattr(storage, "sha256", observe_hash)
+    monkeypatch.setattr(engine._fetcher, "_async_download", remote)
+    try:
+        first = await engine.async_update(CELL)
+        assert calls == [ProductMetadata() if mode in ("unbound", "corrupt", "transient") else old]
+        corrected = mode in ("corrected", "unbound", "corrupt")
+        assert first._products[product.key].values[0].value == (9 if corrected else 3)
+        snapshot = engine._snapshots[product.key]
+        assert tuple(snapshot[c].values[0].value for c in cells) == ((9, 0) if corrected else (3, 7))
+        assert all(snapshot[c].values[0].timestamp == stamp for c in cells)
+        expected_metadata = ProductMetadata() if mode == "transient" and product == RW else old
+        assert engine._metadata_cache[product.key] == (new if corrected else expected_metadata)
+        assert (product.key in engine._failed_products) == (mode in ("offline", "transient"))
+        if mode in ("unchanged", "offline", "corrected", "unbound"):
+            assert len(reads) == 1, "archive payload read twice"
+            assert len(hashes) == int(mode != "unbound") + int(corrected)
+    finally:
+        await engine.async_shutdown()

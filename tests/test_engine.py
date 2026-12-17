@@ -172,34 +172,22 @@ async def test_new_product_invalidates_all_cached_states(hass) -> None:
         engine._async_refresh_product.assert_any_await(product, remote_results[product.key])
 
 
-async def test_metadata_is_read_from_disk_only_once() -> None:
-    """Test product metadata is cached in memory."""
-
-    engine = object.__new__(
-        Engine,
-    )
-
-    metadata = ProductMetadata(
-        etag="test-etag",
-    )
-
-    engine._metadata_cache = {}
-    engine._storage = MagicMock()
-    engine._storage.async_read_metadata = AsyncMock(
-        return_value=metadata,
-    )
-
-    assert await engine._async_get_metadata(
-        RV,
-    ) is metadata
-
-    assert await engine._async_get_metadata(
-        RV,
-    ) is metadata
-
-    engine._storage.async_read_metadata.assert_awaited_once_with(
-        RV.key,
-    )
+async def test_metadata_is_read_from_disk_only_once(hass) -> None:
+    """One archive read provides both the validators and the cell values."""
+    engine = Engine(hass)
+    engine.register_grid_cell(GRID_CELL)
+    stamp = datetime.now(UTC)
+    metadata = ProductMetadata(etag='"test-etag"')
+    archived = FetchResult(RV, False, stamp, metadata=metadata)
+    value = ParsedValue(stamp, stamp - RV.interval, stamp, 1.0)
+    cells = {GRID_CELL: DecodedProduct(RV, metadata, (value,))}
+    engine._async_cached_cells = AsyncMock(return_value=(archived, cells))
+    engine._storage.async_read_metadata = AsyncMock()
+    assert await engine._async_get_metadata(RV) is metadata
+    assert await engine._async_get_metadata(RV) is metadata
+    engine._async_cached_cells.assert_awaited_once_with(RV, (GRID_CELL,))
+    engine._storage.async_read_metadata.assert_not_awaited()
+    assert engine._snapshots[RV.key] == cells
 
 
 async def test_fetch_passes_latest_product_timestamp(hass) -> None:
@@ -1537,12 +1525,26 @@ async def test_location_demand(hass, groups, products):
     engine.hymec.current.return_value = None
     engine._storage.async_read_metadata = AsyncMock(return_value=ProductMetadata())
     engine._fetcher.async_download = AsyncMock(return_value=None)
-    engine._async_cached_cells = AsyncMock(side_effect=FileNotFoundError)
+
+    async def archived(product, cells):
+        stamp = datetime.now(UTC)
+        tag = ProductMetadata(etag=f'"{product.key}"')
+        value = ParsedValue(stamp, stamp - product.interval, stamp, 0.0)
+        return FetchResult(product, False, stamp, metadata=tag), {
+            cell: DecodedProduct(product, tag, (value,)) for cell in cells
+        }
+
+    engine._async_cached_cells = AsyncMock(side_effect=archived)
+    engine._history.rolling_summaries_cells = AsyncMock(return_value={GRID_CELL: {}})
+    engine._start_backfill = MagicMock(return_value=True)
     coordinator = _location(hass, engine, GRID_CELL, *groups)
     try:
         await coordinator._async_update_data()
         assert [c.args[0] for c in engine._fetcher.async_download.await_args_list] == products, "unused product"
-        assert [c.args[0] for c in engine._storage.async_read_metadata.await_args_list] == [p.key for p in products]
+        engine._storage.async_read_metadata.assert_not_awaited()
+        assert [c.args[1].etag for c in engine._fetcher.async_download.await_args_list] == [
+            f'"{p.key}"' for p in products
+        ]
         assert [c.args for c in engine._async_cached_cells.await_args_list] == [(p, (GRID_CELL,)) for p in products]
         assert engine.hymec.current.called == ("precipitation_type" in groups)
         assert len(engine._update_callbacks) == int("rolling" in groups)
@@ -1691,15 +1693,12 @@ async def test_retired_location_skips_remaining_work(hass, stage):
     owner = _location(hass, engine, GRID_CELL, "forecast")
     other = _location(hass, engine, OTHER_GRID_CELL, "current")
 
-    async def read(key):
-        if stage == "metadata" and key == "rs":
-            owner.unregister_engine()
-        if stage == "deferred" and key == "rv":
-            owner.unregister_engine()
-        return ProductMetadata()
-
     async def cached(product, cells):
-        if stage == "replacement" and product == RS:
+        if stage == "metadata" and product == RS:
+            owner.unregister_engine()
+        if stage == "deferred" and product == RV and engine._needed(RS.key):
+            owner.unregister_engine()
+        if stage == "replacement" and product == RS and engine._fetcher.async_download.await_count:
             owner.unregister_engine()
         raise FileNotFoundError
 
@@ -1708,7 +1707,6 @@ async def test_retired_location_skips_remaining_work(hass, stage):
             return None
         return FetchResult(product, False, None)
 
-    engine._storage.async_read_metadata = AsyncMock(side_effect=read)
     engine._fetcher.async_download = AsyncMock(side_effect=download)
     engine._async_cached_cells = AsyncMock(side_effect=cached)
     if stage == "deferred":

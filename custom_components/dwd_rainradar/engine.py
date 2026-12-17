@@ -241,28 +241,16 @@ class Engine:
             callback,
         )
 
-    async def _async_get_metadata(
-        self,
-        product: Product,
-    ) -> ProductMetadata:
-        """Return cached HTTP metadata for one product."""
-
-        cached = self._metadata_cache.get(
-            product.key,
-        )
-
-        if cached is not None:
-            return cached
-
-        metadata = await self._storage.async_read_metadata(
-            product.key,
-        )
-
-        self._metadata_cache[
-            product.key
-        ] = metadata
-
-        return metadata
+    async def _async_get_metadata(self, product: Product) -> ProductMetadata:
+        """Restore cells and validators from the same decoded revision on first use."""
+        if product.key not in self._metadata_cache:
+            cells = tuple(sorted(self._cells_for(product.key)))
+            # Like HymecNG, decode the archive before contacting DWD. Only the
+            # selected cells and their revision markers survive this await.
+            await self._async_product_cells(product, None, cells)
+            # Never send validators for a missing or undecodable archive.
+            self._metadata_cache.setdefault(product.key, ProductMetadata())
+        return self._metadata_cache[product.key]
 
     def _update_failed(self, key: str, error: Exception) -> None:
         self._update_errors[key].record(error)
@@ -278,11 +266,14 @@ class Engine:
     async def _async_fetch_latest_product(self, product: Product) -> FetchResult | None:
         """Check one product independently, respecting its publication schedule."""
         try:
+            # A local timestamp must not postpone the first remote check.
+            # DWD may already have corrected a run without changing its time.
+            latest = self._latest_product_timestamps.get(product.key)
             metadata = await self._async_get_metadata(product)
             if not self._needed(product.key):
                 return None
             return await self._fetcher.async_download(
-                product, metadata, self._latest_product_timestamps.get(product.key),
+                product, metadata, latest,
             )
         except (ClientError, OSError, ValueError) as err:
             self._update_failed(product.key, err)
