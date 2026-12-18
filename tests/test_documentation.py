@@ -44,7 +44,7 @@ def test_readme_screenshots_match_languages():
         documentation = path.read_text(encoding="utf-8")
         references = re.findall(r"\]\((images/[^)\s]+\.png)\)", documentation)
         assert sorted(references) == sorted(screenshots), path.name
-        sections = re.findall(r"<details>\s*<summary>[^<]+</summary>(.*?)</details>", documentation, re.S)
+        sections = re.findall(r"<details>\s*<summary>[^<]+</summary>(.*?)</details>", documentation, re.DOTALL)
         embedded = [re.findall(r"!\[[^\]\n]+\]\((images/[^)\s]+\.png)\)", section) for section in sections]
         assert embedded == [[f"images/{language}/options.png"], [f"images/{language}/entities.png"]], path.name
         for screenshot in screenshots:
@@ -76,7 +76,7 @@ def test_translation_and_documented_entity_names(language):
 
 def _examples(documentation):
     """Load the examples exactly as pasted into the Home Assistant editors."""
-    return [yaml.safe_load(block) for block in re.findall(r"```yaml\n(.*?)```", documentation, re.S)]
+    return [yaml.safe_load(block) for block in re.findall(r"```yaml\n(.*?)```", documentation, re.DOTALL)]
 
 
 @pytest.mark.parametrize("path", READMES, ids=lambda path: path.name)

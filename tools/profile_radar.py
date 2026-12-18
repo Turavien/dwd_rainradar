@@ -43,7 +43,8 @@ async def sample(product_key: str, count: int, config_dir: str, fixtures: Path) 
     decoded = await decoder.async_decode_cells(result, cells)
     duration = (perf_counter() - start) * 1000
     peak = peak_rss_kib()
-    assert len(decoded) == count
+    if len(decoded) != count:
+        raise ValueError("Incomplete radar sample")
 
     # Trace a separate pass so tracing overhead stays out of the latency measurement.
     tracemalloc.start()
@@ -70,7 +71,7 @@ def main() -> None:
     if args.repetitions < 1:
         parser.error("--repetitions must be positive")
     for key in ("rw", "rs", "rv", "hymecng"):
-        rows = [json.loads(subprocess.check_output(
+        rows = [json.loads(subprocess.check_output(  # noqa: S603 - Fixed interpreter and module, no shell.
             [sys.executable, "-m", "tools.profile_radar", "--sample", key, "--cells", str(args.cells), "--fixtures", str(fixtures)], cwd=ROOT,
         )) for _ in range(args.repetitions)]
         print(json.dumps({"product": key, "cells": args.cells, "samples": len(rows),

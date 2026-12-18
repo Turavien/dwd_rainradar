@@ -129,7 +129,7 @@ def test_grid_cell_against_proj_random_positions(
     reference_projection: Proj,
 ) -> None:
     """Compare 10,000 reproducible positions across the DE1200 grid."""
-    rng = random.Random(334)
+    rng = random.Random(334)  # noqa: S311 - Reproducible projection samples.
 
     for _ in range(10_000):
         row = rng.randrange(1200)
@@ -150,7 +150,7 @@ def test_grid_cell_against_proj_internal_boundaries(
     reference_projection: Proj,
 ) -> None:
     """Check both sides of 1,000 vertical and horizontal boundaries."""
-    rng = random.Random(335)
+    rng = random.Random(335)  # noqa: S311 - Reproducible projection samples.
 
     for _ in range(1000):
         row = rng.randrange(1200)

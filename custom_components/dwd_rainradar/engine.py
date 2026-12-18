@@ -456,7 +456,7 @@ class Engine:
                 if not needs_download:
                     return cached
 
-        assert result is not None
+        assert result is not None  # noqa: S101 - Only a download can reach this branch.
         values = await self._decoder.async_decode_cells(result, cells)
         latest = self._latest_product_timestamps.get(product.key)
         if latest is not None and next(iter(values.values())).values[0].timestamp < latest:

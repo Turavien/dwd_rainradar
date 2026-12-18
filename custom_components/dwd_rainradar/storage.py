@@ -308,7 +308,7 @@ class Storage:
             if path is None:
                 return False
             if update_metadata:
-                assert result.data is not None
+                assert result.data is not None  # noqa: S101 - _store_file already checked the payload.
                 self._write_metadata(result.product.key, result.metadata, path, result.data)
             return True
 

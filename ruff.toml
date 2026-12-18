@@ -1,0 +1,18 @@
+# Oldest Python used by the Home Assistant test matrix.
+target-version = "py313"
+
+[lint]
+select = [
+    # Existing syntax, import, bug and asynchronous checks.
+    "E4", "E7", "E9", "F", "B", "ASYNC",
+    # Security, time zones, logging and exception handling.
+    "S", "DTZ", "G", "LOG", "RSE", "PLE", "PLW",
+    # Modern Python, collections, paths and unnecessary work.
+    "UP", "C4", "PIE", "PERF", "PTH", "FURB", "FLY",
+    # Builtin shadowing, implicit concatenation and test correctness.
+    "A", "ISC", "RUF043", "RUF059", "RUF100",
+]
+
+[lint.per-file-ignores]
+# pytest rewrites assertions to report the actual and expected values.
+"tests/**/*.py" = ["S101"]

@@ -42,7 +42,7 @@ def repair():
 
 
 async def test_records_all_affected_cells(repair):
-    series, storage, decoder = repair
+    series, _storage, decoder = repair
     decoder.async_decode_cells.side_effect = ValueError("invalid cell")
     for cell in CELLS:
         with pytest.raises(ValueError, match="invalid cell"):
@@ -136,7 +136,7 @@ async def test_live_correction_wins_before_historical_store(repair):
 
 
 async def test_failed_repair_write_keeps_marker(repair):
-    series, storage, decoder = repair
+    series, storage, _decoder = repair
     storage.async_read_product.side_effect = FileNotFoundError
     with pytest.raises(FileNotFoundError):
         await series.read_interval_cells(INTERVAL, CELLS)
@@ -147,7 +147,7 @@ async def test_failed_repair_write_keeps_marker(repair):
 
 
 async def test_prune_drops_markers_for_absent_intervals(repair):
-    series, storage, decoder = repair
+    series, _storage, _decoder = repair
     series._unreadable = {START: set(CELLS), START - RW.interval: {(1, 2)}}
     await series.prune(timedelta(hours=49))
     assert series._unreadable == {START: set(CELLS)}

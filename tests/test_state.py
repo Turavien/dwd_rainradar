@@ -248,7 +248,7 @@ def test_reference_time_accepts_naive_datetime() -> None:
     )
 
     updated = state.with_reference_time(
-        datetime(
+        datetime(  # noqa: DTZ001 - Exercise naive input interpreted as UTC.
             2026,
             8,
             29,

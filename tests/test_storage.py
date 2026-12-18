@@ -359,12 +359,12 @@ async def test_delete_old_files_preserves_cutoff_and_newer(
     ]
 
 
-def test_partial_prune_invalidates_storage_caches() -> None:
+def test_partial_prune_invalidates_storage_caches(tmp_path: Path) -> None:
     """Test a partial deletion never leaves stale file indexes cached."""
 
     hass = MagicMock()
 
-    hass.config.config_dir = "/tmp"
+    hass.config.config_dir = str(tmp_path)
 
     storage = Storage(
         hass,

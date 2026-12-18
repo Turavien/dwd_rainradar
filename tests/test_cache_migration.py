@@ -74,7 +74,7 @@ class TestArchiveMigration:
         (self.source / "other").touch()
         (self.source / "metadata.json").write_bytes(b"aaa")
         (self.target / "metadata.json").write_bytes(b"bbb")
-        with pytest.raises(OSError, match="metadata.json"):
+        with pytest.raises(OSError, match=r"metadata\.json"):
             self.migrate()
         assert (self.source / "other").exists()
         assert (self.source / "metadata.json").read_bytes() == b"aaa"
@@ -170,7 +170,7 @@ class TestArchiveMigration:
         link = os.link
 
         def cross_device_link(src, dst, **kwargs):
-            if os.path.samestat(os.stat(src), (self.source / "radar").stat()):
+            if os.path.samestat(Path(src).stat(), (self.source / "radar").stat()):
                 raise exdev
             return link(src, dst, **kwargs)
 
@@ -296,7 +296,7 @@ class TestArchiveMigration:
             directory = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
             cache_migration._copy_across_devices(fd, directory, target.name)
         """)
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S603 - Fixed test program with separate path arguments.
             [
                 sys.executable,
                 "-B",

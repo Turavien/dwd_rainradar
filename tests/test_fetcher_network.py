@@ -417,7 +417,7 @@ async def test_list_remote_products_filters_sorts_and_caches() -> None:
         session,
     )
 
-    since = datetime(
+    since = datetime(  # noqa: DTZ001 - Exercise naive input interpreted as UTC.
         2026,
         8,
         29,
