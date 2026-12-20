@@ -47,7 +47,11 @@ class State:
             return None
         if latest.value == HYMEC_UNDETECT and self.is_product_fresh(RV) and self.precipitation_active is False:
             return NO_TYPE_DETECTED
-        return PRECIPITATION_TYPES[int(latest.value)]
+        category = PRECIPITATION_TYPES[int(latest.value)]
+        # A dry analysis cannot identify the type of precipitation indicated by RV.
+        if category == "no_precipitation" and self.is_product_fresh(RV) and self.precipitation_active is True:
+            return "unclassified"
+        return category
 
     def with_reference_time(
         self,

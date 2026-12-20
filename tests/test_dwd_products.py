@@ -78,6 +78,33 @@ def test_hymec_threshold_depends_on_fresh_current_rv(rv_value, age, offset, expe
     assert state.precipitation_type == expected
 
 
+@pytest.mark.parametrize(("code", "amount", "age", "offset", "expected"), [
+    (0, 0.002, 1, 0, "unclassified"),
+    (0, 0.5, 1, 0, "unclassified"),
+    (0, 0.0, 1, 0, "no_precipitation"),
+    (0, None, 1, 0, "no_precipitation"),
+    (0, 0.002, 14, 0, "no_precipitation"),
+    (0, 0.002, 1, 5, "no_precipitation"),
+    (0, 0.002, 1, -5, "no_precipitation"),
+    (254, 0.002, 1, 0, "no_precipitation_detected"),
+    (2, 0.002, 1, 0, "drizzle"),
+    (None, 0.002, 1, 0, None),
+])
+def test_hymec_dry_class_with_current_rv(code, amount, age, offset, expected):
+    analysis = ParsedValue(RUN, RUN, RUN, code)
+    start = RUN + timedelta(minutes=offset)
+    rv = ParsedValue(RUN - timedelta(minutes=age), start, start + timedelta(minutes=5), amount)
+    state = State({
+        HYMEC.key: DecodedProduct(HYMEC, ProductMetadata(), (analysis,)),
+        RV.key: DecodedProduct(RV, ProductMetadata(), (rv,)),
+    }, {}, RUN)
+    assert state.precipitation_type == expected
+    if expected == "unclassified":
+        assert state.precipitation_active is True
+        assert state.intensity_now == pytest.approx(amount * 12)
+        assert state.precipitation_outlook == "active"
+
+
 def test_wrong_raster_type_and_numeric_marker():
     original = gzip.decompress((FIXTURES / "rw.h5.gz").read_bytes())
     for defect, error in (("dataset", "dataset"), ("marker", "numeric")):
