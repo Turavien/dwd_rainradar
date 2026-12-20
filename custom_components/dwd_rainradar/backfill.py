@@ -13,6 +13,7 @@ from .decoder import Decoder
 from .fetcher import Fetcher
 from .history import History
 from .metrics import error_summary
+from .models import FetchResult
 from .products import RW
 
 _LOGGER = logging.getLogger(__name__)
@@ -78,6 +79,7 @@ class Backfill:
         failures = 0
         last_error = ""
 
+        result: FetchResult | None
         for remote_product in missing_products:
 
             decoding = False
@@ -122,6 +124,9 @@ class Backfill:
                     consecutive = 0
             else:
                 consecutive = 0
+            finally:
+                # Release this RW payload before the next download or pruning.
+                result = None
 
         if failures:
             _LOGGER.warning("RW backfill: %d failures, last: %s", failures, last_error)

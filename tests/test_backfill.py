@@ -9,6 +9,7 @@ from datetime import (
 )
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+from weakref import ref
 
 from aiohttp import ClientError, ClientResponseError
 import pytest
@@ -499,3 +500,48 @@ async def test_backfill_skips_bad_hdf5_files():
     decoder.async_decode.side_effect = [OSError("bad HDF5") for _ in range(3)] + [None]
     assert await backfill.async_backfill(BASE_TIME) == (False, True)
     history.store.assert_awaited_once_with(_result(items[-1]), update_metadata=False)
+
+
+@pytest.mark.parametrize("failure", ["none", "decode", "store", "disk_full"])
+async def test_backfill_releases_result(failure):
+    """Check result lifetime across retries and before pruning."""
+    class TrackedResult(FetchResult):
+        """Support weak references without changing FetchResult."""
+
+    service, fetcher, history, decoder = _backfill()
+    products = [_remote(1), _remote(2)]
+    fetcher.async_list_remote_products.return_value = products
+    live = []
+    previous = None
+
+    async def download(remote):
+        nonlocal previous
+        if previous is not None:
+            live.append(previous() is not None)
+        result = TrackedResult(RW, True, remote.timestamp, data=b"rw")
+        previous = ref(result)
+        return result
+
+    async def decode(result, cell):
+        if failure == "decode" and result.timestamp == products[0].timestamp:
+            raise OSError("invalid frame")
+
+    async def store(result, *, update_metadata):
+        if result.timestamp == products[0].timestamp:
+            if failure == "disk_full":
+                raise OSError(errno.ENOSPC, "full")
+            if failure == "store":
+                raise OSError("transient")
+        return True
+
+    async def prune():
+        live.append(previous is not None and previous() is not None)
+
+    fetcher.async_download_remote = download
+    decoder.async_decode = decode
+    history.store = store
+    history.prune = prune
+    outcome = await service.async_backfill(BASE_TIME)
+    assert outcome == (failure == "none", failure != "disk_full")
+    assert len(live) == (1 if failure == "disk_full" else 2)
+    assert not any(live), "RW result retained"
