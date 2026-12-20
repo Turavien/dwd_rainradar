@@ -229,3 +229,60 @@ async def test_cancelled_check_does_not_suppress_waiter(engine):
         await first
     await waiting
     assert requests == [RS, RS, RV]
+
+
+@pytest.mark.parametrize("product", [RS, RV, RW], ids=["rs", "rv", "rw"])
+async def test_late_location_retries_archive(engine, product):
+    """A shared pass with one transient read error must not freeze a partial state."""
+    other = RS if product == RV else RV
+    engine._products = (product, other)
+    engine.unregister_grid_cell(CELL)
+    demand = frozenset({product.key, other.key})
+    engine.register_grid_cell(CELL, demand)
+    late = (CELL[0], CELL[1] + 1)
+    entered, resume = asyncio.Event(), asyncio.Event()
+    calls = []
+    attempts = []
+    store = engine._storage.async_store_product
+    read = engine._async_cached_cells
+
+    async def download(item, metadata, timestamp):
+        calls.append(item)
+        if timestamp is not None:
+            return FetchResult(item, False, None)
+        suffix = "h5" if item == RW else "tar"
+        payload = gzip.decompress((FIXTURES / f"{item.key}.{suffix}.gz").read_bytes())
+        return FetchResult(item, True, None, data=payload, metadata=ProductMetadata(etag='"ok"'))
+
+    async def publish(result, **kwargs):
+        if result.product == product:
+            entered.set()
+            await resume.wait()
+        return await store(result, **kwargs)
+
+    async def read_once(item, cells):
+        if item == product and late in cells:
+            attempts.append(item)
+            if len(attempts) == 1:
+                raise OSError("transient read")
+        return await read(item, cells)
+
+    engine._fetcher.async_download = download
+    engine._storage.async_store_product = publish
+    engine._async_cached_cells = read_once
+    first = asyncio.create_task(engine.async_update(CELL))
+    await asyncio.wait_for(entered.wait(), 10)
+    engine.register_grid_cell(late, demand)
+    waiting = asyncio.create_task(engine.async_update(late))
+    await asyncio.sleep(0)
+    resume.set()
+    original, partial = await asyncio.gather(first, waiting)
+    assert set(original._products) == set(demand)
+    assert set(partial._products) == {other.key}
+    assert calls == [product, other]
+    recovered = await engine.async_update(late)
+    assert set(recovered._products) == set(demand), "partial state cached after shared read failure"
+    assert attempts == [product, product]
+    assert calls == [product, other] * 2
+    assert (await engine.async_update(late))._products is recovered._products
+    assert len(attempts) == 2

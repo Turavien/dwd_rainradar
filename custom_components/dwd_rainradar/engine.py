@@ -305,7 +305,14 @@ class Engine:
             for key in remote:
                 self._completed_checks[key] = self._completed_checks.get(key, 0) + 1
             if version == self._demand_version:
-                self._state_cache[grid_cell] = state
+                # A queued location can miss a shared publication if its first
+                # archive read fails. Let the next poll retry even after a 304.
+                shared = self._snapshots.keys() - remote
+                if all(
+                    grid_cell in self._snapshots[key] or grid_cell not in self._cells_for(key)
+                    for key in shared
+                ):
+                    self._state_cache[grid_cell] = state
             else:
                 # An executor job may have finished after a coordinator left.
                 for key, snapshot in self._snapshots.items():
