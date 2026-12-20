@@ -272,10 +272,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data,
                 )
 
-                updated_data.pop(
-                    CONF_SENSOR_GROUPS,
-                    None,
-                )
+                options = dict(reconfigure_entry.options)
+                if CONF_SENSOR_GROUPS in updated_data:
+                    # Explicit options take precedence, including an empty selection.
+                    options.setdefault(CONF_SENSOR_GROUPS, updated_data.pop(CONF_SENSOR_GROUPS))
 
                 self.hass.config_entries.async_update_entry(
                     reconfigure_entry,
@@ -283,6 +283,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         CONF_NAME
                     ],
                     data=updated_data,
+                    options=options,
                 )
 
                 return self.async_abort(
@@ -384,6 +385,7 @@ class OptionsFlow(config_entries.OptionsFlow):
             return self.async_create_entry(
                 title="",
                 data={
+                    **self.config_entry.options,
                     CONF_SENSOR_GROUPS: user_input[
                         CONF_SENSOR_GROUPS
                     ],
