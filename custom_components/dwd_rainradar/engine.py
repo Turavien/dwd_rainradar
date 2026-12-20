@@ -75,7 +75,9 @@ async def _async_cached_forecast(
                 raise
             continue
         timestamp = next(iter(values.values())).values[0].timestamp
-        if run is None or timestamp > run:
+        # At equal analysis times, prefer the last publication verified by
+        # filename and digest. Its corrected forecast may have fewer frames.
+        if run is None or timestamp > run or (timestamp == run and candidate.revision_bound):
             best, run = (candidate, values), timestamp
         candidate = None
     if best is None:

@@ -234,43 +234,24 @@ class State:
     def _maximum_rv_intensity(
         self,
     ) -> float | None:
-        """Return maximum RV intensity in the available next two hours."""
-
-        window_start = self._reference_time
-
-        window_end = (
-            window_start
-            + timedelta(
-                hours=2,
-            )
-        )
-
-        maximum: float | None = None
-
-        for value in self._values(
-            "rv",
-        ):
-            if (
-                value.valid_until
-                <= window_start
-                or value.valid_from
-                >= window_end
-            ):
-                continue
-
-            if value.value is None:
-                return None
-
-            if (
-                maximum is None
-                or value.value > maximum
-            ):
-                maximum = value.value
-
-        if maximum is None:
+        """Require complete coverage through the end of this RV run."""
+        values = self._values(RV.key)
+        if not values:
             return None
 
-        return maximum * 12
+        now = self._reference_time
+        end = values[0].timestamp + timedelta(hours=2)
+        covered_until = now
+        maximum = 0.0
+        for interval in values:
+            if interval.valid_until <= now or interval.valid_from >= end:
+                continue
+            if interval.valid_from > covered_until or interval.value is None:
+                return None
+            maximum = max(maximum, interval.value)
+            covered_until = max(covered_until, interval.valid_until)
+
+        return maximum * 12 if now < end <= covered_until else None
 
     @property
     def precipitation_outlook(self) -> str | None:
@@ -490,7 +471,7 @@ class State:
     def maximum_precipitation_intensity(
         self,
     ) -> float | None:
-        """Return maximum available RV intensity from the current time onward."""
+        """Return the peak intensity if the remaining RV forecast is complete."""
 
         return self._maximum_rv_intensity()
 

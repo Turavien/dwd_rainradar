@@ -688,7 +688,10 @@ class Storage:
 
     def _read_interval(self, product: Product, start: datetime, end: datetime, path: Path) -> FetchResult:
         data = self._read_bounded(path, product_size_limit(product))
-        return self._build_cached_result(product, start, end, data, self._read_metadata(product.key, path, data))
+        bound = self._bound_metadata(product.key, path, data)
+        result = self._build_cached_result(product, start, end, data, bound or ProductMetadata())
+        result.revision_bound = bound is not None
+        return result
 
     def _latest_product_entry(
         self, product: Product,
@@ -723,6 +726,15 @@ class Storage:
     ) -> ProductMetadata:
         """Return validators only for the exact cached file revision."""
 
+        return self._bound_metadata(product_key, file_path, payload) or ProductMetadata()
+
+    def _bound_metadata(
+        self,
+        product_key: str,
+        file_path: Path | None,
+        payload: bytes | None,
+    ) -> ProductMetadata | None:
+        """Distinguish a verified revision without validators from an unbound file."""
         metadata_path = self._get_metadata_path(
             product_key,
         )
@@ -734,7 +746,7 @@ class Storage:
             )
 
         except FileNotFoundError:
-            return ProductMetadata()
+            return None
 
         except (
             OSError,
@@ -748,7 +760,7 @@ class Storage:
                 product_key,
             )
 
-            return ProductMetadata()
+            return None
 
         if not isinstance(
             data,
@@ -760,7 +772,7 @@ class Storage:
                 product_key,
             )
 
-            return ProductMetadata()
+            return None
 
         etag = data.get(
             "etag",
@@ -778,30 +790,30 @@ class Storage:
                 product_key,
             )
 
-            return ProductMetadata()
+            return None
 
         filename = data.get("filename")
         digest = data.get("sha256")
         # Old metadata has no revision binding. Keep the archive but fetch
         # unconditionally until a new accepted representation is stored.
         if not isinstance(filename, str) or not isinstance(digest, str):
-            return ProductMetadata()
+            return None
         if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
-            return ProductMetadata()
+            return None
         if file_path is None:
             product = _PRODUCTS.get(product_key)
             if product is None:
-                return ProductMetadata()
+                return None
             try:
                 _, (file_path, _) = self._latest_product_entry(product)
                 if filename != file_path.name:
-                    return ProductMetadata()
+                    return None
                 payload = self._read_bounded(file_path, product_size_limit(product))
             except OSError:
                 # Missing or unreadable local data must not suppress a download.
-                return ProductMetadata()
+                return None
         if payload is None or filename != file_path.name or sha256(payload).hexdigest() != digest:
-            return ProductMetadata()
+            return None
         return metadata
 
     def _write_metadata(

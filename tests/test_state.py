@@ -94,6 +94,7 @@ def test_rv_offsets_follow_real_time() -> None:
             _rv_value(10, 15, 0.4),
             _rv_value(15, 20, 0.5),
             _rv_value(20, 25, 0.6),
+            *(_rv_value(m, m + 5, 0.0) for m in range(25, 120, 5)),
         ),
     )
 
@@ -549,6 +550,7 @@ def test_maximum_precipitation_intensity_keeps_earlier_peak() -> None:
             _rv_value(5, 10, 0.6),
             _rv_value(10, 15, 0.6),
             _rv_value(15, 20, 0.1),
+            *(_rv_value(m, m + 5, 0.0) for m in range(20, 120, 5)),
         ),
     )
 
@@ -565,3 +567,31 @@ def test_rs_requires_exact_hour_offset(extra):
     state = State({RS.key: product}, {}, BASE_TIME)
     assert state.precipitation_next_1h is None, "RS offset was truncated"
     assert state.precipitation_next_2h is None
+
+
+@pytest.mark.parametrize(("missing", "unknown", "minute", "wet", "peak"), [
+    ((), (), 3, False, 0.0),
+    ((0,), (), 3, False, None),
+    ((30,), (), 3, False, None),
+    ((30,), (), 3, True, None),
+    ((), (30,), 3, True, None),
+    ((115,), (), 3, True, None),
+    ((0,), (), 5, True, 12.0),
+    ((), (0,), 5, True, 12.0),
+    ((), (), 120, True, None),
+])
+def test_review14_rv_peak(missing, unknown, minute, wet, peak):
+    """Missing and unknown intervals matter only in the remaining forecast."""
+    values = tuple(
+        _rv_value(i, i + 5, None if i in unknown else float(wet and i == 35))
+        for i in range(0, 120, 5) if i not in missing
+    )
+    state = _state(BASE_TIME + timedelta(minutes=minute), values)
+    assert state.maximum_precipitation_intensity == peak
+    if wet and minute < 35:
+        assert state.precipitation_outlook == "expected"
+        assert state.intensity_now == 0.0
+
+
+def test_review14_empty_peak():
+    assert _state(BASE_TIME, ()).maximum_precipitation_intensity is None

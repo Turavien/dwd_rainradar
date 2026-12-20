@@ -276,3 +276,55 @@ async def test_offline_forecast_choice(hass, tmp_path, product, scenario):
         assert len(await restarted._storage.async_forecast_intervals(product)) == 2
     finally:
         await restarted.async_shutdown()
+
+
+@pytest.mark.parametrize("product", [RS, RV], ids=["rs", "rv"])
+@pytest.mark.parametrize("tag", ['"corrected"', None], ids=["etag", "no-validator"])
+async def test_review14_shorter_correction(hass, tmp_path, product, tag):
+    """Use the accepted revision for a new cell and after an offline restart."""
+    hass.config.config_dir = str(tmp_path)
+    stamp = datetime.now(UTC).replace(second=0, microsecond=0) - timedelta(minutes=1)
+    demand = frozenset({product.key})
+    second = (0, 1)
+
+    def publication(last, raw, etag):
+        ends = [stamp + timedelta(minutes=m) for m in (0, 5, 60, last)]
+        body = _tar(*(
+            _frame(product, stamp, start=end - product.interval, end=end, raw=raw)
+            for end in ends
+        ))
+        return FetchResult(product, True, None, data=body, metadata=ProductMetadata(etag=etag))
+
+    async def read(engine):
+        state = await engine.async_update(CELL)
+        return state.precipitation_next_1h if product == RS else state.intensity_now
+
+    scale = 1 if product == RS else 12
+    engine = Engine(hass)
+    engine.register_grid_cell(CELL, demand)
+    engine._fetcher.async_download = AsyncMock(side_effect=[
+        publication(120, 7, '"original"'),
+        publication(115, 3, tag),
+        FetchResult(product, False, None, remote_checked=False),
+        FetchResult(product, False, None, remote_checked=False),
+    ])
+    try:
+        assert await read(engine) == 7 * scale
+        assert await read(engine) == 3 * scale
+        engine.register_grid_cell(second, demand)
+        await engine.async_update(second)
+        after = await read(engine)
+        metadata = engine._metadata_cache[product.key]
+        assert set(engine._snapshots[product.key]) == {CELL, second}
+    finally:
+        await engine.async_shutdown()
+
+    restarted = Engine(hass)
+    restarted.register_grid_cell(CELL, demand)
+    restarted._fetcher.async_download = AsyncMock(side_effect=TimeoutError)
+    try:
+        offline = await read(restarted)
+        assert (after, offline) == (3 * scale, 3 * scale), "lost accepted correction"
+        assert metadata == restarted._metadata_cache[product.key] == ProductMetadata(etag=tag)
+    finally:
+        await restarted.async_shutdown()
