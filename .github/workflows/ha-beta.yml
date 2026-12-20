@@ -1,0 +1,202 @@
+name: Home Assistant beta
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 6 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ha-beta-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      beta: ${{ steps.release.outputs.beta }}
+      python: ${{ steps.release.outputs.python }}
+    steps:
+      - name: Find the newest published beta ahead of stable
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+
+          def api(path, *args):
+              return subprocess.check_output(
+                  ["gh", "api", "--method", "GET", "repos/home-assistant/core/" + path, *args],
+                  text=True, timeout=60,
+              ).strip()
+
+          def report(message):
+              print(message)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  print(message, file=summary)
+
+          version = r"([0-9]{4})\.([1-9]|1[0-2])\.([0-9]+)"
+          latest = json.loads(api("releases/latest"))
+          stable = latest["tag_name"]
+          match = re.fullmatch(version, stable)
+          if not match or latest["draft"] is not False or latest["prerelease"] is not False:
+              raise SystemExit("Invalid stable release")
+          baseline = tuple(map(int, match.groups()))
+          releases = json.loads(api("releases?per_page=100"))
+          if not isinstance(releases, list) or not any(
+              r["tag_name"] == stable and r["draft"] is False and r["prerelease"] is False
+              for r in releases
+          ):
+              raise SystemExit("Cannot confirm stable in recent releases")
+          candidates = []
+          for release in releases:
+              if release["draft"] or not release["prerelease"]:
+                  continue
+              tag = release["tag_name"]
+              beta = re.fullmatch(version + r"b([0-9]+)", tag)
+              if beta:
+                  key = tuple(map(int, beta.groups()))
+                  if key[:3] > baseline:
+                      candidates.append((key, tag))
+          if not candidates:
+              report(f"No newer Home Assistant beta than {stable}. Tests skipped.")
+              raise SystemExit(0)
+
+          selected = max(candidates)[1]
+          python = api("contents/.python-version", "-f", f"ref={selected}",
+                       "-H", "Accept: application/vnd.github.raw+json")
+          if not re.fullmatch(r"3\.[0-9]+\.[0-9]+", python):
+              raise SystemExit("Invalid upstream Python version")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"beta={selected}", f"python={python}", sep="\n", file=output)
+          report(f"Stable {stable}, testing beta {selected} with Python {python}.")
+          PY
+
+  beta:
+    needs: resolve
+    if: needs.resolve.outputs.beta != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      EXPECTED_HA: ${{ needs.resolve.outputs.beta }}
+      EXPECTED_PYTHON: ${{ needs.resolve.outputs.python }}
+      FIXTURE_VERSION: "0.13.375"
+      COVERAGE_VERSION: "7.16.2"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ needs.resolve.outputs.python }}
+
+      - name: Install exact beta and test dependencies
+        shell: bash
+        run: |
+          python -m pip install -r requirements-uv.txt
+          export UV_PYTHON="$(command -v python)"
+          uv pip install "homeassistant==$EXPECTED_HA"
+          overrides="$RUNNER_TEMP/beta-overrides.txt"
+          uv pip freeze | grep -Ei '^(homeassistant|sqlalchemy)==' > "$overrides"
+          test "$(wc -l < "$overrides")" -eq 2
+          printf 'coverage==%s\n' "$COVERAGE_VERSION" >> "$overrides"
+          uv pip install --override "$overrides" \
+            "pytest-homeassistant-custom-component==$FIXTURE_VERSION" \
+            "coverage==$COVERAGE_VERSION" -r requirements.txt \
+            -r requirements-test-projection.txt -r requirements-typing.txt
+
+      # Fixture 0.13.375 targets Core 2026.10.4. In 2026.11 the logger
+      # test helper moved to helpers.py. Remove this when the fixture catches up.
+      - name: Adapt the test fixture to the Core logger helper
+        run: |
+          python - <<'PYTHON'
+          from importlib.metadata import distribution
+          from pathlib import Path
+
+          fixture = distribution("pytest-homeassistant-custom-component")
+          path = Path(fixture.locate_file("pytest_homeassistant_custom_component/common.py"))
+          original = path.read_text()
+          old = "    _clear_logger_overwrites,\n)"
+          new = ")\nfrom homeassistant.components.logger.helpers import _clear_logger_overwrites"
+          if fixture.version != "0.13.375" or original.count(old) != 1:
+              raise SystemExit("Review the beta fixture compatibility step")
+          path.write_text(original.replace(old, new))
+          PYTHON
+
+      - name: Verify beta environment
+        run: |
+          python - <<'PY'
+          import os
+          import platform
+          from importlib.metadata import version
+          from pathlib import Path
+
+          if platform.python_version() != os.environ["EXPECTED_PYTHON"]:
+              raise SystemExit("Unexpected Python version")
+          pins = {
+              "homeassistant": os.environ["EXPECTED_HA"],
+              "pytest-homeassistant-custom-component": os.environ["FIXTURE_VERSION"],
+              "coverage": os.environ["COVERAGE_VERSION"],
+          }
+          for filename in ("requirements.txt", "requirements-test-projection.txt", "requirements-typing.txt"):
+              for line in Path(filename).read_text().splitlines():
+                  package, pin = line.split("==")
+                  pins[package] = pin
+          for package, pin in pins.items():
+              actual = version(package)
+              print(package, actual)
+              if actual != pin:
+                  raise SystemExit(f"Expected {package}=={pin}")
+          PY
+
+      - name: Check strict integration types
+        run: python -m mypy
+
+      - name: Run tests with statement and branch coverage
+        env:
+          COVERAGE_FILE: /tmp/dwd-rainradar.coverage
+        run: |
+          # Initialize Core after assertion rewriting is configured,
+          # but before pytest automatically loads third-party plugins.
+          python -m pytest \
+              -p tools.pytest_bootstrap \
+              -p no:cacheprovider \
+              -W error::pytest.PytestAssertRewriteWarning \
+              --basetemp=/tmp/dwd-rainradar-pytest \
+              --cov=custom_components.dwd_rainradar \
+              --cov-branch \
+              --cov-report=term-missing \
+              tests
+          python -m coverage json -o "$RUNNER_TEMP/radar-coverage.json"
+          python - "$RUNNER_TEMP/radar-coverage.json" <<'PYTHON'
+          import json
+          from pathlib import Path
+          import sys
+
+          totals = json.loads(Path(sys.argv[1]).read_text())["totals"]
+
+          statements = totals["num_statements"]
+          covered_statements = totals["covered_lines"]
+          if statements <= 0:
+              raise SystemExit("No integration statements measured")
+          print(f"Statement coverage: {covered_statements}/{statements} ({covered_statements/statements:.1%})")
+          if totals["missing_lines"] != 0 or covered_statements != statements:
+              raise SystemExit(f'{totals["missing_lines"]} integration statements are uncovered')
+
+          covered = totals["covered_branches"]
+          branches = totals["num_branches"]
+          if branches <= 0:
+              raise SystemExit("No integration branches measured")
+          print(f"Branch coverage: {covered}/{branches} ({covered/branches:.1%})")
+          if totals["missing_branches"] != 0 or covered != branches:
+              raise SystemExit(f'{totals["missing_branches"]} integration branches are uncovered')
+          PYTHON
