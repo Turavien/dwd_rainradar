@@ -2,7 +2,7 @@
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
-[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
 [![Senaste version](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
 [![Senaste commit](https://img.shields.io/github/last-commit/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/commits/main/)
 [![Home Assistant ≥ 2024.12.0](https://img.shields.io/badge/Home%20Assistant-2024.12.0%2B-18BCF2?logo=homeassistant&logoColor=white)](hacs.json)
@@ -14,7 +14,7 @@
 <!-- ha-marketplace:exclude-end -->
 [![Starta konfigurationen](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
-När kommer nederbörden och hur mycket har fallit de senaste 24 timmarna? DWD Rain Radar besvarar båda frågorna i Home Assistant. Den här fristående integrationen använder öppna radardata från Deutscher Wetterdienst (DWD), Tysklands nationella vädertjänst. Varje plats motsvarar en ruta på cirka 1 × 1 km. Alla platser delar på nedladdningarna. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+När kommer nederbörden och hur mycket har fallit de senaste 24 timmarna? DWD Rain Radar besvarar båda frågorna i Home Assistant. Den här fristående integrationen använder öppna radardata från Deutscher Wetterdienst (DWD), Tysklands nationella vädertjänst. Varje plats motsvarar en ruta på cirka 1 × 1 km. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
 
 ## Typiska användningsområden
 
@@ -26,11 +26,12 @@ Radarprognoser kan innehålla osäkerheter och luckor i data. Nederbördstypen b
 
 ## Installation och inställningar
 
-Du behöver Home Assistant **2024.12.0** eller senare, internetåtkomst till DWD och en plats inom radarns täckningsområde.
+Du behöver Home Assistant **2024.12.0** eller senare och en plats inom DWD:s radartäckning. Aktuella data kräver åtkomst till DWD via internet.
 
-1. Öppna arkivet i HACS eller Marketplace och ladda ned **DWD Rain Radar**. Från Home Assistant 2026.11 finns Marketplace inbyggt; äldre versioner kräver HACS. Vid manuell tilläggning använder du `https://github.com/Turavien/dwd_rainradar` och väljer typen Integration.
+1. Sök efter **DWD Rain Radar** under **Inställningar → Marketplace** från och med Home Assistant 2026.11 eller i **HACS** i äldre versioner. Ladda ner integrationen.
 2. Starta om Home Assistant. Öppna **Inställningar → Enheter och tjänster → Lägg till integration** och sök efter **DWD Rain Radar**.
-3. Namnge platsen och välj den på kartan eller ange koordinaterna. Alla sex sensorgrupper är förvalda.
+3. Namnge platsen och välj den på kartan eller ange koordinaterna. Välj **Fortsätt konfigurera offline** om anslutningen till DWD misslyckas.
+4. Välj önskade sensorgrupper. Alla sex sensorgrupper är förvalda.
 
 Välj **Konfigurera** (⚙) vid platsen för att ändra sensorgrupperna. Home Assistant tar bort entiteter för grupper som du väljer bort. Välj **Konfigurera om** i menyn för att ändra namn eller koordinater.
 
@@ -48,7 +49,7 @@ Välj **Konfigurera** (⚙) vid platsen för att ändra sensorgrupperna. Home As
 | RADOLAN RW | Uppmätt nederbörd i mm under den senaste tillgängliga timmen och perioder upp till 48 timmar. Alla perioder slutar vid den senaste mätningen. |
 | RADVOR RS | Prognostiserad mängd i mm under den första timmen eller de första två timmarna från analystidpunkten. Vid publicering har en del av den första timmen redan gått. |
 | RADVOR RV | Prognostiserad intensitet i mm/h för aktuellt femminutersintervall och om 5, 10 och 15 min. Maxvärdet och utsikterna gäller resten av prognosen, upp till två timmar från analysen. |
-| HymecNG | Analys av nederbördstypen nära marken, exempelvis duggregn, snö eller hagel. Analysen är oberoende av RV-prognosen. |
+| HymecNG | Analys av nederbördstypen nära marken, exempelvis duggregn, snö eller hagel. Den visade typen kan också bero på den aktuella RV-prognosen. |
 
 **Tid till nästa nederbörd** visar minuter till första intervallet med nederbörd och visar 0 under pågående nederbörd. **Nederbördsutsikter** visar om det faller nederbörd nu eller väntas nederbörd senare, även när den exakta starttiden är okänd. **Ingen nederbörd väntas** kräver att prognosen är sammanhängande och torr ända till slutet.
 
@@ -99,7 +100,7 @@ Välj **Konfigurera** (⚙) vid platsen för att ändra sensorgrupperna. Home As
 
 ## Kontrollpanel och automationer
 
-Aktivera gruppen för nederbördshändelser. Kopiera platsens entitets-ID:n under **Inställningar → Enheter och tjänster → Entiteter** och ersätt exempelvärdena i YAML.
+Aktivera gruppen för nederbördshändelser. Exemplen använder **Home**. Om dina entitets-ID:n skiljer sig hittar du dem under **Inställningar → Enheter och tjänster → Entiteter**. Anpassa då YAML-koden.
 
 ### Nästa nederbörd på en rad
 
@@ -109,8 +110,8 @@ Välj korttypen **Manuell** på kontrollpanelen och klistra in hela YAML-exemple
 type: markdown
 title: Nederbörd
 content: |-
-  {% set outlook = states('sensor.example_outlook') %}
-  {% set timer = 'sensor.example_next_precipitation_in' %}
+  {% set outlook = states('sensor.home_outlook') %}
+  {% set timer = 'sensor.home_next_precipitation_in' %}
   {% if outlook == 'active' %}
     Nu
   {% elif outlook == 'none_expected' %}
@@ -135,7 +136,7 @@ alias: DWD Rain Radar – Nederbördsvarning
 triggers:
   - trigger: template
     value_template: >-
-      {% set minutes = states('sensor.example_next_precipitation_in') | float(0) %}
+      {% set minutes = states('sensor.home_next_precipitation_in') | float(0) %}
       {{ 0 < minutes <= 15 }}
 actions:
   - action: persistent_notification.create
@@ -161,13 +162,24 @@ Kontrollera **Nederbörd senaste 24 h** före bevattning. Du kan till exempel ko
 
 ## Uppdatering och felsökning
 
-Sensorerna utvärderas var 30:e sekund. DWD publicerar normalt RV, RS och HymecNG var femte minut och RW var tionde minut. Integrationen tar hänsyn till publiceringsfördröjningen. Vid varje uppdatering delar alla platser på nedladdningen av varje radarprodukt.
+Sensorerna utvärderas var 30:e sekund. DWD publicerar normalt RV, RS och HymecNG var femte minut och RW var tionde minut. Integrationen tar hänsyn till publiceringsfördröjningen. Bara produkter som minst en plats behöver hämtas. För nederbördstypen används även RV. Saknade RW-timmar hämtas bara om någon plats använder rullande summor.
 
-* **Installationen misslyckas.** Kontrollera radartäckningen och anslutningen till `opendata.dwd.de`.
-* **En grupp saknas eller är otillgänglig.** Kontrollera alternativen. Data äldre än 39 min för RW eller 13 min för RS, RV och HymecNG är för gamla. Berörda sensorer blir otillgängliga. Ladda ned diagnostiken för att se dataålder och fel. Platsens namn och koordinater utelämnas.
-* **Summan för 24 eller 48 timmar är okänd.** Saknade timmar hämtas i bakgrunden. Summan visas först när det finns data för varje timme i perioden, även vid torrt väder.
-* **Typ och intensitet verkar inte stämma överens.** HymecNG och RV använder olika data. Om HymecNG ligger under detektionsgränsen och det aktuella RV-intervallet är giltigt och torrt visas **Ingen nederbördstyp**. I övriga fall under gränsen visas **Under detektionsgränsen**. **Ingen nederbörd** är en uttrycklig klassning från HymecNG.
-* **Arkivkonflikt.** Öppna **Inställningar → System → Lagningar** för att se berörda sökvägar och instruktioner för att flytta datamappen.
+### När data saknas
+
+* **Installationen misslyckas.** Kontrollera radartäckningen och anslutningen till `opendata.dwd.de`. Vid start kan Home Assistant använda aktuella lokala data. Om ingen vald grupp har användbara data försöker Home Assistant automatiskt igen. Du behöver inte skapa platsen på nytt.
+* **En grupp saknas eller är otillgänglig.** Kontrollera alternativen. Data äldre än 39 min för RW eller 13 min för RS, RV och HymecNG är för gamla. Berörda sensorer blir otillgängliga.
+* **Summan för 24 eller 48 timmar är okänd.** Saknade timmar hämtas i bakgrunden. Summan visas först när det finns data för varje timme i perioden, även vid torrt väder. Saknade värden räknas inte som 0 mm. Erfarenheten visar att data ibland saknas, särskilt i utkanten av DWD:s radartäckning.
+
+### När typ och intensitet inte stämmer överens
+
+* **Oklassificerad** kan visas om HymecNG anger **Ingen nederbörd** men aktuella RV-data förutser nederbörd under det pågående femminutersintervallet, till exempel 0,02 mm/h. Intensiteten räcker inte för att avgöra typen.
+* Om HymecNG anger **Under detektionsgränsen** visas detta såvida inte aktuella RV-data visar att det pågående intervallet är torrt. Då visas **Ingen nederbördstyp**.
+
+### Diagnostik och lokalt arkiv
+
+Ladda ned diagnostiken för att se dataålder och fel. Platsens namn och koordinater utelämnas. Granska hela diagnostikfilen innan du delar den offentligt. Säkerhetskopiera berörda filer utanför arkivmapparna innan du löser en konflikt.
+
+**Arkivkonflikt.** Öppna **Inställningar → System → Lagningar** för att se berörda sökvägar och instruktioner för att flytta datamappen.
 
 Ta bort platsen via integrationspostens meny. När sista platsen tagits bort kan du radera mappen med radardata `.cache/dwd_rainradar` i Home Assistants konfigurationskatalog.
 
@@ -175,4 +187,4 @@ Ta bort platsen via integrationspostens meny. När sista platsen tagits bort kan
 
 Data från Deutscher Wetterdienst (DWD). Projektet bygger på **DWD Precipitation** av Hoffmann77. Sedan 2026 har Turavien gjort omfattande ändringar i de härledda filerna och denna README. Projektet ges ut under Apache-licens 2.0. MIT-licenstexten för tidigare wradlib-komponenter finns kvar. [Ursprungligt projekt](https://github.com/Hoffmann77/ha-dwd-precipitation) · [Apache 2.0](LICENSE) · [Licenstext för wradlib](custom_components/dwd_rainradar/radar/LICENSE.txt)
 
-[Rapportera ett problem eller föreslå en förbättring](https://github.com/Turavien/dwd_rainradar/issues) · [Testdata och prestandamätningar](tests/fixtures/dwd/README.md)
+[Rapportera ett problem eller föreslå en förbättring](https://github.com/Turavien/dwd_rainradar/issues) · [Rapportera en sårbarhet privat](https://github.com/Turavien/dwd_rainradar/security/advisories/new) · [Säkerhetspolicy](SECURITY.md) · [Testdata och prestandamätningar](tests/fixtures/dwd/README.md)

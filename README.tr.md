@@ -2,7 +2,7 @@
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
-[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
 [![Son sürüm](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
 [![Son commit](https://img.shields.io/github/last-commit/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/commits/main/)
 [![Home Assistant ≥ 2024.12.0](https://img.shields.io/badge/Home%20Assistant-2024.12.0%2B-18BCF2?logo=homeassistant&logoColor=white)](hacs.json)
@@ -14,7 +14,7 @@
 <!-- ha-marketplace:exclude-end -->
 [![Home Assistant kurulumunu başlat](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
-Bulunduğunuz yerde yağış ne zaman başlayacak? Son 24 saatte ne kadar yağış düştü? DWD Rain Radar, Home Assistant içinde her iki soruyu da yanıtlar. Bu bağımsız entegrasyon, Almanya’nın ulusal meteoroloji kurumu Deutscher Wetterdienst (DWD) tarafından yayımlanan açık radar verilerini kullanır. Her konum yaklaşık 1 × 1 km’lik bir hücreye karşılık gelir. İndirilen veriler tüm konumlar için ortak kullanılır. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+Bulunduğunuz yerde yağış ne zaman başlayacak? Son 24 saatte ne kadar yağış düştü? DWD Rain Radar, Home Assistant içinde her iki soruyu da yanıtlar. Bu bağımsız entegrasyon, Almanya’nın ulusal meteoroloji kurumu Deutscher Wetterdienst (DWD) tarafından yayımlanan açık radar verilerini kullanır. Her konum yaklaşık 1 × 1 km’lik bir hücreye karşılık gelir. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
 
 ## Tipik kullanım alanları
 
@@ -26,11 +26,12 @@ Radar tahminleri belirsizlikler ve veri boşlukları içerebilir. Yağış tür�
 
 ## Kurulum ve yapılandırma
 
-Home Assistant **2024.12.0** veya üzeri, DWD’ye internet erişimi ve radar kapsama alanında bir konum gerekir.
+Home Assistant **2024.12.0** veya üzeri ve DWD radar kapsama alanında bir konum gerekir. Güncel veriler için DWD’ye internet erişimi gerekir.
 
-1. Depoyu HACS veya Marketplace içinde açın ve **DWD Rain Radar** entegrasyonunu indirin. Home Assistant 2026.11 ve üzeri sürümlerde yerleşik Marketplace bulunur; önceki sürümler HACS gerektirir. Elle eklemek için `https://github.com/Turavien/dwd_rainradar` adresini kullanın ve entegrasyon türünü seçin.
+1. Home Assistant 2026.11 ve sonrasında **Ayarlar → Marketplace** bölümünde, önceki sürümlerde **HACS** içinde **DWD Rain Radar** entegrasyonunu arayıp indirin.
 2. Home Assistant’ı yeniden başlatın. **Ayarlar → Cihazlar ve hizmetler → Entegrasyon ekle** yolunu izleyip **DWD Rain Radar** entegrasyonunu arayın.
-3. Konuma ad verin, haritadan seçin veya koordinatları girin. Başlangıçta altı sensör grubunun tümü seçilidir.
+3. Konuma ad verin, haritadan seçin veya koordinatları girin. DWD bağlantısı kurulamazsa **Kuruluma çevrimdışı devam et** seçeneğini işaretleyin.
+4. İstediğiniz sensör gruplarını seçin. Başlangıçta altı sensör grubunun tümü seçilidir.
 
 Sensör gruplarını değiştirmek için konumun yanındaki **Yapılandır** (⚙) seçeneğini kullanın. Home Assistant seçimi kaldırılan grupların varlıklarını siler. Adı veya koordinatları değiştirmek için menüden **Yeniden Yapılandır** seçeneğini seçin.
 
@@ -48,7 +49,7 @@ Sensör gruplarını değiştirmek için konumun yanındaki **Yapılandır** (�
 | RADOLAN RW | Ölçüm verisi bulunan son bir saat ve 48 saate kadar uzanan dönemler için mm cinsinden ölçülen toplam yağış. Tüm dönemler son ölçümde biter. |
 | RADVOR RS | Analiz zamanından itibaren ilk bir veya iki saat için mm cinsinden beklenen toplam yağış. Tahmin yayımlandığında ilk saatin bir bölümü geçmiştir. |
 | RADVOR RV | İçinde bulunulan beş dakikalık aralık ve 5, 10, 15 dakika sonrası için mm/h cinsinden tahmini yağış şiddeti. En yüksek değer ve genel tahmin, analizden en fazla iki saat sonrasına kadar kalan süreyi kapsar. |
-| HymecNG | Yere yakın yağış türünün analizi (örneğin çisenti, kar veya dolu). RV tahmininden bağımsızdır. |
+| HymecNG | Yere yakın yağış türünün analizi (örneğin çisenti, kar veya dolu). Gösterilen tür bazen güncel RV tahminine de bağlıdır. |
 
 **Bir sonraki yağışa kalan süre** ilk yağışlı aralığa kalan dakikayı, yağış sürerken de 0 değerini gösterir. **Yağış beklentisi** sensörü, başlangıç zamanı bilinmese bile şu anda yağış olup olmadığını veya daha sonra yağış beklenip beklenmediğini gösterir. **Yağış beklenmiyor** durumu için tahmin sonuna kadar kesintisiz yağışsız veri gerekir.
 
@@ -99,7 +100,7 @@ Sensör gruplarını değiştirmek için konumun yanındaki **Yapılandır** (�
 
 ## Pano ve otomasyonlar
 
-Yağış olayı grubunu etkinleştirin. Konumunuzun varlık kimliklerini **Ayarlar → Cihazlar ve hizmetler → Varlıklar** bölümünden kopyalayıp YAML örneklerindeki kimliklerin yerine yazın.
+Yağış olayı grubunu etkinleştirin. Örneklerde **Home** konumu kullanılır. Varlık kimlikleriniz farklıysa **Ayarlar → Cihazlar ve hizmetler → Varlıklar** bölümünden kontrol edip YAML kodunu düzenleyin.
 
 ### Bir sonraki yağış tek satırda
 
@@ -109,8 +110,8 @@ Panoya kart eklerken **Manuel** seçeneğini seçip YAML kodunun tamamını yap�
 type: markdown
 title: Yağış
 content: |-
-  {% set outlook = states('sensor.example_outlook') %}
-  {% set timer = 'sensor.example_next_precipitation_in' %}
+  {% set outlook = states('sensor.home_outlook') %}
+  {% set timer = 'sensor.home_next_precipitation_in' %}
   {% if outlook == 'active' %}
     Şimdi
   {% elif outlook == 'none_expected' %}
@@ -135,7 +136,7 @@ alias: DWD Rain Radar – Yağış bildirimi
 triggers:
   - trigger: template
     value_template: >-
-      {% set minutes = states('sensor.example_next_precipitation_in') | float(0) %}
+      {% set minutes = states('sensor.home_next_precipitation_in') | float(0) %}
       {{ 0 < minutes <= 15 }}
 actions:
   - action: persistent_notification.create
@@ -161,13 +162,24 @@ Sulamadan önce **Son 24 saatteki yağış** değerine bakın. Örneğin en az 2
 
 ## Güncelleme ve sorun giderme
 
-Sensörler 30 saniyede bir değerlendirilir. DWD genellikle RV, RS ve HymecNG verilerini beş, RW verilerini on dakikada bir yayımlar. Entegrasyon yayın gecikmesini hesaba katar. Her güncellemede, her radar ürünü için indirilen veriler tüm konumlar tarafından paylaşılır.
+Sensörler 30 saniyede bir değerlendirilir. DWD genellikle RV, RS ve HymecNG verilerini beş, RW verilerini on dakikada bir yayımlar. Entegrasyon yayın gecikmesini hesaba katar. Yalnızca en az bir konumun ihtiyaç duyduğu ürünler indirilir. Yağış türü için RV de kullanılır. Eksik RW saatleri yalnızca bir konumda kayan toplamlar kullanılıyorsa tamamlanır.
 
-* **Kurulum başarısız.** Radar kapsamını ve `opendata.dwd.de` adresine erişimi kontrol edin.
-* **Sensör grubu eksik veya kullanılamıyor.** Konum seçeneklerine bakın. RW için 39, RS, RV ve HymecNG için 13 dakikadan eski veriler geçersizdir. İlgili sensörler kullanılamaz duruma geçer. Veri yaşını ve hataları görmek için entegrasyonun tanılama verilerini indirin. Konum adı ve koordinatları bu verilere eklenmez.
-* **24 veya 48 saatlik toplam bilinmiyor.** Eksik saatler arka planda indirilir. Yağış olmasa bile toplam, ancak dönemin her saati için veri bulunduğunda gösterilir.
-* **Tür ile şiddet farklı görünüyor.** HymecNG ve RV farklı verilere dayanır. HymecNG sinyali eşik altındaysa ve şu anki geçerli RV aralığı yağışsızsa **Yağış türü yok** gösterilir. Diğer eşik altı durumlarda **Algılama eşiğinin altında** görünür. **Yağış yok**, HymecNG’nin açıkça verdiği bir sınıftır.
-* **Arşiv çakışması.** Etkilenen yollar ve taşıma talimatları için **Ayarlar → Sistem → Onarımlar** bölümünü açın.
+### Veriler eksikse
+
+* **Kurulum başarısız.** Radar kapsamını ve `opendata.dwd.de` adresine erişimi kontrol edin. Home Assistant başlatılırken güncel yerel verileri kullanabilir. Seçilen grupların hiçbirinde kullanılabilir veri yoksa otomatik olarak yeniden dener. Konumu yeniden eklemeniz gerekmez.
+* **Sensör grubu eksik veya kullanılamıyor.** Konum seçeneklerine bakın. RW için 39, RS, RV ve HymecNG için 13 dakikadan eski veriler geçersizdir. İlgili sensörler kullanılamaz duruma geçer.
+* **24 veya 48 saatlik toplam bilinmiyor.** Eksik saatler arka planda indirilir. Yağış olmasa bile toplam, ancak dönemin her saati için veri bulunduğunda gösterilir. Eksik veri 0 mm sayılmaz. Deneyimlerimize göre özellikle DWD radar kapsama alanının sınırlarında zaman zaman veri eksiklikleri görülebilir.
+
+### Yağış türü ile şiddeti uyuşmuyorsa
+
+* HymecNG **Yağış yok** bildirirken güncel RV verileri içinde bulunulan beş dakikalık aralık için örneğin 0,02 mm/h yağış öngörüyorsa **Sınıflandırılmamış** görünebilir. Yalnızca şiddete bakarak yağış türü belirlenemez.
+* HymecNG **Algılama eşiğinin altında** bildirdiğinde bu durum gösterilir. Ancak güncel RV verilerine göre içinde bulunulan aralıkta yağış yoksa **Yağış türü yok** gösterilir.
+
+### Tanılama ve yerel arşiv
+
+Veri yaşını ve hataları görmek için entegrasyonun tanılama verilerini indirin. Konum adı ve koordinatları bu verilere eklenmez. Paylaşmadan önce tanılama dosyasının tamamını gözden geçirin. Bir çakışmayı gidermeden önce ilgili dosyaları arşiv dizinlerinin dışında yedekleyin.
+
+**Arşiv çakışması.** Etkilenen yollar ve taşıma talimatları için **Ayarlar → Sistem → Onarımlar** bölümünü açın.
 
 Konumu entegrasyon kaydının menüsünden kaldırın. Son konumu kaldırdıktan sonra Home Assistant yapılandırma dizinindeki `.cache/dwd_rainradar` klasörünü ve içindeki radar verilerini silebilirsiniz.
 
@@ -175,4 +187,4 @@ Konumu entegrasyon kaydının menüsünden kaldırın. Son konumu kaldırdıktan
 
 Veri kaynağı Deutscher Wetterdienst (DWD). Proje Hoffmann77’nin **DWD Precipitation** çalışmasından türetilmiştir. Turavien, türetilen dosyalarda ve bu README’de 2026’dan bu yana kapsamlı değişiklikler yapmıştır. Proje Apache 2.0 lisansıyla dağıtılır. Eski wradlib bileşenlerinin MIT lisans bildirimi korunmuştur. [Özgün proje](https://github.com/Hoffmann77/ha-dwd-precipitation) · [Apache 2.0](LICENSE) · [wradlib lisans bildirimi](custom_components/dwd_rainradar/radar/LICENSE.txt)
 
-[Sorun bildirin veya iyileştirme önerin](https://github.com/Turavien/dwd_rainradar/issues) · [Test verileri ve performans ölçümleri](tests/fixtures/dwd/README.md)
+[Sorun bildirin veya iyileştirme önerin](https://github.com/Turavien/dwd_rainradar/issues) · [Güvenlik açığını gizli olarak bildirin](https://github.com/Turavien/dwd_rainradar/security/advisories/new) · [Güvenlik politikası](SECURITY.md) · [Test verileri ve performans ölçümleri](tests/fixtures/dwd/README.md)
