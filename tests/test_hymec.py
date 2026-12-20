@@ -117,12 +117,13 @@ async def test_background_analysis_lifecycle(hass, tmp_path):
     fetcher.async_download.return_value = analysis(timestamp=NOW - timedelta(minutes=5))
     await service._update()
     assert service.current(CELLS[0]).values[0].timestamp == NOW
+    assert service.diagnostics(None)["update_errors"]["errors"] == 1
 
     fetcher.async_download.side_effect = TimeoutError()
     await service._update()
     await service._update()
     assert service.diagnostics(None)["update_failed"]
-    assert service.diagnostics(None)["update_errors"]["errors"] == 2
+    assert service.diagnostics(None)["update_errors"]["errors"] == 3
     assert service.diagnostics(None)["update_errors"]["last_error_type"] == "TimeoutError"
     assert service.current(CELLS[0]).values[0].value == 0
 
@@ -420,3 +421,81 @@ def test_start_missing_pixel():
         products[product.key] = DecodedProduct(product, ProductMetadata(), (missing,))
     state = State(products, {}, NOW)
     assert not state.has_initial_radar(frozenset({"history", "current", "event"}))
+
+
+@pytest.mark.parametrize("after_timeout", [False, True])
+async def test_hymec_delayed_run_diagnostics(hass, tmp_path, after_timeout):
+    """Reject a delayed download until a valid same-time correction arrives."""
+    hass.config.config_dir = str(tmp_path)
+    fetcher = AsyncMock()
+    storage = Storage(hass)
+    service = Hymec(hass, fetcher, Decoder(hass), storage)
+    callbacks = [MagicMock(), MagicMock()]
+    for cell, callback in zip(CELLS[:2], callbacks, strict=True):
+        service.subscribe(cell, callback)
+    accepted = analysis([3, 7])
+    delayed = analysis([1, 1], NOW - timedelta(minutes=5))
+    correction = analysis([7, 3])
+    await service._accept(accepted)
+    if after_timeout:
+        fetcher.async_download.side_effect = TimeoutError()
+        await service._update()
+        assert service.diagnostics(None)["update_failed"]
+    fetcher.async_download.side_effect = [delayed, correction]
+    await service._update()
+    assert service._latest is accepted
+    assert (await storage.async_read_latest_product(HYMEC)).data == accepted.data
+    for callback in callbacks:
+        callback.assert_called_once()
+    diagnostics = service.diagnostics(None)
+    assert diagnostics["update_failed"], "delayed HymecNG reported as success"
+    assert diagnostics["update_errors"]["errors"] == 1 + int(after_timeout)
+    assert diagnostics["update_errors"]["last_error_type"] == "ValueError"
+
+    await service._update()
+    assert not service.diagnostics(None)["update_failed"]
+    assert service._latest is correction
+    assert (await storage.async_read_latest_product(HYMEC)).data == correction.data
+    assert [service.current(cell).values[0].value for cell in CELLS[:2]] == [7, 3]
+    for callback in callbacks:
+        assert callback.call_count == 2
+    await service.shutdown()
+
+
+async def test_hymec_late_cell_after_304(hass, tmp_path):
+    """Retry a damaged cell added while a conditional download is pending."""
+    hass.config.config_dir = str(tmp_path)
+    fetcher = AsyncMock()
+    storage = Storage(hass)
+    service = Hymec(hass, fetcher, Decoder(hass), storage)
+    first, second = MagicMock(), MagicMock()
+    service.subscribe(CELLS[0], first)
+    cached = analysis([3, float("nan")], dtype="f4")
+    cached.metadata = ProductMetadata(etag='"cached"')
+    await service._accept(cached)
+
+    async def unchanged(product, metadata, timestamp):
+        service.subscribe(CELLS[1], second)
+        return FetchResult(product, False, None, metadata=metadata)
+
+    fetcher.async_download.side_effect = unchanged
+    await service._update()
+    fetcher.async_download.assert_awaited_once_with(HYMEC, cached.metadata, NOW)
+    assert service.diagnostics(None)["update_failed"]
+    assert service.diagnostics(None)["update_errors"]["errors"] == 1
+    assert service.current(CELLS[0]).values[0].value == 3
+    assert service.current(CELLS[1]) is None
+    assert (await storage.async_read_latest_product(HYMEC)).data == cached.data
+    first.assert_called_once()
+    second.assert_not_called()
+
+    fetcher.async_download.side_effect = None
+    fetcher.async_download.return_value = analysis([7, 3], NOW + timedelta(minutes=5))
+    await service._update()
+    fetcher.async_download.assert_awaited_with(HYMEC, force=True)
+    assert fetcher.async_download.await_count == 2
+    assert not service.diagnostics(None)["update_failed"]
+    assert [service.current(cell).values[0].value for cell in CELLS[:2]] == [7, 3]
+    assert first.call_count == 2
+    second.assert_called_once()
+    await service.shutdown()

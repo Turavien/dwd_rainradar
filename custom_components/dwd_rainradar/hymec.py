@@ -135,7 +135,7 @@ class Hymec:
         timestamp = values[cells[0]].values[0].timestamp
         latest_timestamp = self._latest.timestamp if self._latest else None
         if latest_timestamp is not None and timestamp < latest_timestamp:
-            return
+            raise ValueError("HymecNG download predates the accepted radar run")
         if result.downloaded:
             await self._storage.async_store_product(result)
         self._latest = result
