@@ -8,6 +8,15 @@ import pytest
 pytest_plugins = "pytest_homeassistant_custom_component"
 
 
+@pytest.fixture(scope="session")
+def mock_bluetooth_adapters() -> None:
+    """Override the HA plugin's automatic adapter mocks for this suite.
+
+    DWD Rain Radar uses no Bluetooth adapters. Its tests should not depend
+    on the private adapter recovery API of the installed Bluetooth stack.
+    """
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(
     enable_custom_integrations,
