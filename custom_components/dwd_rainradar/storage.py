@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from hashlib import sha256
+import ctypes
+import errno
 import json
 import logging
 import os
@@ -35,6 +37,33 @@ _LOGGER = logging.getLogger(__name__)
 _METADATA_FILENAME = "metadata.json"
 _MAX_METADATA_BYTES = 32 * 1024
 _PRODUCTS = {product.key: product for product in (RW, RS, RV, HYMEC)}
+
+
+class _BlockedEntry(OSError):
+    """The directory was opened but this name could not be removed."""
+
+
+def _publish_history(directory: int, temporary: str, name: str) -> None:
+    """Publish a complete file exclusively, including on linkless Linux mounts."""
+    try:
+        os.link(temporary, name, src_dir_fd=directory, dst_dir_fd=directory,
+                follow_symlinks=False)
+        return
+    except OSError as err:
+        if err.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS):
+            raise
+
+    # Never emulate exclusive publication with exists() followed by replace().
+    try:
+        rename = ctypes.CDLL(None, use_errno=True).renameat2
+    except AttributeError as err:
+        raise OSError(errno.ENOSYS, "Exclusive rename unavailable") from err
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    rename.restype = ctypes.c_int
+    rename_noreplace = 1
+    if rename(directory, os.fsencode(temporary), directory, os.fsencode(name), rename_noreplace):
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code))
 
 
 class CacheReadError(OSError):
@@ -885,8 +914,7 @@ class Storage:
                     os.replace(temporary, path.name, src_dir_fd=directory, dst_dir_fd=directory)
                 else:
                     try:
-                        os.link(temporary, path.name, src_dir_fd=directory,
-                                dst_dir_fd=directory, follow_symlinks=False)
+                        _publish_history(directory, temporary, path.name)
                     except FileExistsError:
                         # The name appeared after the initial check.
                         self._require_regular_target(directory, path.name)
@@ -904,7 +932,12 @@ class Storage:
         """Remove an archive name without following directory or file links."""
         try:
             with self._open_directory(path.parent) as directory:
-                os.unlink(path.name, dir_fd=directory)
+                try:
+                    os.unlink(path.name, dir_fd=directory)
+                except OSError as err:
+                    if err.errno in (errno.EPERM, errno.EACCES, errno.EBUSY):
+                        raise _BlockedEntry(err.errno, "Archive entry blocked") from err
+                    raise
                 os.fsync(directory)
         except FileNotFoundError:
             # Missing names and already removed parent directories are harmless.
@@ -941,6 +974,7 @@ class Storage:
         cutoff = cutoff.replace(second=0, microsecond=0)
         deleted = 0
         attempted = False
+        blocked: _BlockedEntry | None = None
 
         try:
 
@@ -964,7 +998,12 @@ class Storage:
                     )
 
                     attempted = True
-                    self._unlink_cached_file(file_path)
+                    try:
+                        self._unlink_cached_file(file_path)
+                    except _BlockedEntry as err:
+                        # Keep a single error for the normal diagnostic and retry path.
+                        blocked = err
+                        continue
 
                     deleted += 1
 
@@ -974,6 +1013,9 @@ class Storage:
                 self._invalidate_file_cache(
                     product.key,
                 )
+
+        if blocked is not None:
+            raise blocked
 
         _LOGGER.debug(
             "Storage[%s]: prune finished, deleted=%d",

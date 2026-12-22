@@ -173,7 +173,7 @@ Sensörler 30 saniyede bir değerlendirilir. DWD genellikle RV, RS ve HymecNG ve
 ### Yağış türü ile şiddeti uyuşmuyorsa
 
 * HymecNG **Yağış yok** bildirirken güncel RV verileri içinde bulunulan beş dakikalık aralık için örneğin 0,02 mm/h yağış öngörüyorsa **Sınıflandırılmamış** görünebilir. Yalnızca şiddete bakarak yağış türü belirlenemez.
-* HymecNG **Algılama eşiğinin altında** bildirdiğinde bu durum gösterilir. Ancak güncel RV verilerine göre içinde bulunulan aralıkta yağış yoksa **Yağış türü yok** gösterilir.
+* Sinyal HymecNG algılama eşiğinin altındaysa **Belirlenemiyor** ifadesi gösterilir. Güncel RV verilerine göre içinde bulunulan zaman aralığında yağış yoksa bunun yerine **Yağış türü yok** ifadesi gösterilir.
 
 ### Tanılama ve yerel arşiv
 

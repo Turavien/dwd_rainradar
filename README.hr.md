@@ -173,7 +173,7 @@ Senzori se obrađuju svakih 30 sekundi. DWD obično objavljuje RV, RS i HymecNG 
 ### Kada se vrsta i intenzitet oborine ne slažu
 
 * **Nerazvrstano** se može prikazati ako HymecNG javlja **Bez oborine**, a svježi podaci RV predviđaju oborinu u trenutačnom petominutnom intervalu, primjerice 0,02 mm/h. Sam intenzitet ne određuje vrstu oborine.
-* Ako HymecNG javlja **Ispod praga detekcije**, prikazuje se to stanje, osim ako svježi podaci RV pokazuju da u trenutačnom intervalu nema oborine. Tada se prikazuje **Nema vrste oborine**.
+* Kada je signal ispod praga detekcije sustava HymecNG, prikazuje se **Nije moguće odrediti**. Ako svježi podaci RV pokazuju da u trenutačnom intervalu nema oborine, umjesto toga prikazuje se **Nema vrste oborine**.
 
 ### Dijagnostika i lokalna arhiva
 

@@ -157,7 +157,7 @@
           "graupel": "Снежна крупа",
           "small_hail": "Дребна градушка",
           "large_hail": "Едра градушка",
-          "no_precipitation_detected": "Под прага на откриване",
+          "no_precipitation_detected": "Не може да се определи",
           "no_precipitation_type": "Не е установен вид валеж"
         }
       },

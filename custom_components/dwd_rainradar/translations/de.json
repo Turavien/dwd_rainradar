@@ -157,7 +157,7 @@
           "graupel": "Graupel",
           "small_hail": "Kleiner Hagel",
           "large_hail": "Großer Hagel",
-          "no_precipitation_detected": "Unter der Nachweisgrenze",
+          "no_precipitation_detected": "Nicht bestimmbar",
           "no_precipitation_type": "keine Niederschlagsart"
         }
       },

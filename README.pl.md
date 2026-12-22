@@ -173,7 +173,7 @@ Czujniki są przeliczane co 30 sekund. DWD zwykle publikuje RV, RS i HymecNG co 
 ### Gdy rodzaj i intensywność opadu się różnią
 
 * **Niesklasyfikowany** może się pojawić, gdy HymecNG podaje **Brak opadu**, a aktualne dane RV przewidują opad w bieżącym przedziale pięciominutowym, np. 0,02 mm/h. Sama intensywność nie określa rodzaju opadu.
-* Jeżeli HymecNG podaje **Poniżej progu wykrywalności**, czujnik pokazuje ten stan, chyba że aktualne dane RV wskazują brak opadu w bieżącym przedziale. Wtedy pojawia się **Brak rodzaju opadu**.
+* Gdy sygnał jest poniżej progu wykrywalności HymecNG, czujnik wyświetla **Nie można określić**. Jeśli aktualne dane RV wskazują na brak opadów w bieżącym przedziale czasu, zamiast tego pojawia się **Brak rodzaju opadu**.
 
 ### Diagnostyka i archiwum lokalne
 

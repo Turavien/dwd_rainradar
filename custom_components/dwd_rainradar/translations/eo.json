@@ -157,7 +157,7 @@
           "graupel": "Krupio (mola hajlo)",
           "small_hail": "Etgrajna hajlo",
           "large_hail": "Grandgrajna hajlo",
-          "no_precipitation_detected": "Sub la detekta sojlo",
+          "no_precipitation_detected": "Nedeterminebla",
           "no_precipitation_type": "Neniu speco detektita"
         }
       },

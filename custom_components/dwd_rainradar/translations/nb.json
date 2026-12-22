@@ -157,7 +157,7 @@
           "graupel": "Sprøhagl",
           "small_hail": "Små hagl",
           "large_hail": "Store hagl",
-          "no_precipitation_detected": "Under deteksjonsgrensen",
+          "no_precipitation_detected": "Kan ikke bestemmes",
           "no_precipitation_type": "Ingen nedbørtype"
         }
       },

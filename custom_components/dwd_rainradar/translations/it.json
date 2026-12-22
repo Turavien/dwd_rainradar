@@ -157,7 +157,7 @@
           "graupel": "Neve tonda",
           "small_hail": "Grandine di piccole dimensioni",
           "large_hail": "Grandine di grandi dimensioni",
-          "no_precipitation_detected": "Sotto la soglia di rilevamento",
+          "no_precipitation_detected": "Non determinabile",
           "no_precipitation_type": "Nessun tipo di precipitazione"
         }
       },

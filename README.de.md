@@ -176,7 +176,7 @@ Alle 30 Sekunden wertet die Integration die vorhandenen Daten neu aus. Der DWD v
 HymecNG analysiert die Niederschlagsart in Bodennähe. RV liefert die vorhergesagte Intensität für das aktuelle Fünf-Minuten-Intervall. Beide können voneinander abweichen.
 
 * **Nicht klassifiziert** erscheint unter anderem, wenn HymecNG *Kein Niederschlag* meldet, aktuelle RV-Daten aber Niederschlag anzeigen, etwa 0,02 mm/h. Die Niederschlagsart lässt sich daraus nicht ableiten.
-* **Unter der Nachweisgrenze** erscheint, wenn HymecNG diesen Zustand meldet. Zeigen aktuelle RV-Daten zugleich ein trockenes Intervall, erscheint stattdessen **keine Niederschlagsart**.
+* **Nicht bestimmbar** erscheint, wenn das Signal bei HymecNG unter der Nachweisgrenze liegt. Zeigen aktuelle RV-Daten für das laufende Intervall keinen Niederschlag an, erscheint stattdessen **keine Niederschlagsart**.
 
 ### Diagnose und lokales Archiv
 

@@ -157,7 +157,7 @@
           "graupel": "Korrelsneeuw",
           "small_hail": "Kleine hagelstenen",
           "large_hail": "Grote hagelstenen",
-          "no_precipitation_detected": "Onder de detectiegrens",
+          "no_precipitation_detected": "Niet te bepalen",
           "no_precipitation_type": "Geen neerslagsoort"
         }
       },

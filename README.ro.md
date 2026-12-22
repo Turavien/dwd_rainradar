@@ -173,7 +173,7 @@ Senzorii sunt evaluați la fiecare 30 de secunde. DWD publică în mod normal RV
 ### Când tipul și intensitatea nu corespund
 
 * Poate apărea **Neclasificat** dacă HymecNG indică **Fără precipitații**, dar datele RV recente prevăd precipitații pentru intervalul curent de cinci minute, de exemplu 0,02 mm/h. Intensitatea singură nu indică tipul precipitațiilor.
-* Dacă HymecNG indică **Sub pragul de detecție**, se afișează această stare, cu excepția cazului în care datele RV recente indică un interval curent fără precipitații. Atunci apare **Niciun tip de precipitații**.
+* Când semnalul este sub pragul de detecție al HymecNG, senzorul afișează **Nu se poate determina**. Dacă datele RV recente indică lipsa precipitațiilor în intervalul curent, senzorul afișează în schimb **Niciun tip de precipitații**.
 
 ### Diagnostic și arhivă locală
 

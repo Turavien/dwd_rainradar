@@ -157,7 +157,7 @@
           "graupel": "Snöhagel",
           "small_hail": "Småhagel",
           "large_hail": "Stora hagel",
-          "no_precipitation_detected": "Under detektionsgränsen",
+          "no_precipitation_detected": "Kan inte bestämmas",
           "no_precipitation_type": "Ingen nederbördstyp"
         }
       },

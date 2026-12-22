@@ -157,7 +157,7 @@
           "graupel": "Solika",
           "small_hail": "Sitna tuča",
           "large_hail": "Krupna tuča",
-          "no_precipitation_detected": "Ispod praga detekcije",
+          "no_precipitation_detected": "Nije moguće odrediti",
           "no_precipitation_type": "Nema vrste oborine"
         }
       },

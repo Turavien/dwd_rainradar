@@ -173,7 +173,7 @@ Senzory se vyhodnocují každých 30 sekund. DWD obvykle zveřejňuje RV, RS a H
 ### Když druh a intenzita srážek nesouhlasí
 
 * **Nezařazeno** se může zobrazit, pokud HymecNG hlásí **Beze srážek**, ale čerstvá data RV předpovídají pro aktuální pětiminutový interval srážky, například 0,02 mm/h. Samotná intenzita druh srážek neurčuje.
-* Pokud HymecNG hlásí **Pod mezí detekce**, zobrazí se tento stav. Jestliže však čerstvá data RV ukazují, že aktuální interval je suchý, zobrazí se **Žádný druh srážek**.
+* Pokud je signál pod mezí detekce systému HymecNG, zobrazí se **Nelze určit**. Pokud však aktuální data RV ukazují, že v tomto intervalu nejsou žádné srážky, zobrazí se místo toho **Žádný druh srážek**.
 
 ### Diagnostika a místní archiv
 

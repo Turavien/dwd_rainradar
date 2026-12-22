@@ -173,7 +173,7 @@ Az érzékelők kiértékelése 30 másodpercenként történik. A DWD általáb
 ### Ha eltér a csapadékfajta és az intenzitás
 
 * A kijelzett állapot **Nem besorolt** lehet, ha a HymecNG szerint **Nincs csapadék**, de a friss RV-adatok az aktuális ötperces időszakra csapadékot jeleznek, például 0,02 mm/h intenzitással. Az intenzitásból önmagában nem derül ki a csapadék fajtája.
-* Ha a HymecNG jelzése **Az érzékelési küszöb alatt**, ez az állapot jelenik meg. Ha viszont a friss RV-adatok szerint a jelenlegi időszak száraz, a kijelzett állapot **Nincs csapadékfajta**.
+* Ha a jel a HymecNG érzékelési küszöbe alatt van, a kijelzett állapot **Nem határozható meg**. Ha a friss RV-adatok szerint a jelenlegi időszakban nincs csapadék, akkor helyette a **Nincs csapadékfajta** állapot jelenik meg.
 
 ### Diagnosztika és helyi archívum
 

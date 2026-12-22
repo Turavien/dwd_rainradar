@@ -157,7 +157,7 @@
           "graupel": "Sněhové krupky",
           "small_hail": "Malé kroupy",
           "large_hail": "Velké kroupy",
-          "no_precipitation_detected": "Pod mezí detekce",
+          "no_precipitation_detected": "Nelze určit",
           "no_precipitation_type": "Žádný druh srážek"
         }
       },

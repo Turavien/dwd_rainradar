@@ -157,7 +157,7 @@
           "graupel": "كريات الثلج",
           "small_hail": "بَرَد صغير الحبات",
           "large_hail": "بَرَد كبير الحبات",
-          "no_precipitation_detected": "دون عتبة الكشف",
+          "no_precipitation_detected": "يتعذّر تحديده",
           "no_precipitation_type": "لم يُرصد نوع للهطول"
         }
       },

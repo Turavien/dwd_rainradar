@@ -179,6 +179,6 @@ rules:
     status: todo
     comment: |
       Strict mypy checks every integration module against each Home Assistant version in the CI matrix.
-      Config entries have typed runtime data. Community h5py stubs omit the
-      supported file-like constructor, covered by a scoped exception and tests.
+      Config entries have typed runtime data. Local declarations in typings/h5py
+      cover the read-only API used by the parser, including the BytesIO constructor.
       This custom integration is outside Core's strict-typing manifest.

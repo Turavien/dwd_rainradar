@@ -173,7 +173,7 @@ Los sensores se evalúan cada 30 segundos. DWD suele publicar RV, RS y HymecNG c
 ### Cuando el tipo y la intensidad no coinciden
 
 * Puede aparecer **Sin clasificar** si HymecNG indica **Sin precipitación** pero los datos recientes de RV prevén precipitación para el intervalo actual de cinco minutos, por ejemplo 0,02 mm/h. La intensidad por sí sola no determina el tipo.
-* Si HymecNG indica **Por debajo del umbral de detección**, se muestra ese estado salvo que los datos recientes de RV indiquen que el intervalo actual es seco. En ese caso se muestra **Ningún tipo de precipitación**.
+* Si la señal está por debajo del umbral de detección de HymecNG, se muestra **No se puede determinar**. Si los datos recientes de RV indican que no hay precipitaciones en el intervalo actual, se muestra **Ningún tipo de precipitación** en su lugar.
 
 ### Diagnóstico y archivo local
 

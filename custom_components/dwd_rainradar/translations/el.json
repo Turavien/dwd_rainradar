@@ -157,7 +157,7 @@
           "graupel": "Χιονοχάλαζο (graupel)",
           "small_hail": "Μικροί χαλαζόκοκκοι",
           "large_hail": "Μεγάλοι χαλαζόκοκκοι",
-          "no_precipitation_detected": "Κάτω από το όριο ανίχνευσης",
+          "no_precipitation_detected": "Δεν μπορεί να προσδιοριστεί",
           "no_precipitation_type": "Κανένα είδος υετού"
         }
       },

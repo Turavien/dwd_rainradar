@@ -173,7 +173,7 @@ Les capteurs sont évalués toutes les 30 secondes. Le DWD publie généralement
 ### Quand le type et l’intensité divergent
 
 * **Non classé** peut apparaître si HymecNG indique **Aucune précipitation** mais que les données RV récentes prévoient des précipitations pour les cinq minutes en cours, par exemple 0,02 mm/h. L’intensité seule ne permet pas de déterminer le type.
-* Si HymecNG indique **Sous le seuil de détection**, cette indication reste affichée sauf si les données RV récentes signalent un intervalle actuel sec. Le capteur affiche alors **Aucun type de précipitations**.
+* Le capteur affiche **Impossible à déterminer** lorsque le signal est inférieur au seuil de détection de HymecNG. Si les données RV récentes indiquent une absence de précipitations pendant l’intervalle en cours, il affiche alors **Aucun type de précipitations**.
 
 ### Diagnostic et archives locales
 

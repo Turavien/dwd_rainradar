@@ -173,7 +173,7 @@ La sensilvaloroj estas rekalkulataj ĉiujn 30 sekundojn. DWD kutime publikigas R
 ### Kiam tipo kaj intenseco ne kongruas
 
 * **Neklasifikita** povas aperi se HymecNG indikas **Neniuj precipitaĵoj** sed freŝaj datumoj de RV prognozas precipitaĵon dum la nuna kvinminuta intervalo, ekzemple 0,02 mm/h. La intenseco sola ne sufiĉas por determini la tipon.
-* Se HymecNG indikas **Sub la detekta sojlo**, tiu stato aperas krom se freŝaj datumoj de RV montras sekan nunan intervalon. Tiam aperas **Neniu speco detektita**.
+* Kiam la signalo estas sub la detekta sojlo de HymecNG, aperas **Nedeterminebla**. Se freŝaj datumoj de RV montras, ke ne estas precipitaĵo en la nuna intervalo, aperas **Neniu speco detektita** anstataŭe.
 
 ### Diagnozo kaj loka arkivo
 

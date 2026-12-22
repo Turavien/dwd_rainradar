@@ -157,7 +157,7 @@
           "graupel": "Măzăriche moale",
           "small_hail": "Grindină de dimensiuni mici",
           "large_hail": "Grindină de dimensiuni mari",
-          "no_precipitation_detected": "Sub pragul de detecție",
+          "no_precipitation_detected": "Nu se poate determina",
           "no_precipitation_type": "Niciun tip de precipitații"
         }
       },

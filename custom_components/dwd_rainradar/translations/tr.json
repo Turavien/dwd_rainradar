@@ -157,7 +157,7 @@
           "graupel": "Kar paletleri (yuvarlak kar)",
           "small_hail": "Küçük taneli dolu",
           "large_hail": "İri taneli dolu",
-          "no_precipitation_detected": "Algılama eşiğinin altında",
+          "no_precipitation_detected": "Belirlenemiyor",
           "no_precipitation_type": "Yağış türü yok"
         }
       },

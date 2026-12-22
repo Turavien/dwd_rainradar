@@ -173,7 +173,7 @@ Sensorerne vurderes hvert 30. sekund. DWD offentliggør normalt RV, RS og HymecN
 ### Når type og intensitet ikke stemmer overens
 
 * **Ikke klassificeret** kan vises, når HymecNG angiver **Ingen nedbør**, men nye RV-data forudsiger nedbør i det aktuelle femminuttersinterval, fx 0,02 mm/h. Intensiteten alene kan ikke afgøre typen.
-* Hvis HymecNG angiver **Under detektionsgrænsen**, vises denne status, medmindre nye RV-data viser, at det aktuelle interval er tørt. Så vises **Ingen nedbørstype**.
+* Når signalet er under detektionsgrænsen for HymecNG, vises **Kan ikke bestemmes**. Hvis de seneste RV-data viser, at der ikke er nedbør i det aktuelle interval, vises **Ingen nedbørstype** i stedet.
 
 ### Diagnostik og lokalt arkiv
 

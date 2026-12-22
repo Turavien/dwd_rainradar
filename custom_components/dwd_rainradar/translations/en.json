@@ -157,7 +157,7 @@
           "graupel": "Graupel",
           "small_hail": "Small hail",
           "large_hail": "Large hail",
-          "no_precipitation_detected": "Below detection threshold",
+          "no_precipitation_detected": "Cannot be determined",
           "no_precipitation_type": "No precipitation type"
         }
       },

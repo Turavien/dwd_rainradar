@@ -173,7 +173,7 @@ De sensoren worden om de 30 seconden bijgewerkt. DWD publiceert RV, RS en HymecN
 ### Als type en intensiteit niet overeenkomen
 
 * **Niet geclassificeerd** kan verschijnen als HymecNG **Geen neerslag** meldt terwijl recente RV-gegevens voor het huidige interval van vijf minuten neerslag voorspellen, bijvoorbeeld 0,02 mm/h. De intensiteit alleen zegt niet welk type het is.
-* Meldt HymecNG **Onder de detectiegrens**, dan blijft die melding staan, behalve als recente RV-gegevens aangeven dat het huidige interval droog is. Dan verschijnt **Geen neerslagsoort**.
+* Als het signaal onder de detectiegrens van HymecNG ligt, toont de sensor **Niet te bepalen**. Als recente RV-gegevens aangeven dat er in het huidige interval geen neerslag valt, toont de sensor in plaats daarvan **Geen neerslagsoort**.
 
 ### Diagnose en lokaal archief
 

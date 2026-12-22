@@ -157,7 +157,7 @@
           "graupel": "Nieve granulada",
           "small_hail": "Granizo pequeño",
           "large_hail": "Granizo grande",
-          "no_precipitation_detected": "Por debajo del umbral de detección",
+          "no_precipitation_detected": "No se puede determinar",
           "no_precipitation_type": "Ningún tipo de precipitación"
         }
       },

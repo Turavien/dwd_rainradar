@@ -157,7 +157,7 @@
           "graupel": "Снігова крупа",
           "small_hail": "Дрібний град",
           "large_hail": "Великий град",
-          "no_precipitation_detected": "Нижче порога виявлення",
+          "no_precipitation_detected": "Неможливо визначити",
           "no_precipitation_type": "Вид опадів не визначено"
         }
       },

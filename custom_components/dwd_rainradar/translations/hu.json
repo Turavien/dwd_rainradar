@@ -157,7 +157,7 @@
           "graupel": "Hódara",
           "small_hail": "Apró szemű jégeső",
           "large_hail": "Nagy szemű jégeső",
-          "no_precipitation_detected": "Az érzékelési küszöb alatt",
+          "no_precipitation_detected": "Nem határozható meg",
           "no_precipitation_type": "Nincs csapadékfajta"
         }
       },

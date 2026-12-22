@@ -173,7 +173,7 @@ The sensors are evaluated every 30 seconds. DWD normally publishes RV, RS and Hy
 ### When type and intensity disagree
 
 * **Unclassified** can appear when HymecNG reports **No precipitation** but fresh RV data predicts precipitation in the current five-minute interval, for example 0.02 mm/h. Intensity alone cannot identify the type.
-* If HymecNG reports **Below detection threshold**, this value is displayed unless fresh RV data shows a dry current interval. In that case the sensor shows **No precipitation type**.
+* The sensor shows **Cannot be determined** when the signal is below the HymecNG detection threshold. If fresh RV data indicates no precipitation in the current interval, the sensor shows **No precipitation type** instead.
 
 ### Diagnostics and local archive
 

@@ -1,5 +1,7 @@
 """Exercise descriptor-relative cache publication, listing and deletion."""
 
+import errno
+from datetime import UTC, datetime, timedelta
 import os
 import stat
 from unittest.mock import MagicMock, patch
@@ -7,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from custom_components.dwd_rainradar.storage import Storage
+from custom_components.dwd_rainradar.products import RW
 
 
 @pytest.fixture
@@ -309,3 +312,62 @@ def test_historical_publish_rechecks_collision(storage, tmp_path, kind):
         assert not path.exists()
     else:
         assert {"symlink": path.is_symlink, "directory": path.is_dir, "fifo": path.is_fifo}[kind]()
+
+
+@pytest.mark.parametrize("code", [errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS])
+def test_linkless_history(storage, code):
+    path = storage._ensure_product_directory("rw") / "data.hdf5"
+    with patch("os.link", side_effect=OSError(code, "no link")):
+        assert storage._atomic_write(path, b"history", overwrite=False)
+    assert path.read_bytes() == b"history"
+    assert not list(path.parent.glob(".dwd-*.tmp"))
+
+
+def test_linkless_race(storage):
+    path = storage._ensure_product_directory("rw") / "data.hdf5"
+
+    def concurrent(*args, **kwargs):
+        path.write_bytes(b"live")
+        raise OSError(errno.EOPNOTSUPP, "no link")
+
+    with patch("os.link", side_effect=concurrent):
+        assert not storage._atomic_write(path, b"history", overwrite=False)
+    assert path.read_bytes() == b"live"
+    assert not list(path.parent.glob(".dwd-*.tmp"))
+
+
+def test_linkless_unsupported(storage):
+    path = storage._ensure_product_directory("rw") / "data.hdf5"
+    with (
+        patch("os.link", side_effect=OSError(errno.EPERM, "no link")),
+        patch("ctypes.CDLL", return_value=object()),
+        pytest.raises(OSError) as exc,
+    ):
+        storage._atomic_write(path, b"history", overwrite=False)
+    assert exc.value.errno == errno.ENOSYS
+    assert not list(path.parent.iterdir())
+
+
+@pytest.mark.parametrize("code", [errno.EPERM, errno.EACCES, errno.EBUSY, errno.EROFS])
+def test_prune_blocked_entry(storage, code):
+    directory = storage._ensure_product_directory("rw")
+    cutoff = datetime(2026, 12, 21, 20, tzinfo=UTC)
+    hour = timedelta(hours=1)
+    paths = []
+    for end in (cutoff - 2 * hour, cutoff - hour, cutoff):
+        path = directory / storage._build_filename(RW, end - hour, end)
+        path.write_bytes(b"data")
+        paths.append(path)
+    original = os.unlink
+
+    def blocked(name, **kwargs):
+        if name == paths[0].name:
+            raise OSError(code, "blocked")
+        original(name, **kwargs)
+
+    with patch("os.unlink", side_effect=blocked), pytest.raises(OSError) as exc:
+        storage._delete_old_files(RW, cutoff)
+    assert exc.value.errno == code
+    assert [p.exists() for p in paths] == [True, code == errno.EROFS, True]
+    storage._delete_old_files(RW, cutoff)
+    assert [p.exists() for p in paths] == [False, False, True]

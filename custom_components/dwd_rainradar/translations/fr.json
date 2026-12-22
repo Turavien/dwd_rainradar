@@ -157,7 +157,7 @@
           "graupel": "Neige roulée",
           "small_hail": "Grêle de petite taille",
           "large_hail": "Grêle de grande taille",
-          "no_precipitation_detected": "Sous le seuil de détection",
+          "no_precipitation_detected": "Impossible à déterminer",
           "no_precipitation_type": "Aucun type de précipitations"
         }
       },
