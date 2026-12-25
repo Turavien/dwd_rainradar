@@ -5,7 +5,11 @@ from __future__ import annotations
 from .runtime import RadarConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .entity_groups import enabled_sensor_groups
+from .entity_groups import ENTITY_GROUPS, enabled_sensor_groups
+
+# Home Assistant versions supporting repair redaction use this for exported
+# issue placeholders. Keep the precise local conflict path in the repair UI.
+ISSUE_KEYS_TO_REDACT = {"reason"}
 
 
 async def async_get_config_entry_diagnostics(
@@ -24,9 +28,7 @@ async def async_get_config_entry_diagnostics(
         "config_entry": {
             "version": entry.version,
             "minor_version": entry.minor_version,
-            "sensor_groups": list(
-                sensor_groups
-            ),
+            "sensor_groups": [group for group in sensor_groups if group in ENTITY_GROUPS],
         },
         "coordinator": {
             "last_update_success": coordinator.last_update_success,

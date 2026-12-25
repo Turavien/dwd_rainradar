@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import errno
 import logging
 
 from datetime import datetime
 
+from aiohttp import ClientError, ClientResponseError
+
 from .decoder import Decoder
 from .fetcher import Fetcher
 from .history import History
+from .metrics import error_summary
+from .models import FetchResult
 from .products import RW
 
 _LOGGER = logging.getLogger(__name__)
@@ -18,6 +23,7 @@ class Backfill:
     """Synchronize missing historical products."""
 
     _MAX_BACKFILL_PRODUCTS = 300
+    _MAX_CONSECUTIVE_ERRORS = 3
 
     def __init__(
         self,
@@ -40,7 +46,9 @@ class Backfill:
     ]:
         """Synchronize historical RW products."""
 
+        changed = False
         try:
+            changed = await self._history.recheck_unreadable()
             remote_products = (
                 await self._fetcher.async_list_remote_products(
                     RW,
@@ -50,17 +58,10 @@ class Backfill:
 
             local_valid_from = {interval.valid_from for interval in await self._history.intervals()}
 
-        except Exception:
+        except Exception as err:
+            _LOGGER.error("Failed to list %s products for backfill: %s", RW.key, error_summary(err))
 
-            _LOGGER.exception(
-                "Failed to list %s products for backfill",
-                RW.key,
-            )
-
-            return (
-                False,
-                False,
-            )
+            return False, changed
 
         missing_products = [
             remote_product
@@ -71,15 +72,17 @@ class Backfill:
             )
         ]
 
-        missing_products = missing_products[
-            :self._MAX_BACKFILL_PRODUCTS
-        ]
+        completed = len(missing_products) <= self._MAX_BACKFILL_PRODUCTS
+        missing_products = missing_products[:self._MAX_BACKFILL_PRODUCTS]
 
-        completed = True
-        changed = False
+        consecutive = 0
+        failures = 0
+        last_error = ""
 
+        result: FetchResult | None
         for remote_product in missing_products:
 
+            decoding = False
             try:
 
                 result = (
@@ -88,41 +91,52 @@ class Backfill:
                     )
                 )
 
+                # Native HDF5 also reports malformed individual files as OSError.
+                decoding = True
                 await self._decoder.async_decode(
                     result,
                     (0, 0),
                 )
 
-                await self._history.store(
-                    result,
-                    update_metadata=False,
-                )
+                decoding = False
+                if await self._history.store(result, update_metadata=False):
+                    changed = True
 
-                changed = True
-
-            except Exception:
-
+            except Exception as err:
                 completed = False
+                failures += 1
+                last_error = f"{remote_product.timestamp.isoformat()}: {error_summary(err)}"
+                if decoding:
+                    consecutive = 0
+                    continue
+                if isinstance(err, OSError) and err.errno in (
+                    errno.ENOSPC, errno.EDQUOT, errno.EROFS, errno.EACCES, errno.EPERM,
+                ):
+                    break
+                # A missing publication or invalid frame is specific to one file.
+                if isinstance(err, ClientResponseError) and err.status in (404, 410):
+                    consecutive = 0
+                elif isinstance(err, (ClientError, OSError)):
+                    consecutive += 1
+                    if consecutive >= self._MAX_CONSECUTIVE_ERRORS:
+                        break
+                else:
+                    consecutive = 0
+            else:
+                consecutive = 0
+            finally:
+                # Release this RW payload before the next download or pruning.
+                result = None
 
-                _LOGGER.exception(
-                    "Failed to backfill %s %s",
-                    RW.key,
-                    remote_product.filename,
-                )
+        if failures:
+            _LOGGER.warning("RW backfill: %d failures, last: %s", failures, last_error)
 
         try:
             await self._history.prune()
 
-        except Exception:
-
+        except Exception as err:
             completed = False
+            _LOGGER.error("Failed to prune %s history: %s", RW.key, error_summary(err))
 
-            _LOGGER.exception(
-                "Failed to prune %s history",
-                RW.key,
-            )
-
-        return (
-            completed,
-            changed,
-        )
+        # A missing remote replacement must not leave a local marker hidden forever.
+        return completed and not self._history.unreadable_count, changed

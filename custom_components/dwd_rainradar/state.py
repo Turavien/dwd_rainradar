@@ -10,11 +10,15 @@ from datetime import (
 )
 from math import ceil
 
+from .const import (
+    SENSOR_GROUP_CURRENT, SENSOR_GROUP_EVENT, SENSOR_GROUP_FORECAST,
+    SENSOR_GROUP_HISTORY, SENSOR_GROUP_ROLLING,
+)
 from .models import (
     DecodedProduct,
     ParsedValue,
 )
-from .products import HYMEC, HYMEC_UNDETECT, NO_TYPE_DETECTED, PRECIPITATION_TYPES, RUN_CLOCK_TOLERANCE, RV, Product
+from .products import HYMEC, HYMEC_UNDETECT, NO_TYPE_DETECTED, PRECIPITATION_TYPES, RUN_CLOCK_TOLERANCE, RS, RV, RW, Product
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,7 +47,11 @@ class State:
             return None
         if latest.value == HYMEC_UNDETECT and self.is_product_fresh(RV) and self.precipitation_active is False:
             return NO_TYPE_DETECTED
-        return PRECIPITATION_TYPES[int(latest.value)]
+        category = PRECIPITATION_TYPES[int(latest.value)]
+        # A dry analysis cannot identify the type of precipitation indicated by RV.
+        if category == "no_precipitation" and self.is_product_fresh(RV) and self.precipitation_active is True:
+            return "unclassified"
+        return category
 
     def with_reference_time(
         self,
@@ -91,6 +99,25 @@ class State:
             + product.freshness_window
         )
 
+    def has_initial_radar(self, groups: frozenset[str]) -> bool:
+        """Check this entry's outputs, independent of other entries sharing the cell."""
+        if SENSOR_GROUP_FORECAST in groups and self.is_product_fresh(RS) and self.precipitation_next_1h is not None:
+            return True
+        # A current RW measurement anchors the backfill even before a window is complete.
+        if groups.intersection((SENSOR_GROUP_HISTORY, SENSOR_GROUP_ROLLING)) and self.is_product_fresh(RW):
+            if self.precipitation_last_1h is not None:
+                return True
+        if not self.is_product_fresh(RV):
+            return False
+        if SENSOR_GROUP_CURRENT in groups and any(value is not None for value in (
+            self.intensity_now, self.intensity_in_5min, self.intensity_in_10min,
+            self.intensity_in_15min, self.maximum_precipitation_intensity,
+        )):
+            return True
+        return SENSOR_GROUP_EVENT in groups and any(value is not None for value in (
+            self.precipitation_active, self.precipitation_start, self.precipitation_outlook,
+        ))
+
     def _values(
         self,
         key: str,
@@ -120,20 +147,6 @@ class State:
             return None
 
         return values[-1]
-
-    def _end_offset_minutes(
-        self,
-        value: ParsedValue,
-    ) -> int:
-        """Return the forecast interval end offset in minutes."""
-
-        return int(
-            (
-                value.valid_until
-                - value.timestamp
-            ).total_seconds()
-            / 60
-        )
 
     def _sum_rs_hours(
         self,
@@ -166,15 +179,9 @@ class State:
     ) -> float | None:
         """Return one forecast value by interval end offset."""
 
-        for value in self._values(
-            key,
-        ):
-            if (
-                self._end_offset_minutes(
-                    value,
-                )
-                == offset_minutes
-            ):
+        offset = timedelta(minutes=offset_minutes)
+        for value in self._values(key):
+            if value.valid_until - value.timestamp == offset:
                 return value.value
 
         return None
@@ -227,43 +234,24 @@ class State:
     def _maximum_rv_intensity(
         self,
     ) -> float | None:
-        """Return maximum RV intensity in the available next two hours."""
-
-        window_start = self._reference_time
-
-        window_end = (
-            window_start
-            + timedelta(
-                hours=2,
-            )
-        )
-
-        maximum: float | None = None
-
-        for value in self._values(
-            "rv",
-        ):
-            if (
-                value.valid_until
-                <= window_start
-                or value.valid_from
-                >= window_end
-            ):
-                continue
-
-            if value.value is None:
-                return None
-
-            if (
-                maximum is None
-                or value.value > maximum
-            ):
-                maximum = value.value
-
-        if maximum is None:
+        """Require complete coverage through the end of this RV run."""
+        values = self._values(RV.key)
+        if not values:
             return None
 
-        return maximum * 12
+        now = self._reference_time
+        end = values[0].timestamp + timedelta(hours=2)
+        covered_until = now
+        maximum = 0.0
+        for interval in values:
+            if interval.valid_until <= now or interval.valid_from >= end:
+                continue
+            if interval.valid_from > covered_until or interval.value is None:
+                return None
+            maximum = max(maximum, interval.value)
+            covered_until = max(covered_until, interval.valid_until)
+
+        return maximum * 12 if now < end <= covered_until else None
 
     @property
     def precipitation_outlook(self) -> str | None:
@@ -483,7 +471,7 @@ class State:
     def maximum_precipitation_intensity(
         self,
     ) -> float | None:
-        """Return maximum available RV intensity from the current time onward."""
+        """Return the peak intensity if the remaining RV forecast is complete."""
 
         return self._maximum_rv_intensity()
 

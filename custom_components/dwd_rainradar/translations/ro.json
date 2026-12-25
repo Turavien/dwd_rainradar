@@ -7,7 +7,8 @@
         "description": "Stabilește locația și numele acesteia.",
         "data": {
           "name": "Nume",
-          "coordinates": "Coordonate"
+          "coordinates": "Coordonate",
+          "continue_offline": "Continuă configurarea offline"
         },
         "data_description": {
           "name": "Numele sub care apare locația în Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Nu s-a putut migra arhiva radar: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Nu sunt disponibile date radar actuale pentru grupurile selectate. Home Assistant va încerca din nou automat."
     }
   },
   "entity": {
@@ -153,7 +157,7 @@
           "graupel": "Măzăriche moale",
           "small_hail": "Grindină de dimensiuni mici",
           "large_hail": "Grindină de dimensiuni mari",
-          "no_precipitation_detected": "Sub pragul de detecție",
+          "no_precipitation_detected": "Nu se poate determina",
           "no_precipitation_type": "Niciun tip de precipitații"
         }
       },

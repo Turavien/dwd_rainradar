@@ -1,5 +1,7 @@
 """Move the shared radar archive before the first engine starts."""
 
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager
 import errno
 import os
 from pathlib import Path
@@ -7,6 +9,9 @@ import shutil
 import stat
 
 ARCHIVE_NAME = "dwd_rainradar"
+_DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+_FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+_COPY_CHUNK_BYTES = 1024 * 1024
 
 
 class ArchiveConflictError(OSError):
@@ -17,119 +22,204 @@ def cache_directory(config_dir: Path) -> Path:
     return config_dir / ".cache" / ARCHIVE_NAME
 
 
-def _kind(path: Path) -> int | None:
+def _entry(directory: int, name: str) -> os.stat_result | None:
     try:
-        return stat.S_IFMT(path.lstat().st_mode)
+        return os.stat(name, dir_fd=directory, follow_symlinks=False)
     except FileNotFoundError:
         return None
 
 
-def _sync_directory(path: Path) -> None:
-    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+@contextmanager
+def _directory(parent: int, name: str, *, create: bool = False) -> Iterator[int]:
+    """Open a child directory without resolving a symbolic link."""
+    if create:
+        try:
+            os.mkdir(name, dir_fd=parent)
+        except FileExistsError:
+            pass
+        else:
+            os.fsync(parent)
+    fd = os.open(name, _DIRECTORY_FLAGS, dir_fd=parent)
     try:
-        os.fsync(fd)
+        yield fd
     finally:
         os.close(fd)
 
 
-def _identical(source: Path, target: Path) -> bool:
-    if source.stat().st_size != target.stat().st_size:
+@contextmanager
+def _file(directory: int, name: str, prefix: str = "") -> Iterator[int]:
+    """Pin a regular file; a FIFO or symlink must never be read."""
+    fd = os.open(name, _FILE_FLAGS, dir_fd=directory)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ArchiveConflictError(f"Unsupported archive entry: {prefix}{name}")
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def _require_current(directory: int, name: str, fd: int, prefix: str = "") -> None:
+    """Detect name replacement before moving or removing an entry."""
+    info = _entry(directory, name)
+    if info is None or not os.path.samestat(info, os.fstat(fd)):
+        raise ArchiveConflictError(f"Archive entry changed during migration: {prefix}{name}")
+
+
+def _identical(source: int, target: int) -> bool:
+    left, right = os.fstat(source), os.fstat(target)
+    if os.path.samestat(left, right):
+        return True
+    if left.st_size != right.st_size:
         return False
-    with source.open("rb") as left, target.open("rb") as right:
-        while True:
-            chunk = left.read(1024 * 1024)
-            if chunk != right.read(1024 * 1024):
-                return False
-            if not chunk:
-                return True
+    for offset in range(0, left.st_size, _COPY_CHUNK_BYTES):
+        size = min(_COPY_CHUNK_BYTES, left.st_size - offset)
+        a = os.pread(source, size, offset)
+        if len(a) != size or a != os.pread(target, size, offset):
+            return False
+    return all(
+        (info.st_size, info.st_mtime_ns) == (current.st_size, current.st_mtime_ns)
+        for info, current in ((left, os.fstat(source)), (right, os.fstat(target)))
+    )
 
 
-def _check(source: Path, target: Path) -> None:
-    source_kind = _kind(source)
-    target_kind = _kind(target)
-    if source_kind not in (stat.S_IFREG, stat.S_IFDIR):
-        raise ArchiveConflictError(f"Unsupported archive entry: {source}")
-    if target_kind is not None and target_kind != source_kind:
-        raise ArchiveConflictError(f"Archive entry type conflict: {target}")
-    if source_kind == stat.S_IFDIR:
-        if target_kind and source.samefile(target):
-            raise ArchiveConflictError(f"Source and target directories coincide: {target}")
-        for child in source.iterdir():
-            _check(child, target / child.name)
-    elif target_kind and not _identical(source, target):
-        raise ArchiveConflictError(f"Archive files differ: {source} and {target}")
+def _check(source: int, target: int | None, prefix: str = "") -> None:
+    """Preflight both trees. The relative prefix is only for diagnostics."""
+    if target is not None and os.path.samestat(os.fstat(source), os.fstat(target)):
+        raise ArchiveConflictError(f"Source and target directories coincide: ./{prefix}")
+    for name in os.listdir(source):
+        source_info = _entry(source, name)
+        target_info = _entry(target, name) if target is not None else None
+        kind = stat.S_IFMT(source_info.st_mode) if source_info is not None else None
+        if kind not in (stat.S_IFREG, stat.S_IFDIR):
+            raise ArchiveConflictError(f"Unsupported archive entry: {prefix}{name}")
+        if target_info is not None and stat.S_IFMT(target_info.st_mode) != kind:
+            raise ArchiveConflictError(f"Archive entry type conflict: {prefix}{name}")
+        if kind == stat.S_IFDIR:
+            with _directory(source, name) as child, ExitStack() as stack:
+                destination = (
+                    stack.enter_context(_directory(target, name))
+                    if target is not None and target_info is not None else None
+                )
+                _check(child, destination, f"{prefix}{name}/")
+        elif target is not None and target_info is not None:
+            with _file(source, name, prefix) as left, _file(target, name, prefix) as right:
+                if not _identical(left, right):
+                    raise ArchiveConflictError(f"Archive files differ: {prefix}{name}")
 
 
-def _copy_across_devices(source: Path, target: Path) -> None:
+def _link_file(source: int, target: int, name: str) -> None:
+    """Publish the checked inode, never a later occupant of its source name."""
+    os.link(f"/proc/self/fd/{source}", name, dst_dir_fd=target, follow_symlinks=True)
+
+
+def _copy_across_devices(source: int, target: int, name: str, prefix: str = "") -> None:
     """Verify an unnamed destination inode, then publish it without replacement."""
-    directory_fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
         # O_TMPFILE gives the kernel ownership of cleanup, even after SIGKILL.
-        # Do not use O_EXCL here: the inode must be linkable after verification.
-        fd = os.open(".", os.O_TMPFILE | os.O_RDWR, 0o600, dir_fd=directory_fd)
+        fd = os.open(".", os.O_TMPFILE | os.O_RDWR, 0o600, dir_fd=target)
         try:
-            temporary = Path(f"/proc/self/fd/{fd}")
-            shutil.copy2(source, temporary)
+            shutil.copy2(Path(f"/proc/self/fd/{source}"), Path(f"/proc/self/fd/{fd}"))
             os.fsync(fd)
-            if not _identical(source, temporary):
-                raise OSError(f"Archive copy verification failed: {source}")
-
-            # With dst_dir_fd Python uses linkat and follows the procfs fd link.
-            # An existing name causes EEXIST, including one created mid-copy.
-            os.link(temporary, target.name, dst_dir_fd=directory_fd)
+            if not _identical(source, fd):
+                raise OSError(f"Archive copy verification failed: {prefix}{name}")
+            _link_file(fd, target, name)
         finally:
             os.close(fd)
     except OSError as err:
-        raise OSError(f"Cannot migrate {source} to {target}: {err}") from err
-    finally:
-        os.close(directory_fd)
+        raise OSError(f"Cannot migrate {prefix}{name}: {err}") from err
 
 
-def _merge(source: Path, target: Path) -> None:
-    if source.is_dir():
-        target.mkdir(exist_ok=True)
-        _sync_directory(target.parent)
-        for child in source.iterdir():
-            _merge(child, target / child.name)
-        source.rmdir()
-    else:
-        if _kind(target) is None:
+def _merge_file(source: int, target: int, name: str, prefix: str = "") -> None:
+    with _file(source, name, prefix) as original:
+        if _entry(target, name) is None:
+            _require_current(source, name, original, prefix)
             try:
-                os.link(source, target)
+                _link_file(original, target, name)
             except OSError as err:
                 if err.errno not in (errno.EXDEV, errno.EOPNOTSUPP, errno.EPERM):
                     raise
-                _copy_across_devices(source, target)
-        elif not _identical(source, target):
-            raise ArchiveConflictError(f"Archive files differ: {source} and {target}")
-        with target.open("rb") as saved:
-            os.fsync(saved.fileno())
-        _sync_directory(target.parent)
-        source.unlink()
-    _sync_directory(source.parent)
+                _copy_across_devices(original, target, name, prefix)
+        with _file(target, name, prefix) as saved:
+            if not _identical(original, saved):
+                raise ArchiveConflictError(f"Archive files differ: {prefix}{name}")
+            os.fsync(saved)
+            os.fsync(target)
+            _require_current(target, name, saved, prefix)
+            _require_current(source, name, original, prefix)
+            os.unlink(name, dir_fd=source)
+        os.fsync(source)
+
+
+def _merge(source: int, target: int, prefix: str = "") -> None:
+    if os.path.samestat(os.fstat(source), os.fstat(target)):
+        raise ArchiveConflictError(f"Source and target directories coincide: ./{prefix}")
+    for name in os.listdir(source):
+        info = _entry(source, name)
+        if info is None:
+            raise ArchiveConflictError(f"Archive entry disappeared: {prefix}{name}")
+        if stat.S_ISDIR(info.st_mode):
+            with _directory(source, name) as child, _directory(target, name, create=True) as destination:
+                _merge(child, destination, f"{prefix}{name}/")
+                _require_current(target, name, destination, prefix)
+                _require_current(source, name, child, prefix)
+                os.rmdir(name, dir_fd=source)
+            os.fsync(source)
+        elif stat.S_ISREG(info.st_mode):
+            _merge_file(source, target, name, prefix)
+        else:
+            raise ArchiveConflictError(f"Unsupported archive entry: {prefix}{name}")
+
+
+def _directory_entry(parent: int, path: Path) -> bool:
+    # Use only the basename for descriptor-relative access; the path is diagnostic.
+    info = _entry(parent, path.name)
+    if info is None:
+        return False
+    if not stat.S_ISDIR(info.st_mode):
+        raise ArchiveConflictError(f"Expected an archive directory: {path}")
+    return True
 
 
 def migrate_archive(config_dir: Path) -> None:
     """Migrate all legacy entries or raise before radar access begins."""
-    source = config_dir / ARCHIVE_NAME
-    target = cache_directory(config_dir)
-    for directory in (target.parent, target, source):
-        if _kind(directory) not in (None, stat.S_IFDIR):
-            raise ArchiveConflictError(f"Expected an archive directory: {directory}")
-    if _kind(source) is None:
-        return
-
-    _check(source, target)
-    target.parent.mkdir(exist_ok=True)
-    _sync_directory(config_dir)
-    if _kind(target) is None:
-        try:
-            source.rename(target)
-        except OSError as err:
-            if err.errno != errno.EXDEV:
-                raise
-        else:
-            _sync_directory(target.parent)
-            _sync_directory(config_dir)
+    with ExitStack() as stack:
+        # The HA configuration directory itself is the trusted root.
+        config = os.open(config_dir, os.O_RDONLY | os.O_DIRECTORY)
+        stack.callback(os.close, config)
+        cache = (
+            stack.enter_context(_directory(config, ".cache"))
+            if _directory_entry(config, config_dir / ".cache") else None
+        )
+        target = (
+            stack.enter_context(_directory(cache, ARCHIVE_NAME))
+            if cache is not None and _directory_entry(cache, cache_directory(config_dir)) else None
+        )
+        if not _directory_entry(config, config_dir / ARCHIVE_NAME):
             return
-    _merge(source, target)
+        source = stack.enter_context(_directory(config, ARCHIVE_NAME))
+        _check(source, target)
+        if cache is None:
+            cache = stack.enter_context(_directory(config, ".cache", create=True))
+        _require_current(config, ".cache", cache)
+        _require_current(config, ARCHIVE_NAME, source)
+        if target is None and _entry(cache, ARCHIVE_NAME) is None:
+            try:
+                os.rename(ARCHIVE_NAME, ARCHIVE_NAME, src_dir_fd=config, dst_dir_fd=cache)
+            except OSError as err:
+                if err.errno != errno.EXDEV:
+                    raise
+            else:
+                _require_current(cache, ARCHIVE_NAME, source)
+                _require_current(config, ".cache", cache)
+                os.fsync(cache)
+                os.fsync(config)
+                return
+        if target is None:
+            target = stack.enter_context(_directory(cache, ARCHIVE_NAME, create=True))
+        _require_current(cache, ARCHIVE_NAME, target)
+        _merge(source, target)
+        _require_current(config, ".cache", cache)
+        _require_current(cache, ARCHIVE_NAME, target)
+        _require_current(config, ARCHIVE_NAME, source)
+        os.rmdir(ARCHIVE_NAME, dir_fd=config)
+        os.fsync(config)

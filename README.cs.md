@@ -2,7 +2,7 @@
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
-[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
 [![Poslední vydání](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
 [![Poslední commit](https://img.shields.io/github/last-commit/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/commits/main/)
 [![Home Assistant ≥ 2024.12.0](https://img.shields.io/badge/Home%20Assistant-2024.12.0%2B-18BCF2?logo=homeassistant&logoColor=white)](hacs.json)
@@ -14,7 +14,7 @@
 <!-- ha-marketplace:exclude-end -->
 [![Spustit nastavení](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
-Kdy dorazí srážky a kolik jich spadlo za posledních 24 hodin? DWD Rain Radar na obě otázky odpoví přímo v Home Assistantu. Tato nezávislá integrace využívá otevřená radarová data německé meteorologické služby Deutscher Wetterdienst (DWD). Každé místo odpovídá buňce o rozměrech přibližně 1 × 1 km. Stažená data se mezi místy sdílejí. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+Kdy dorazí srážky a kolik jich spadlo za posledních 24 hodin? DWD Rain Radar na obě otázky odpoví přímo v Home Assistantu. Tato nezávislá integrace využívá otevřená radarová data německé meteorologické služby Deutscher Wetterdienst (DWD). Každé místo odpovídá buňce o rozměrech přibližně 1 × 1 km. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
 
 ## Typické využití
 
@@ -26,11 +26,12 @@ Radarové předpovědi mohou obsahovat nejistoty a mezery v datech. Typ srážek
 
 ## Instalace a nastavení
 
-Potřebujete Home Assistant **2024.12.0** nebo novější, přístup k DWD přes internet a místo v dosahu radaru.
+Potřebujete Home Assistant **2024.12.0** nebo novější a místo v dosahu radarů DWD. Pro aktuální data je nutné připojení k DWD přes internet.
 
-1. Otevřete repozitář v HACS nebo Marketplace a stáhněte **DWD Rain Radar**. Od verze Home Assistant 2026.11 je k dispozici integrovaný Marketplace, starší verze vyžadují HACS. Při ručním přidání použijte `https://github.com/Turavien/dwd_rainradar` a zvolte typ Integrace.
+1. Od verze Home Assistant 2026.11 vyhledejte **DWD Rain Radar** v nabídce **Nastavení → Marketplace**, ve starších verzích v **HACS**. Stáhněte integraci.
 2. Restartujte Home Assistant. Otevřete **Nastavení → Zařízení a služby → Přidat integraci** a vyhledejte **DWD Rain Radar**.
-3. Zadejte název místa a vyberte je na mapě nebo zadejte souřadnice. Ve výchozím nastavení je vybráno všech šest skupin senzorů.
+3. Zadejte název místa a vyberte je na mapě nebo zadejte souřadnice. Pokud se připojení k DWD nezdaří, vyberte **Pokračovat v nastavení offline**.
+4. Vyberte požadované skupiny senzorů. Ve výchozím nastavení je vybráno všech šest skupin senzorů.
 
 Skupiny senzorů změníte volbou **Nastavit** (⚙) u daného místa. Home Assistant odstraní entity skupin, jejichž výběr zrušíte. Pro změnu názvu nebo souřadnic vyberte v nabídce **Přenastavit**.
 
@@ -48,7 +49,7 @@ Skupiny senzorů změníte volbou **Nastavit** (⚙) u daného místa. Home Assi
 | RADOLAN RW | Naměřený úhrn srážek v mm za poslední dostupnou hodinu a období až 48 hodin. Všechna období končí okamžikem posledního měření. |
 | RADVOR RS | Předpovídaný úhrn v mm za první hodinu nebo za první dvě hodiny od času analýzy. V době zveřejnění už část první hodiny uplynula. |
 | RADVOR RV | Předpovídaná intenzita v mm/h pro aktuální pětiminutový interval a za 5, 10 a 15 min. Maximum a výhled pokrývají zbytek předpovědi, nejdéle dvě hodiny od analýzy. |
-| HymecNG | Analýza druhu srážek u zemského povrchu, například mrholení, sněžení nebo krupobití. Je nezávislá na předpovědi RV. |
+| HymecNG | Analýza druhu srážek u zemského povrchu, například mrholení, sněžení nebo krupobití. Zobrazený druh srážek někdy zohledňuje i aktuální předpověď RV. |
 
 **Čas do dalších srážek** udává minuty do prvního intervalu se srážkami a během srážek ukazuje 0. Senzor **Výhled srážek** ukazuje, zda se srážky vyskytují nyní nebo se očekávají později, i když přesný čas začátku není znám. Stav **Srážky se neočekávají** vyžaduje souvislá data bez srážek až do konce předpovědi.
 
@@ -99,7 +100,7 @@ Skupiny senzorů změníte volbou **Nastavit** (⚙) u daného místa. Home Assi
 
 ## Přehled a automatizace
 
-Povolte skupinu srážkových událostí. V části **Nastavení → Zařízení a služby → Entity** zkopírujte ID entit svého místa a nahraďte jimi vzorová ID v YAML.
+Povolte skupinu srážkových událostí. Příklady používají místo **Home**. Pokud se vaše ID liší, najdete je v části **Nastavení → Zařízení a služby → Entity**. Upravte podle nich YAML.
 
 ### Další srážky na jednom řádku
 
@@ -109,8 +110,8 @@ V přehledu vyberte kartu typu **Ruční** a vložte celý příklad YAML. Karta
 type: markdown
 title: Srážky
 content: |-
-  {% set outlook = states('sensor.example_outlook') %}
-  {% set timer = 'sensor.example_next_precipitation_in' %}
+  {% set outlook = states('sensor.home_outlook') %}
+  {% set timer = 'sensor.home_next_precipitation_in' %}
   {% if outlook == 'active' %}
     Nyní
   {% elif outlook == 'none_expected' %}
@@ -135,7 +136,7 @@ alias: DWD Rain Radar – Upozornění na srážky
 triggers:
   - trigger: template
     value_template: >-
-      {% set minutes = states('sensor.example_next_precipitation_in') | float(0) %}
+      {% set minutes = states('sensor.home_next_precipitation_in') | float(0) %}
       {{ 0 < minutes <= 15 }}
 actions:
   - action: persistent_notification.create
@@ -161,13 +162,24 @@ Před zaléváním zkontrolujte **Úhrn za posledních 24 h**. Cyklus můžete n
 
 ## Aktualizace a řešení potíží
 
-Senzory se vyhodnocují každých 30 sekund. DWD obvykle zveřejňuje RV, RS a HymecNG každých pět minut a RW každých deset. Integrace zohledňuje prodlevu zveřejnění. Při každé aktualizaci sdílejí všechna místa stažená data každého radarového produktu.
+Senzory se vyhodnocují každých 30 sekund. DWD obvykle zveřejňuje RV, RS a HymecNG každých pět minut a RW každých deset. Integrace zohledňuje prodlevu zveřejnění. Stahují se jen produkty potřebné alespoň pro jedno místo. Pro určení druhu srážek se používá také RV. Chybějící hodiny RW se doplňují jen tehdy, když některé místo používá klouzavé úhrny.
 
-* **Nastavení se nezdařilo.** Ověřte pokrytí radarem a dostupnost `opendata.dwd.de`.
-* **Skupina chybí nebo je nedostupná.** Zkontrolujte možnosti místa. Data starší než 39 min u RW nebo 13 min u RS, RV a HymecNG jsou zastaralá. Dotčené senzory jsou pak nedostupné. Stáhněte diagnostiku integrace, kde najdete stáří dat a chyby. Název místa a souřadnice jsou vynechány.
-* **Úhrn za 24 nebo 48 h není znám.** Chybějící hodiny se stahují na pozadí. Úhrn se zobrazí až po získání údajů za všechny hodiny daného období, a to i za sucha.
-* **Druh a intenzita si zdánlivě odporují.** HymecNG a RV jsou nezávislé. Při hodnotě HymecNG pod mezí detekce a platném aktuálním suchém intervalu RV se zobrazí **Žádný druh srážek**. V ostatních případech pod mezí se zobrazí **Pod mezí detekce**. Stav **Beze srážek** je výslovná klasifikace HymecNG.
-* **Konflikt archivu.** V části **Nastavení → Systém → Opravy** najdete dotčené cesty a pokyny pro přesun složky s daty.
+### Když chybějí data
+
+* **Nastavení se nezdařilo.** Ověřte pokrytí radarem a dostupnost `opendata.dwd.de`. Při spuštění může Home Assistant využít aktuální místní data. Pokud žádná vybraná skupina nemá použitelná data, pokus automaticky zopakuje. Místo nemusíte vytvářet znovu.
+* **Skupina chybí nebo je nedostupná.** Zkontrolujte možnosti místa. Data starší než 39 min u RW nebo 13 min u RS, RV a HymecNG jsou zastaralá. Dotčené senzory jsou pak nedostupné.
+* **Úhrn za 24 nebo 48 h není znám.** Chybějící hodiny se stahují na pozadí. Úhrn se zobrazí až po získání údajů za všechny hodiny daného období, a to i za sucha. Chybějící údaj se nepočítá jako 0 mm. Podle zkušeností se mezery v datech občas objevují zejména na okrajích radarového pokrytí DWD.
+
+### Když druh a intenzita srážek nesouhlasí
+
+* **Nezařazeno** se může zobrazit, pokud HymecNG hlásí **Beze srážek**, ale čerstvá data RV předpovídají pro aktuální pětiminutový interval srážky, například 0,02 mm/h. Samotná intenzita druh srážek neurčuje.
+* Pokud je signál pod mezí detekce systému HymecNG, zobrazí se **Nelze určit**. Pokud však aktuální data RV ukazují, že v tomto intervalu nejsou žádné srážky, zobrazí se místo toho **Žádný druh srážek**.
+
+### Diagnostika a místní archiv
+
+Stáhněte diagnostiku integrace, kde najdete stáří dat a chyby. Název místa a souřadnice jsou vynechány. Před zveřejněním zkontrolujte celý diagnostický soubor. Před řešením konfliktu zálohujte dotčené soubory mimo složky archivu.
+
+**Konflikt archivu.** V části **Nastavení → Systém → Opravy** najdete dotčené cesty a pokyny pro přesun složky s daty.
 
 Místo odeberte z nabídky položky integrace. Po odebrání posledního místa lze smazat složku s radarovými daty `.cache/dwd_rainradar` v konfiguračním adresáři Home Assistantu.
 
@@ -175,4 +187,4 @@ Místo odeberte z nabídky položky integrace. Po odebrání posledního místa 
 
 Data poskytuje Deutscher Wetterdienst (DWD). Projekt vychází z **DWD Precipitation** od Hoffmann77. Od roku 2026 Turavien podstatně upravil odvozené soubory i tento README. Projekt se šíří pod licencí Apache 2.0 a zachovává licenční oznámení MIT dřívějších součástí wradlib. [Původní projekt](https://github.com/Hoffmann77/ha-dwd-precipitation) · [Apache 2.0](LICENSE) · [Oznámení wradlib](custom_components/dwd_rainradar/radar/LICENSE.txt)
 
-[Nahlásit problém nebo navrhnout zlepšení](https://github.com/Turavien/dwd_rainradar/issues) · [Testovací data a měření výkonu](tests/fixtures/dwd/README.md)
+[Nahlásit problém nebo navrhnout zlepšení](https://github.com/Turavien/dwd_rainradar/issues) · [Soukromě nahlásit zranitelnost](https://github.com/Turavien/dwd_rainradar/security/advisories/new) · [Zásady zabezpečení](SECURITY.md) · [Testovací data a měření výkonu](tests/fixtures/dwd/README.md)

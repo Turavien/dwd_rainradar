@@ -307,7 +307,7 @@ async def test_store_rejects_missing_validity_and_invalidates_cache(
     hass.config.config_dir = str(tmp_path)
     series = Series(Storage(hass), MagicMock(), RW)
     series._intervals = [TimeInterval(BASE_TIME, BASE_TIME + RW.interval)]
-    series._unreadable.add(BASE_TIME)
+    series._unreadable[BASE_TIME] = {(0, 0)}
     result = FetchResult(
         product=RW,
         downloaded=True,
@@ -321,5 +321,5 @@ async def test_store_rejects_missing_validity_and_invalidates_cache(
         await series.store(result, update_metadata=update_metadata)
 
     assert series._intervals is None
-    assert series._unreadable == {BASE_TIME}
+    assert series._unreadable == {BASE_TIME: {(0, 0)}}
     assert await series.intervals() == []

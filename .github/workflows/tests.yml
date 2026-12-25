@@ -35,8 +35,8 @@ jobs:
 
       - name: Lint integration, tests and profiling tool
         run: |
-          python -m pip install "ruff==0.14.6"
-          python -m ruff check --select E4,E7,E9,F,B,ASYNC custom_components tests tools
+          python -m pip install -r requirements-ruff.txt
+          python -m ruff check --config ruff.toml custom_components tests tools
 
       - name: Install validation dependency
         run: |
@@ -54,6 +54,13 @@ jobs:
           integration = Path(
               "custom_components/dwd_rainradar"
           )
+
+          # Home Assistant installs from manifest.json. CI and the dependency
+          # graph use the same runtime pins through requirements.txt.
+          runtime = json.loads((integration / "manifest.json").read_text(encoding="utf-8"))["requirements"]
+          pins = Path("requirements.txt").read_text(encoding="utf-8").splitlines()
+          if not runtime or sorted(runtime) != sorted(pins):
+              raise SystemExit("Runtime requirements differ from manifest.json")
 
           json_files = sorted(
               integration.rglob(
@@ -208,7 +215,7 @@ jobs:
         env:
           UV_LINK_MODE: copy
         run: |
-          python -m pip install "uv==0.13.9"
+          python -m pip install -r requirements-uv.txt
           export UV_PYTHON="$(command -v python)"
           # The minimum-version fixture pins an older coverage release.
           # Use the same verified coverage version in both test environments.
@@ -217,7 +224,7 @@ jobs:
               "pytest-homeassistant-custom-component==${{ matrix.pytest-ha-version }}" \
               "coverage==$COVERAGE_VERSION" \
               "pycares==4.5.0" \
-              "h5py==3.16.0"
+              -r requirements.txt
 
       - name: Install stable Core and its test dependencies
         if: matrix.role == 'stable'
@@ -226,7 +233,7 @@ jobs:
           UV_LINK_MODE: copy
           FIXTURE_VERSION: ${{ matrix.pytest-ha-version }}
         run: |
-          python -m pip install "uv==0.13.9"
+          python -m pip install -r requirements-uv.txt
           export UV_PYTHON="$(command -v python)"
           uv pip install "homeassistant$HA_SPEC"
           # The test fixture pins older Core and SQLAlchemy releases. Keep the pair
@@ -237,7 +244,7 @@ jobs:
           uv pip install --override "$RUNNER_TEMP/core-overrides.txt" \
             "pytest-homeassistant-custom-component==$FIXTURE_VERSION" \
             "coverage==$COVERAGE_VERSION" \
-            "h5py==3.16.0"
+            -r requirements.txt
 
       # Fixture 0.13.375 targets Core 2026.10.4. In 2026.11 the logger
       # test helper moved to helpers.py. Remove this when the fixture catches up.
@@ -267,6 +274,7 @@ jobs:
           import os
           import sys
           from importlib.metadata import version
+          from pathlib import Path
           from platform import python_version
           from packaging.specifiers import SpecifierSet
 
@@ -283,6 +291,12 @@ jobs:
           expected = os.environ["EXPECTED_HA"]
           if version("homeassistant") not in SpecifierSet(expected):
               raise SystemExit(f"Expected Home Assistant {expected}, got {version('homeassistant')}")
+
+          runtime = Path("requirements.txt").read_text(encoding="utf-8").splitlines()
+          for requirement in runtime:
+              package, pin = requirement.split("==")
+              if version(package) != pin:
+                  raise SystemExit(f"Expected {requirement}, got {version(package)}")
 
           expected_coverage = os.environ["COVERAGE_VERSION"]
           if version("coverage") != expected_coverage:
@@ -303,6 +317,12 @@ jobs:
                   f"{version(package)}"
               )
           PY
+          python -c "import h5py; print(h5py.version.info)"
+
+      - name: Install projection reference dependency
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-test-projection.txt
+          python -c "import pyproj; print('pyproj:', pyproj.__version__); print('PROJ:', pyproj.proj_version_str)"
 
       - name: Check strict integration types
         run: |

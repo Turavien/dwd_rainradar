@@ -240,9 +240,9 @@ def test_decode_tar_sorts_values_and_uses_full_interval() -> None:
     )
 
     decoder._parser.read_cells = MagicMock(
-        side_effect=lambda data, cells, **kwargs: {
-            cell: later if data == b"later" else earlier for cell in cells
-        },
+        side_effect=lambda data, cells, **kwargs: dict.fromkeys(
+            cells, later if data == b"later" else earlier,
+        ),
     )
 
     result = FetchResult(

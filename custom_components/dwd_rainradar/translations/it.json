@@ -7,7 +7,8 @@
         "description": "Imposta la località e il suo nome.",
         "data": {
           "name": "Nome",
-          "coordinates": "Coordinate"
+          "coordinates": "Coordinate",
+          "continue_offline": "Continua la configurazione offline"
         },
         "data_description": {
           "name": "Nome con cui la località viene visualizzata in Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Impossibile migrare l’archivio radar: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Non sono disponibili dati radar aggiornati per i gruppi selezionati. Home Assistant riproverà automaticamente."
     }
   },
   "entity": {
@@ -153,7 +157,7 @@
           "graupel": "Neve tonda",
           "small_hail": "Grandine di piccole dimensioni",
           "large_hail": "Grandine di grandi dimensioni",
-          "no_precipitation_detected": "Sotto la soglia di rilevamento",
+          "no_precipitation_detected": "Non determinabile",
           "no_precipitation_type": "Nessun tipo di precipitazione"
         }
       },

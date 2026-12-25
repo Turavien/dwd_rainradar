@@ -7,7 +7,8 @@
         "description": "حدّد الموقع واسمه.",
         "data": {
           "name": "الاسم",
-          "coordinates": "الإحداثيات"
+          "coordinates": "الإحداثيات",
+          "continue_offline": "متابعة الإعداد دون اتصال"
         },
         "data_description": {
           "name": "الاسم الذي يظهر به الموقع في Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "تعذّر نقل أرشيف الرادار: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "لا تتوفر بيانات رادار حديثة للمجموعات المحددة. سيعيد Home Assistant المحاولة تلقائيًا."
     }
   },
   "entity": {
@@ -153,7 +157,7 @@
           "graupel": "كريات الثلج",
           "small_hail": "بَرَد صغير الحبات",
           "large_hail": "بَرَد كبير الحبات",
-          "no_precipitation_detected": "دون عتبة الكشف",
+          "no_precipitation_detected": "يتعذّر تحديده",
           "no_precipitation_type": "لم يُرصد نوع للهطول"
         }
       },

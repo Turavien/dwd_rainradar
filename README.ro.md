@@ -2,7 +2,7 @@
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
-[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
 [![Ultima versiune](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
 [![Ultimul commit](https://img.shields.io/github/last-commit/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/commits/main/)
 [![Home Assistant ≥ 2024.12.0](https://img.shields.io/badge/Home%20Assistant-2024.12.0%2B-18BCF2?logo=homeassistant&logoColor=white)](hacs.json)
@@ -14,7 +14,7 @@
 <!-- ha-marketplace:exclude-end -->
 [![Începe configurarea](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
-Când vor ajunge precipitațiile în locul ales și ce cantitate a căzut în ultimele 24 de ore? DWD Rain Radar răspunde la ambele întrebări în Home Assistant. Această integrare independentă folosește date radar deschise de la Deutscher Wetterdienst (DWD), serviciul meteorologic național al Germaniei. Fiecare loc corespunde unei celule de aproximativ 1 × 1 km. Locațiile folosesc în comun datele descărcate. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+Când vor ajunge precipitațiile în locul ales și ce cantitate a căzut în ultimele 24 de ore? DWD Rain Radar răspunde la ambele întrebări în Home Assistant. Această integrare independentă folosește date radar deschise de la Deutscher Wetterdienst (DWD), serviciul meteorologic național al Germaniei. Fiecare loc corespunde unei celule de aproximativ 1 × 1 km. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
 
 ## Utilizări obișnuite
 
@@ -26,11 +26,12 @@ Prognozele radar pot conține incertitudini și lacune în date. Tipul precipita
 
 ## Instalare și configurare
 
-Ai nevoie de Home Assistant **2024.12.0** sau mai recent, acces la DWD prin internet și o locație în aria de acoperire a radarului.
+Ai nevoie de Home Assistant **2024.12.0** sau mai recent și de o locație acoperită de radarele DWD. Pentru date actualizate ai nevoie de acces la DWD prin internet.
 
-1. Deschide depozitul în HACS sau Marketplace și descarcă **DWD Rain Radar**. Începând cu Home Assistant 2026.11 este disponibil Marketplace integrat, iar versiunile anterioare necesită HACS. Pentru adăugare manuală, folosește `https://github.com/Turavien/dwd_rainradar` și alege tipul „Integrare”.
+1. Începând cu Home Assistant 2026.11, caută **DWD Rain Radar** în **Configurare → Marketplace**. În versiunile anterioare folosește **HACS**. Descarcă integrarea.
 2. Repornește Home Assistant. Deschide **Configurare → Dispozitive și servicii → Adaugă integrare** și caută **DWD Rain Radar**.
-3. Denumește locația și alege-o pe hartă sau introdu coordonatele. Inițial sunt selectate toate cele șase grupuri de senzori.
+3. Denumește locația și alege-o pe hartă sau introdu coordonatele. Dacă nu te poți conecta la DWD, selectează **Continuă configurarea offline**.
+4. Alege grupurile de senzori dorite. Inițial sunt selectate toate cele șase grupuri de senzori.
 
 Pentru a modifica grupurile de senzori, alege **Configurare** (⚙) în dreptul locației. Home Assistant elimină entitățile grupurilor deselectate. Pentru a schimba numele sau coordonatele, alege **Reconfigurare** (**Reconfigure** în 2024.12.0) din meniu.
 
@@ -48,7 +49,7 @@ Pentru a modifica grupurile de senzori, alege **Configurare** (⚙) în dreptul 
 | RADOLAN RW | Cantitatea de precipitații măsurată în mm pentru ultima oră disponibilă și pentru perioade de până la 48 de ore. Toate se încheie la momentul ultimei măsurători. |
 | RADVOR RS | Cantitatea prognozată în mm pentru prima oră sau primele două ore de la momentul analizei. La publicare, o parte din prima oră a trecut deja. |
 | RADVOR RV | Intensitatea prognozată în mm/h pentru intervalul curent de cinci minute și pentru momentele de peste 5, 10 și 15 min. Maximul și estimarea apariției precipitațiilor acoperă restul perioadei, până la două ore de la analiză. |
-| HymecNG | Analiza tipului de precipitații lângă sol, de exemplu burniță, ninsoare sau grindină. Este independentă de prognoza RV. |
+| HymecNG | Analiza tipului de precipitații lângă sol, de exemplu burniță, ninsoare sau grindină. Tipul afișat poate depinde și de prognoza RV curentă. |
 
 **Timp până la următoarele precipitații** indică numărul de minute până la primul interval cu precipitații și arată 0 în timpul precipitațiilor. Senzorul **Estimarea apariției precipitațiilor** arată dacă sunt precipitații în prezent sau dacă sunt așteptate mai târziu, chiar și atunci când ora exactă de începere nu este cunoscută. Starea **Nu se așteaptă precipitații** necesită acoperire continuă fără precipitații până la sfârșitul prognozei.
 
@@ -99,7 +100,7 @@ Pentru a modifica grupurile de senzori, alege **Configurare** (⚙) în dreptul 
 
 ## Tablou de bord și automatizări
 
-Activează grupul de evenimente de precipitații. Copiază identificatorii entităților locației din **Configurare → Dispozitive și servicii → Entități** și înlocuiește identificatorii din exemplele YAML.
+Activează grupul de evenimente de precipitații. Exemplele folosesc locația **Home**. Dacă identificatorii diferă, caută-i în **Configurare → Dispozitive și servicii → Entități** și adaptează codul YAML.
 
 ### Următoarele precipitații pe un singur rând
 
@@ -109,8 +110,8 @@ Activează grupul de evenimente de precipitații. Copiază identificatorii entit
 type: markdown
 title: Precipitații
 content: |-
-  {% set outlook = states('sensor.example_outlook') %}
-  {% set timer = 'sensor.example_next_precipitation_in' %}
+  {% set outlook = states('sensor.home_outlook') %}
+  {% set timer = 'sensor.home_next_precipitation_in' %}
   {% if outlook == 'active' %}
     Acum
   {% elif outlook == 'none_expected' %}
@@ -135,7 +136,7 @@ alias: DWD Rain Radar – Notificare de precipitații
 triggers:
   - trigger: template
     value_template: >-
-      {% set minutes = states('sensor.example_next_precipitation_in') | float(0) %}
+      {% set minutes = states('sensor.home_next_precipitation_in') | float(0) %}
       {{ 0 < minutes <= 15 }}
 actions:
   - action: persistent_notification.create
@@ -161,13 +162,24 @@ message: >-
 
 ## Actualizare și depanare
 
-Senzorii sunt evaluați la fiecare 30 de secunde. DWD publică în mod normal RV, RS și HymecNG la fiecare cinci minute, iar RW la fiecare zece minute. Integrarea ține cont de întârzierea publicării. La fiecare actualizare, toate locațiile folosesc aceleași date descărcate pentru fiecare produs radar.
+Senzorii sunt evaluați la fiecare 30 de secunde. DWD publică în mod normal RV, RS și HymecNG la fiecare cinci minute, iar RW la fiecare zece minute. Integrarea ține cont de întârzierea publicării. Se descarcă doar produsele necesare cel puțin unei locații. Pentru tipul precipitațiilor se folosește și RV. Orele lipsă din RW se recuperează doar dacă o locație folosește totaluri mobile.
 
-* **Configurarea eșuează.** Verifică acoperirea radar și accesul la `opendata.dwd.de`.
-* **Un grup lipsește sau este indisponibil.** Verifică opțiunile. Datele mai vechi de 39 min pentru RW sau 13 min pentru RS, RV și HymecNG sunt expirate. Senzorii afectați devin indisponibili. Descarcă diagnosticul integrării pentru a vedea vechimea datelor și erorile. Numele și coordonatele sunt omise.
-* **Cantitate necunoscută pe 24 sau 48 h.** Orele lipsă sunt descărcate în fundal. Totalul apare numai după ce există date pentru fiecare oră din interval, chiar și pe vreme uscată.
-* **Tipul și intensitatea par contradictorii.** HymecNG și RV folosesc date diferite. Dacă valoarea HymecNG este sub prag, iar intervalul RV curent este valid și fără precipitații, apare **Niciun tip de precipitații**. În celelalte cazuri sub prag apare **Sub pragul de detecție**. Starea **Fără precipitații** este o clasificare explicită a HymecNG.
-* **Conflict în arhivă.** Deschide **Configurare → Sistem → Remedieri** pentru căile afectate și instrucțiunile de migrare. În versiunea 2024.12.0, această secțiune se numește **Reparații**.
+### Când lipsesc date
+
+* **Configurarea eșuează.** Verifică acoperirea radar și accesul la `opendata.dwd.de`. La pornire, Home Assistant poate folosi date locale recente. Dacă niciun grup selectat nu are date utilizabile, încearcă din nou automat. Nu trebuie să adaugi din nou locația.
+* **Un grup lipsește sau este indisponibil.** Verifică opțiunile. Datele mai vechi de 39 min pentru RW sau 13 min pentru RS, RV și HymecNG sunt expirate. Senzorii afectați devin indisponibili.
+* **Cantitate necunoscută pe 24 sau 48 h.** Orele lipsă sunt descărcate în fundal. Totalul apare numai după ce există date pentru fiecare oră din interval, chiar și pe vreme uscată. O valoare lipsă nu se consideră 0 mm. Din experiență, pot apărea ocazional lacune mai ales la marginea zonei acoperite de radarele DWD.
+
+### Când tipul și intensitatea nu corespund
+
+* Poate apărea **Neclasificat** dacă HymecNG indică **Fără precipitații**, dar datele RV recente prevăd precipitații pentru intervalul curent de cinci minute, de exemplu 0,02 mm/h. Intensitatea singură nu indică tipul precipitațiilor.
+* Când semnalul este sub pragul de detecție al HymecNG, senzorul afișează **Nu se poate determina**. Dacă datele RV recente indică lipsa precipitațiilor în intervalul curent, senzorul afișează în schimb **Niciun tip de precipitații**.
+
+### Diagnostic și arhivă locală
+
+Descarcă diagnosticul integrării pentru a vedea vechimea datelor și erorile. Numele și coordonatele sunt omise. Verifică întregul fișier de diagnostic înainte de a-l publica. Înainte de a rezolva un conflict, salvează copii ale fișierelor afectate în afara directoarelor arhivei.
+
+**Conflict în arhivă.** Deschide **Configurare → Sistem → Remedieri** pentru căile afectate și instrucțiunile de migrare. În versiunea 2024.12.0, această secțiune se numește **Reparații**.
 
 Șterge locația din meniul intrării integrării. După eliminarea ultimei locații, poți șterge directorul cu date radar `.cache/dwd_rainradar` din directorul de configurare Home Assistant.
 
@@ -175,4 +187,4 @@ Senzorii sunt evaluați la fiecare 30 de secunde. DWD publică în mod normal RV
 
 Date furnizate de Deutscher Wetterdienst (DWD). Proiectul derivă din **DWD Precipitation** de Hoffmann77. Începând din 2026, Turavien a modificat substanțial fișierele derivate și acest README. Proiectul este distribuit sub licența Apache 2.0 și păstrează notificarea MIT pentru componentele wradlib mai vechi. [Proiectul inițial](https://github.com/Hoffmann77/ha-dwd-precipitation) · [Apache 2.0](LICENSE) · [Notificarea wradlib](custom_components/dwd_rainradar/radar/LICENSE.txt)
 
-[Raportează o problemă sau propune o îmbunătățire](https://github.com/Turavien/dwd_rainradar/issues) · [Date de test și măsurători de performanță](tests/fixtures/dwd/README.md)
+[Raportează o problemă sau propune o îmbunătățire](https://github.com/Turavien/dwd_rainradar/issues) · [Raportează confidențial o vulnerabilitate](https://github.com/Turavien/dwd_rainradar/security/advisories/new) · [Politica de securitate](SECURITY.md) · [Date de test și măsurători de performanță](tests/fixtures/dwd/README.md)

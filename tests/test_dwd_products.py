@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import h5py
+import numpy as np
 import pytest
 
 from custom_components.dwd_rainradar.decoder import Decoder
@@ -54,7 +55,7 @@ def test_original_publication(product, suffix, nodata, dry, wet, wet_value):
 def test_damaged_original_metadata(group, key, replacement, reason):
     output = BytesIO(gzip.decompress((FIXTURES / "rw.h5.gz").read_bytes()))
     with h5py.File(output, "r+") as handle:
-        handle[group].attrs[key] = replacement
+        handle[group].attrs[key] = np.bytes_(replacement) if isinstance(replacement, str) else replacement
     with pytest.raises(ValueError, match=reason):
         Decoder(MagicMock()).decode(FetchResult(RW, True, None, data=output.getvalue()), (0, 0))
 
@@ -75,6 +76,33 @@ def test_hymec_threshold_depends_on_fresh_current_rv(rv_value, age, offset, expe
         RV.key: DecodedProduct(RV, ProductMetadata(), (rv,)),
     }, {}, RUN)
     assert state.precipitation_type == expected
+
+
+@pytest.mark.parametrize(("code", "amount", "age", "offset", "expected"), [
+    (0, 0.002, 1, 0, "unclassified"),
+    (0, 0.5, 1, 0, "unclassified"),
+    (0, 0.0, 1, 0, "no_precipitation"),
+    (0, None, 1, 0, "no_precipitation"),
+    (0, 0.002, 14, 0, "no_precipitation"),
+    (0, 0.002, 1, 5, "no_precipitation"),
+    (0, 0.002, 1, -5, "no_precipitation"),
+    (254, 0.002, 1, 0, "no_precipitation_detected"),
+    (2, 0.002, 1, 0, "drizzle"),
+    (None, 0.002, 1, 0, None),
+])
+def test_hymec_dry_class_with_current_rv(code, amount, age, offset, expected):
+    analysis = ParsedValue(RUN, RUN, RUN, code)
+    start = RUN + timedelta(minutes=offset)
+    rv = ParsedValue(RUN - timedelta(minutes=age), start, start + timedelta(minutes=5), amount)
+    state = State({
+        HYMEC.key: DecodedProduct(HYMEC, ProductMetadata(), (analysis,)),
+        RV.key: DecodedProduct(RV, ProductMetadata(), (rv,)),
+    }, {}, RUN)
+    assert state.precipitation_type == expected
+    if expected == "unclassified":
+        assert state.precipitation_active is True
+        assert state.intensity_now == pytest.approx(amount * 12)
+        assert state.precipitation_outlook == "active"
 
 
 def test_wrong_raster_type_and_numeric_marker():
@@ -109,7 +137,7 @@ def test_archive_rejects_duplicate_intervals_and_mixed_runs(mixed):
         data = BytesIO(source.extractfile(second if mixed else first).read())
         if mixed:
             with h5py.File(data, "r+") as file:
-                file["what"].attrs["time"] = "230000"
+                file["what"].attrs["time"] = np.bytes_("230000")
         member = tarfile.TarInfo("other-frame")
         member.size = len(data.getvalue())
         data.seek(0)
@@ -157,7 +185,7 @@ def test_changed_projection_in_original_file(key, value):
         parts = [part for part in definition.split() if not part.startswith(f"+{key}=")]
         if value is not None:
             parts.append(f"+{key}={value}")
-        where["projdef"] = " ".join(parts)
+        where["projdef"] = np.bytes_(" ".join(parts))
     with pytest.raises(ValueError, match="grid"):
         Decoder(MagicMock()).decode(FetchResult(RW, True, None, data=data.getvalue()), (0, 0))
 

@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    groups:
+      actions-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    # Keep tool upgrades independent. Runtime pins need a coordinated
+    # manifest, native library and Home Assistant compatibility review.
+    allow:
+      - dependency-name: "mypy"
+      - dependency-name: "pyproj"
+      - dependency-name: "ruff"
+      - dependency-name: "uv"

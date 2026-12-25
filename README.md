@@ -2,7 +2,7 @@
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
-[![HACS custom repository](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
 [![Latest release](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
 [![Last commit](https://img.shields.io/github/last-commit/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/commits/main/)
 [![Minimum Home Assistant version 2024.12.0](https://img.shields.io/badge/Home%20Assistant-2024.12.0%2B-18BCF2?logo=homeassistant&logoColor=white)](hacs.json)
@@ -14,7 +14,7 @@
 <!-- ha-marketplace:exclude-end -->
 [![Start setup in Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
-When will precipitation reach your location, and how much has fallen in the past 24 hours? DWD Rain Radar brings both readings into Home Assistant. This independent integration uses open radar data from Deutscher Wetterdienst (DWD), Germany’s national meteorological service. Each location uses a grid cell of about 1 × 1 km. Multiple locations share the downloads. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+When will precipitation reach your location, and how much has fallen in the past 24 hours? DWD Rain Radar brings both readings into Home Assistant. This independent integration uses open radar data from Deutscher Wetterdienst (DWD), Germany’s national meteorological service. Each location uses a grid cell of about 1 × 1 km. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
 
 ## Typical applications
 
@@ -26,11 +26,12 @@ Radar forecasts may contain uncertainties and data gaps. Precipitation type desc
 
 ## Installation and setup
 
-You need Home Assistant **2024.12.0** or later, internet access to DWD and a location within the DWD radar coverage area.
+You need Home Assistant **2024.12.0** or later and a location within DWD radar coverage. Home Assistant needs internet access to DWD for up-to-date radar data.
 
-1. Open the repository in HACS or Marketplace and download **DWD Rain Radar**. Home Assistant 2026.11 or later uses the built-in Marketplace; earlier versions require HACS. To add the repository manually, use `https://github.com/Turavien/dwd_rainradar` and select the Integration type.
+1. Find **DWD Rain Radar** under **Settings → Marketplace** in Home Assistant 2026.11 or later, or in **HACS** on earlier versions. Download the integration.
 2. Restart Home Assistant. Go to **Settings → Devices & services → Add integration** and search for **DWD Rain Radar**.
-3. Name the location and select it on the map or enter its coordinates. Then choose the sensor groups you want. All six are selected by default.
+3. Name the location and select it on the map or enter its coordinates. If the connection to DWD fails, select **Continue setup offline**.
+4. Choose the sensor groups you want. All six are selected by default.
 
 Choose **Configure** (⚙) for the location to change its sensor groups. Home Assistant removes the entities for groups you deselect. Choose **Reconfigure** to change the name or coordinates.
 
@@ -48,7 +49,7 @@ Choose **Configure** (⚙) for the location to change its sensor groups. Home As
 | RADOLAN RW | Measured precipitation in **mm** for the latest available hour and periods up to 48 hours. All periods end at the latest measurement. |
 | RADVOR RS | Forecast amount in **mm** for the first one or two hours from the DWD analysis time. Part of the first hour has already passed when DWD publishes the forecast. |
 | RADVOR RV | Forecast intensity in **mm/h** for the current five-minute interval and for 5, 10 and 15 minutes ahead. The peak intensity and outlook use the remaining forecast, up to two hours from the analysis time. |
-| HymecNG | Analysis of **precipitation type** near the ground, such as drizzle, snow or hail. It is independent of the RV forecast. |
+| HymecNG | Analysis of **precipitation type** near the ground, such as drizzle, snow or hail. The displayed type can also depend on the current RV forecast. |
 
 **Next precipitation in** counts the minutes until the first wet interval and reads `0` during precipitation. **Outlook** shows whether precipitation is active or expected. Even when a gap makes the start time uncertain, it can indicate precipitation later on. **No precipitation expected** requires continuous dry coverage to the end of the forecast.
 
@@ -99,7 +100,7 @@ Choose **Configure** (⚙) for the location to change its sensor groups. Home As
 
 ## Dashboard and automations
 
-Enable the **Precipitation event** group for both examples. Copy the actual entity IDs for your location from **Settings → Devices & services → Entities** and replace the example IDs in the YAML.
+Enable the **Precipitation event** group for both examples. These examples use **Home**. If your entity IDs differ, look them up under **Settings → Devices & services → Entities** and adjust the YAML.
 
 ### Next precipitation in one line
 
@@ -109,8 +110,8 @@ Add a **Manual** card to your dashboard and paste the full YAML. The card can sh
 type: markdown
 title: Precipitation
 content: |-
-  {% set outlook = states('sensor.example_outlook') %}
-  {% set timer = 'sensor.example_next_precipitation_in' %}
+  {% set outlook = states('sensor.home_outlook') %}
+  {% set timer = 'sensor.home_next_precipitation_in' %}
   {% if outlook == 'active' %}
     Now
   {% elif outlook == 'none_expected' %}
@@ -135,7 +136,7 @@ alias: DWD Rain Radar – Precipitation alert
 triggers:
   - trigger: template
     value_template: >-
-      {% set minutes = states('sensor.example_next_precipitation_in') | float(0) %}
+      {% set minutes = states('sensor.home_next_precipitation_in') | float(0) %}
       {{ 0 < minutes <= 15 }}
 actions:
   - action: persistent_notification.create
@@ -161,13 +162,24 @@ message: >-
 
 ## Updates and troubleshooting
 
-The sensors are evaluated every 30 seconds. DWD normally publishes RV, RS and HymecNG every five minutes and RW every ten minutes. The integration allows for the publication delay and shares downloads across locations.
+The sensors are evaluated every 30 seconds. DWD normally publishes RV, RS and HymecNG every five minutes and RW every ten minutes. The integration allows for publication delays. It fetches only products needed by at least one location. Precipitation type also uses RV. Missing RW hours are retrieved only when a location uses rolling totals.
 
-* **Setup fails.** Check that the location is within DWD radar coverage and that Home Assistant can reach `opendata.dwd.de`.
-* **A sensor group is missing or unavailable.** Check the location’s options first. Data older than 39 minutes for RW or 13 minutes for RS, RV and HymecNG is stale. The affected sensors become *unavailable*. Download diagnostics from the integration entry to see product age and errors. The location name and coordinates are omitted.
-* **The 24- or 48-hour amount is unknown.** The integration downloads missing hours in the background. A total appears once the entire period has data. An unknown total is possible even in dry weather.
-* **Precipitation type and intensity seem to disagree.** HymecNG and RV use different data. When the HymecNG reading is below the detection threshold and the current RV interval is dry and based on fresh RV data, the sensor shows *No precipitation type*. Otherwise a below-threshold reading shows *Below detection threshold*. *No precipitation* is an explicit HymecNG classification.
-* **Home Assistant reports an archive conflict.** Open **Settings → System → Repairs** for the affected paths and instructions on migrating the locally stored radar data.
+### When data is missing
+
+* **Setup fails.** Check that the location is within DWD radar coverage and that Home Assistant can reach `opendata.dwd.de`. At startup, Home Assistant can use recent local radar data. If none of the selected groups has usable data, it retries automatically. Keep the existing location.
+* **A sensor group is missing or unavailable.** Check the location’s options first. Data older than 39 minutes for RW or 13 minutes for RS, RV and HymecNG is stale. The affected sensors become *unavailable*.
+* **The 24- or 48-hour amount is unknown.** The integration downloads missing hours in the background. A total appears once the entire period has data. An unknown total is possible even in dry weather. Missing data never counts as 0 mm. In our experience, occasional gaps are more common near the edges of DWD radar coverage.
+
+### When type and intensity disagree
+
+* **Unclassified** can appear when HymecNG reports **No precipitation** but fresh RV data predicts precipitation in the current five-minute interval, for example 0.02 mm/h. Intensity alone cannot identify the type.
+* The sensor shows **Cannot be determined** when the signal is below the HymecNG detection threshold. If fresh RV data indicates no precipitation in the current interval, the sensor shows **No precipitation type** instead.
+
+### Diagnostics and local archive
+
+Download diagnostics from the integration entry to see product age and errors. The location name and coordinates are omitted. Review the entire diagnostic file before sharing it publicly. Back up affected files outside the archive directories before resolving a conflict.
+
+**Home Assistant reports an archive conflict.** Open **Settings → System → Repairs** for the affected paths and instructions on migrating the locally stored radar data.
 
 To remove a location, delete it from its integration entry menu. Once the last location has been removed, you can delete the local radar data folder `.cache/dwd_rainradar` in the Home Assistant configuration directory.
 
@@ -175,4 +187,4 @@ To remove a location, delete it from its integration entry menu. Once the last l
 
 Data provided by Deutscher Wetterdienst (DWD). This project originated from Hoffmann77’s **DWD Precipitation**. Turavien has substantially modified the derived files and this README since 2026. The project is distributed under the Apache License 2.0. The repository retains the MIT notice for earlier wradlib components. [Original project](https://github.com/Hoffmann77/ha-dwd-precipitation) · [Apache license](LICENSE) · [wradlib notice](custom_components/dwd_rainradar/radar/LICENSE.txt)
 
-[Report an issue or suggest an improvement](https://github.com/Turavien/dwd_rainradar/issues) · [DWD test data and performance measurements](tests/fixtures/dwd/README.md)
+[Report an issue or suggest an improvement](https://github.com/Turavien/dwd_rainradar/issues) · [Report a vulnerability privately](https://github.com/Turavien/dwd_rainradar/security/advisories/new) · [Security policy](SECURITY.md) · [DWD test data and performance measurements](tests/fixtures/dwd/README.md)

@@ -7,7 +7,8 @@
         "description": "Elektu lokon kaj donu al ĝi nomon.",
         "data": {
           "name": "Nomo",
-          "coordinates": "Koordinatoj"
+          "coordinates": "Koordinatoj",
+          "continue_offline": "Daŭrigi agordon senrete"
         },
         "data_description": {
           "name": "Nomo, sub kiu la loko aperos en Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Ne eblis migrigi la radarajn datumojn. Kialo: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Neniuj aktualaj radaraj datumoj disponeblas por la elektitaj grupoj. Home Assistant aŭtomate reprovos."
     }
   },
   "entity": {
@@ -153,7 +157,7 @@
           "graupel": "Krupio (mola hajlo)",
           "small_hail": "Etgrajna hajlo",
           "large_hail": "Grandgrajna hajlo",
-          "no_precipitation_detected": "Sub la detekta sojlo",
+          "no_precipitation_detected": "Nedeterminebla",
           "no_precipitation_type": "Neniu speco detektita"
         }
       },

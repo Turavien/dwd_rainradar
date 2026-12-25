@@ -282,7 +282,7 @@ def test_remote_check_due_accepts_naive_timestamp() -> None:
 
     assert not _remote_check_due(
         RV,
-        datetime(
+        datetime(  # noqa: DTZ001 - Exercise naive input interpreted as UTC.
             2026,
             8,
             29,

@@ -115,6 +115,12 @@ def get_dwd_grid_cell(
 ) -> tuple[int, int]:
     """Return the DWD raster cell for WGS84 coordinates."""
 
+    if not (
+        -90.0 <= latitude <= 90.0
+        and -180.0 <= longitude <= 180.0
+    ):
+        raise ValueError("Invalid WGS84 coordinates")
+
     x_pt, y_pt = _lonlat_to_xy(longitude, latitude)
 
     # The DWD grid has its upper-left outer corner at (-500, 500) m.

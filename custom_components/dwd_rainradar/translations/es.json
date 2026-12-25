@@ -7,7 +7,8 @@
         "description": "Indica la ubicación y su nombre.",
         "data": {
           "name": "Nombre",
-          "coordinates": "Coordenadas"
+          "coordinates": "Coordenadas",
+          "continue_offline": "Continuar la configuración sin conexión"
         },
         "data_description": {
           "name": "Nombre con el que aparece esta ubicación en Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "No se han podido migrar los datos radar: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "No hay datos de radar actuales para los grupos seleccionados. Home Assistant volverá a intentarlo automáticamente."
     }
   },
   "entity": {
@@ -153,7 +157,7 @@
           "graupel": "Nieve granulada",
           "small_hail": "Granizo pequeño",
           "large_hail": "Granizo grande",
-          "no_precipitation_detected": "Por debajo del umbral de detección",
+          "no_precipitation_detected": "No se puede determinar",
           "no_precipitation_type": "Ningún tipo de precipitación"
         }
       },

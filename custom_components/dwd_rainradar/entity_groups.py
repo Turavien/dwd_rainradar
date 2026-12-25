@@ -1,5 +1,6 @@
 """Entity groups for DWD Rain Radar."""
 
+from .products import RS, RV, RW
 from .runtime import RadarConfigEntry
 
 from .const import (
@@ -46,3 +47,18 @@ ENTITY_GROUPS = {
 def enabled_sensor_groups(entry: RadarConfigEntry) -> list[str]:
     """Read the current selection, including entries with legacy group settings."""
     return list(entry.options.get(CONF_SENSOR_GROUPS, entry.data.get(CONF_SENSOR_GROUPS, DEFAULT_SENSOR_GROUPS)))
+
+
+def radar_demand(groups: list[str]) -> frozenset[str]:
+    """Select shared live products and historical work for one entry."""
+    keys: set[str] = set()
+    if SENSOR_GROUP_FORECAST in groups:
+        keys.add(RS.key)
+    # HymecNG uses fresh RV to distinguish a dry pixel from an unknown type.
+    if {SENSOR_GROUP_CURRENT, SENSOR_GROUP_EVENT, SENSOR_GROUP_TYPE}.intersection(groups):
+        keys.add(RV.key)
+    if SENSOR_GROUP_HISTORY in groups or SENSOR_GROUP_ROLLING in groups:
+        keys.add(RW.key)
+    if SENSOR_GROUP_ROLLING in groups:
+        keys.add(SENSOR_GROUP_ROLLING)
+    return frozenset(keys)

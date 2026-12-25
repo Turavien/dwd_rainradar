@@ -41,6 +41,10 @@ class History:
     def unreadable_count(self) -> int:
         return self._series.unreadable_count
 
+    async def recheck_unreadable(self) -> bool:
+        """Report restored access to previously unreadable RW data."""
+        return await self._series.recheck_unreadable()
+
     async def read_latest(
         self,
     ) -> FetchResult:
@@ -53,10 +57,10 @@ class History:
         result: FetchResult,
         *,
         update_metadata: bool = True,
-    ) -> None:
-        """Store a downloaded product."""
+    ) -> bool:
+        """Report whether the available history changed."""
 
-        await self._series.store(
+        return await self._series.store(
             result,
             update_metadata=update_metadata,
         )

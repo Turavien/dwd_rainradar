@@ -359,12 +359,12 @@ async def test_delete_old_files_preserves_cutoff_and_newer(
     ]
 
 
-def test_partial_prune_invalidates_storage_caches() -> None:
+def test_partial_prune_invalidates_storage_caches(tmp_path: Path) -> None:
     """Test a partial deletion never leaves stale file indexes cached."""
 
     hass = MagicMock()
 
-    hass.config.config_dir = "/tmp"
+    hass.config.config_dir = str(tmp_path)
 
     storage = Storage(
         hass,
@@ -376,8 +376,8 @@ def test_partial_prune_invalidates_storage_caches() -> None:
     second_path = MagicMock()
     second_path.name = "second.hdf5"
 
-    second_path.unlink.side_effect = OSError(
-        "test delete failure"
+    storage._unlink_cached_file = MagicMock(
+        side_effect=[None, OSError("test delete failure")],
     )
 
     storage._file_cache[
@@ -534,13 +534,8 @@ def test_store_file_cleans_temporary_file_on_replace_failure(
 
     file_path = directory / filename
 
-    temporary_path = file_path.with_suffix(
-        f"{file_path.suffix}.tmp"
-    )
-
-    with patch.object(
-        Path,
-        "replace",
+    with patch(
+        "custom_components.dwd_rainradar.storage.os.replace",
         side_effect=OSError(
             "replace failed"
         ),
@@ -553,7 +548,7 @@ def test_store_file_cleans_temporary_file_on_replace_failure(
                 result,
             )
 
-    assert not temporary_path.exists()
+    assert not list(directory.glob(".dwd-*.tmp"))
     assert not file_path.exists()
 
 
@@ -568,14 +563,8 @@ def test_write_metadata_cleans_temporary_file_on_replace_failure(
         RW.key,
     )
 
-    temporary_path = (
-        directory
-        / "metadata.json.tmp"
-    )
-
-    with patch.object(
-        Path,
-        "replace",
+    with patch(
+        "custom_components.dwd_rainradar.storage.os.replace",
         side_effect=OSError(
             "metadata replace failed"
         ),
@@ -589,9 +578,11 @@ def test_write_metadata_cleans_temporary_file_on_replace_failure(
                 ProductMetadata(
                     etag='"etag"',
                 ),
+                directory / "rw202608291000_202608291100.hdf5",
+                b"test-data",
             )
 
-    assert not temporary_path.exists()
+    assert not list(directory.glob(".dwd-*.tmp"))
 
 
 async def test_historical_download_preserves_corrected_interval(isolated_storage):
@@ -605,3 +596,57 @@ async def test_historical_download_preserves_corrected_interval(isolated_storage
     result = await isolated_storage.async_read_product(RW, BASE_TIME)
     assert result.data == b"corrected"
     assert result.metadata == corrected.metadata
+
+
+def test_rw_index_preserves_canonical_archive(isolated_storage, caplog):
+    """A later sorting filename must not hide a valid hour or prevent pruning."""
+    storage = isolated_storage
+    directory = storage._ensure_product_directory(RW.key)
+    good = directory / "rw202608291000_202608291100.hdf5"
+    bad = directory / "rw202608291000_202608291110.hdf5"
+    good.write_bytes(b"correct")
+    bad.write_bytes(b"unexpected")
+    end = BASE_TIME + timedelta(hours=1)
+
+    result = storage._read_product(RW, BASE_TIME, include_metadata=False)
+    assert result.data == b"correct", "invalid RW interval hid valid archive"
+    assert storage._list_intervals(RW) == [(BASE_TIME, end)]
+    assert bad.name in caplog.text
+
+    storage._delete_old_files(RW, end + timedelta(hours=1))
+    assert not good.exists()
+    assert bad.read_bytes() == b"unexpected"
+    assert storage._list_intervals(RW) == []
+
+
+@pytest.mark.parametrize("interval", [
+    "202608291000_202608291059",
+    "202608291000_202608291000",
+    "202608291000_202608290900",
+    "20260829100_202608291100",
+    "202608291000_20260829110",
+    "２０２６08291000_202608291100",
+    "202608291000_２０２６08291100",
+    "20260829 100_202608290200",
+    "202608291000_20260829 110",
+    "202602301000_202602301100",
+])
+def test_rw_index_ignores_invalid_names(isolated_storage, interval, caplog):
+    """Invalid names must neither fill a gap nor be removed by retention."""
+    storage = isolated_storage
+    path = storage._ensure_product_directory(RW.key) / f"rw{interval}.hdf5"
+    path.write_bytes(b"preserve")
+    assert storage._list_intervals(RW) == []
+    assert path.name in caplog.text
+    storage._delete_old_files(RW, BASE_TIME + timedelta(days=1))
+    assert path.read_bytes() == b"preserve"
+
+
+def test_rw_index_accepts_hour_across_year_boundary(isolated_storage):
+    """A valid RW hour can span different dates and start off the hour."""
+    storage = isolated_storage
+    path = storage._ensure_product_directory(RW.key) / "rw202512312350_202601010050.hdf5"
+    path.write_bytes(b"valid")
+    start = datetime(2025, 12, 31, 23, 50, tzinfo=UTC)
+    end = datetime(2026, 1, 1, 0, 50, tzinfo=UTC)
+    assert storage._list_intervals(RW) == [(start, end)]

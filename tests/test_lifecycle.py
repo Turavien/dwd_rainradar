@@ -41,7 +41,7 @@ async def test_setup_entry_creates_shared_engine(
 
     coordinator = MagicMock()
 
-    coordinator.async_config_entry_first_refresh = (
+    coordinator.async_initial_refresh = (
         AsyncMock()
     )
 
@@ -92,7 +92,7 @@ async def test_setup_entry_creates_shared_engine(
         engine,
     )
 
-    coordinator.async_config_entry_first_refresh.assert_awaited_once_with()
+    coordinator.async_initial_refresh.assert_awaited_once_with()
 
     coordinator.unregister_engine.assert_not_called()
 
@@ -139,7 +139,7 @@ async def test_setup_entry_reuses_shared_engine(
 
     coordinator = MagicMock()
 
-    coordinator.async_config_entry_first_refresh = (
+    coordinator.async_initial_refresh = (
         AsyncMock()
     )
 
@@ -184,7 +184,7 @@ async def test_setup_entry_unregisters_after_failed_first_refresh(
 
     coordinator = MagicMock()
 
-    coordinator.async_config_entry_first_refresh = (
+    coordinator.async_initial_refresh = (
         AsyncMock(
             side_effect=RuntimeError(
                 "first refresh failed"
@@ -330,7 +330,7 @@ async def test_migration_gates_parallel_entries(hass: HomeAssistant) -> None:
     """Both entries wait for the same migration before creating an engine."""
     pending = hass.loop.create_future()
     coordinator = MagicMock()
-    coordinator.async_config_entry_first_refresh = AsyncMock()
+    coordinator.async_initial_refresh = AsyncMock()
     with (
         patch("custom_components.dwd_rainradar.async_remove_disabled_entities", new_callable=AsyncMock),
         patch.object(hass, "async_add_executor_job", return_value=pending) as submit,
@@ -353,7 +353,7 @@ async def test_migration_error_is_retryable(hass: HomeAssistant, tmp_path: Path)
     source = tmp_path / DOMAIN
     source.write_text("conflict")
     coordinator = MagicMock()
-    coordinator.async_config_entry_first_refresh = AsyncMock()
+    coordinator.async_initial_refresh = AsyncMock()
     with (
         patch("custom_components.dwd_rainradar.async_remove_disabled_entities", new_callable=AsyncMock),
         patch("custom_components.dwd_rainradar.Engine") as engine,
@@ -373,6 +373,33 @@ async def test_migration_error_is_retryable(hass: HomeAssistant, tmp_path: Path)
         assert await async_setup_entry(hass, MagicMock())
         engine.assert_called_once_with(hass)
         assert ir.async_get(hass).async_get_issue(DOMAIN, "archive_migration_conflict") is None
+
+
+@pytest.mark.parametrize("conflict", ["rs", "rw"])
+async def test_nested_archive_repair_path(hass: HomeAssistant, tmp_path: Path, conflict: str) -> None:
+    """Identify the conflicting product in both HA diagnostics, preserving both trees."""
+    hass.config.config_dir = str(tmp_path)
+    files = {}
+    for product in ("rs", "rw"):
+        for root in (tmp_path, tmp_path / ".cache"):
+            path = root / DOMAIN / product / "metadata.json"
+            path.parent.mkdir(parents=True)
+            files[path] = b"new" if product == conflict and root != tmp_path else b"old"
+            path.write_bytes(files[path])
+    with (
+        patch("custom_components.dwd_rainradar.async_remove_disabled_entities", new_callable=AsyncMock),
+        patch("custom_components.dwd_rainradar.Engine") as engine,
+        pytest.raises(ConfigEntryNotReady) as raised,
+    ):
+        await async_setup_entry(hass, MagicMock())
+    engine.assert_not_called()
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "archive_migration_conflict")
+    assert issue.severity == ir.IssueSeverity.ERROR
+    assert raised.value.translation_key == "archive_migration_failed"
+    assert all(path.read_bytes() == data for path, data in files.items())
+    reason = f"Archive files differ: {conflict}/metadata.json"
+    assert issue.translation_placeholders["reason"] == reason, "missing nested conflict path"
+    assert raised.value.translation_placeholders["reason"] == reason
 
 
 async def test_temporary_migration_error_has_no_repair(hass):
@@ -406,7 +433,7 @@ async def test_unload_keeps_engine_for_entry_still_setting_up(hass):
 async def test_platform_setup_failure_unregisters_coordinator(hass, other_location):
     entry = MagicMock()
     coordinator = MagicMock()
-    coordinator.async_config_entry_first_refresh = AsyncMock()
+    coordinator.async_initial_refresh = AsyncMock()
     engine = Engine(hass)
     if other_location:
         engine.register_grid_cell((1, 2))
@@ -432,7 +459,7 @@ async def test_failed_migration_is_shared_by_parallel_entries(hass: HomeAssistan
     """Both waiting entries fail cleanly and the migration can be retried."""
     pending = hass.loop.create_future()
     coordinator = MagicMock()
-    coordinator.async_config_entry_first_refresh = AsyncMock()
+    coordinator.async_initial_refresh = AsyncMock()
     with (
         patch("custom_components.dwd_rainradar.async_remove_disabled_entities", new_callable=AsyncMock),
         patch.object(hass, "async_add_executor_job", return_value=pending) as submit,

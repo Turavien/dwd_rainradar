@@ -7,7 +7,8 @@
         "description": "Konumu ve adını belirtin.",
         "data": {
           "name": "Ad",
-          "coordinates": "Koordinatlar"
+          "coordinates": "Koordinatlar",
+          "continue_offline": "Kuruluma çevrimdışı devam et"
         },
         "data_description": {
           "name": "Konumun Home Assistant’ta görüntüleneceği ad.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Radar arşivi taşınamadı: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Seçilen gruplar için güncel radar verisi yok. Home Assistant otomatik olarak yeniden deneyecek."
     }
   },
   "entity": {
@@ -153,7 +157,7 @@
           "graupel": "Kar paletleri (yuvarlak kar)",
           "small_hail": "Küçük taneli dolu",
           "large_hail": "İri taneli dolu",
-          "no_precipitation_detected": "Algılama eşiğinin altında",
+          "no_precipitation_detected": "Belirlenemiyor",
           "no_precipitation_type": "Yağış türü yok"
         }
       },

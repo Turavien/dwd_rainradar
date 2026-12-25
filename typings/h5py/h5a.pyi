@@ -1,0 +1,9 @@
+"""Attribute identifiers used before reading ODIM values."""
+
+from .h5s import SpaceID
+from .h5t import TypeID
+
+class AttrID:
+    def close(self) -> None: ...
+    def get_space(self) -> SpaceID: ...
+    def get_type(self) -> TypeID: ...

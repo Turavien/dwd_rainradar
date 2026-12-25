@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+from io import BytesIO
 import logging
+import re
 
 from datetime import (
     UTC,
@@ -10,7 +13,12 @@ from datetime import (
     timedelta,
 )
 
-from aiohttp import ClientError, ClientSession
+from aiohttp import (
+    ClientError,
+    ClientPayloadError,
+    ClientResponse,
+    ClientSession,
+)
 
 from .const import (
     DOWNLOAD_TIMEOUT,
@@ -18,6 +26,8 @@ from .const import (
 from .directory import (
     DirectoryParser,
 )
+from .http_metadata import validated_metadata
+from .limits import MAX_DIRECTORY_BYTES, product_size_limit
 from .metrics import Metrics
 from .models import (
     FetchResult,
@@ -25,9 +35,12 @@ from .models import (
     RemoteProduct,
 )
 from .products import (
-    FileType,
-    Product,
+    HYMEC,
+    RS,
     RV,
+    RW,
+    RUN_CLOCK_TOLERANCE,
+    Product,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,6 +54,71 @@ _FAST_RETRY_WINDOW = timedelta(
 _SLOW_RETRY_INTERVAL = timedelta(
     minutes=2,
 )
+
+
+# Only the predefined DWD products may initiate network requests.
+_TRUSTED_PRODUCTS = (RW, RS, RV, HYMEC)
+
+# Historical filenames must match the DWD publication naming scheme.
+_HISTORICAL_FILENAMES = {
+    RW.key: (
+        r"raa01-rw_10000-([0-9]{10})-dwd---bin\.hdf5",
+        "%y%m%d%H%M",
+    ),
+    RS.key: (
+        r"composite_rs_([0-9]{8}_[0-9]{4})\.tar",
+        "%Y%m%d_%H%M",
+    ),
+    RV.key: (
+        r"composite_rv_([0-9]{8}_[0-9]{4})\.tar",
+        "%Y%m%d_%H%M",
+    ),
+}
+
+
+_READ_CHUNK_BYTES = 64 * 1024
+
+
+async def _async_read_limited(
+    response: ClientResponse,
+    limit: int,
+) -> bytes:
+    """Read an uncompressed HTTP body without exceeding its size limit."""
+
+    encodings = response.headers.getall("Content-Encoding", [])
+
+    if encodings and [
+        encoding.strip().lower()
+        for encoding in encodings
+    ] != ["identity"]:
+        raise ClientPayloadError(
+            "Unexpected DWD HTTP content encoding."
+        )
+
+    declared_size = response.content_length
+
+    if declared_size is not None and declared_size > limit:
+        raise ClientPayloadError(
+            f"DWD response exceeds size limit of {limit} bytes."
+        )
+
+    with BytesIO() as data:
+        async for chunk in response.content.iter_chunked(_READ_CHUNK_BYTES):
+            if data.tell() + len(chunk) > limit:
+                raise ClientPayloadError(
+                    f"DWD response exceeds size limit of {limit} bytes."
+                )
+            data.write(chunk)
+
+        return data.getvalue()
+
+
+def _trusted_directory(product: Product) -> str:
+    """Return the directory of a predefined official DWD product."""
+    if product not in _TRUSTED_PRODUCTS:
+        raise ValueError("Untrusted DWD product definition.")
+
+    return product.directory_url()
 
 
 def _as_utc(
@@ -135,7 +213,7 @@ class Fetcher:
             str,
             tuple[
                 datetime,
-                str,
+                tuple[RemoteProduct, ...],
             ]
         ] = {}
 
@@ -155,15 +233,12 @@ class Fetcher:
         if metadata is None:
             return headers
 
+        metadata = validated_metadata(metadata.etag, metadata.last_modified)
         if metadata.etag:
-            headers["If-None-Match"] = (
-                metadata.etag
-            )
+            headers["If-None-Match"] = metadata.etag
 
         if metadata.last_modified:
-            headers["If-Modified-Since"] = (
-                metadata.last_modified
-            )
+            headers["If-Modified-Since"] = metadata.last_modified
 
         return headers
 
@@ -172,57 +247,22 @@ class Fetcher:
         product: Product,
         filename: str,
     ) -> datetime:
-        """Extract the timestamp from one historical DWD filename."""
+        """Validate a historical filename and extract its UTC timestamp."""
 
-        if product.file_type is FileType.HDF5:
+        specification = _HISTORICAL_FILENAMES.get(product.key)
 
-            parts = filename.split(
-                "-",
-            )
+        if specification is not None:
+            pattern, date_format = specification
+            match = re.fullmatch(pattern, filename)
 
-            for part in parts:
-
-                if (
-                    len(part) == 10
-                    and part.isdigit()
-                ):
-                    return datetime.strptime(
-                        part,
-                        "%y%m%d%H%M",
-                    ).replace(
-                        tzinfo=UTC,
-                    )
-
-        else:
-
-            stem = filename.removesuffix(
-                f".{product.file_extension}",
-            )
-
-            parts = stem.split(
-                "_",
-            )
-
-            if len(parts) >= 4:
-
-                date_part = parts[2]
-                time_part = parts[3]
-
-                if (
-                    len(date_part) == 8
-                    and date_part.isdigit()
-                    and len(time_part) == 4
-                    and time_part.isdigit()
-                ):
-                    return datetime.strptime(
-                        f"{date_part}{time_part}",
-                        "%Y%m%d%H%M",
-                    ).replace(
-                        tzinfo=UTC,
-                    )
+            if match is not None:
+                return datetime.strptime(
+                    match.group(1),
+                    date_format,
+                ).replace(tzinfo=UTC)
 
         raise ValueError(
-            f"Unable to parse timestamp from '{filename}'."
+            "Unable to parse timestamp from DWD filename."
         )
 
     async def _async_download(
@@ -233,12 +273,27 @@ class Fetcher:
     ) -> FetchResult:
         """Download one DWD product."""
 
+        prefix = f"{_trusted_directory(product)}/"
+
+        if not url.startswith(prefix):
+            raise ValueError("Unexpected DWD download URL.")
+
+        filename = url[len(prefix):]
+
+        if filename != product.latest_filename:
+            self._parse_remote_timestamp(product, filename)
+
+        conditional_headers = self._build_headers(metadata)
         async with self._session.get(
             url,
-            headers=self._build_headers(
-                metadata,
-            ),
+            headers={
+                "Accept-Encoding": "identity",
+                **conditional_headers,
+            },
             timeout=DOWNLOAD_TIMEOUT,
+            ssl=True,
+            allow_redirects=False,
+            auto_decompress=False,
         ) as response:
 
             if response.status not in (
@@ -251,20 +306,30 @@ class Fetcher:
             data: bytes | None = None
 
             if response.status == 200:
-                data = await response.read()
+                data = await _async_read_limited(
+                    response,
+                    product_size_limit(product),
+                )
 
-            # Only a 304 validates headers from the previous representation.
-            previous = metadata if response.status == 304 and metadata else ProductMetadata()
+            if response.status == 304:
+                if not conditional_headers:
+                    raise ClientPayloadError("Unexpected DWD HTTP 304 without conditional request.")
+                # Keep only validators actually sent for the accepted representation.
+                response_metadata = ProductMetadata(
+                    etag=conditional_headers.get("If-None-Match"),
+                    last_modified=conditional_headers.get("If-Modified-Since"),
+                )
+            else:
+                response_metadata = validated_metadata(
+                    response.headers.get("ETag"), response.headers.get("Last-Modified"),
+                )
 
             return FetchResult(
                 product=product,
                 downloaded=response.status == 200,
                 timestamp=None,
                 data=data,
-                metadata=ProductMetadata(
-                    etag=response.headers.get("ETag") or previous.etag,
-                    last_modified=response.headers.get("Last-Modified") or previous.last_modified,
-                ),
+                metadata=response_metadata,
             )
 
     async def async_download(
@@ -325,11 +390,24 @@ class Fetcher:
         """Check whether the DWD radar service is reachable."""
 
         async with self._session.get(
-            RV.directory_url(),
+            f"{RV.directory_url()}/",
+            headers={"Accept-Encoding": "identity"},
             timeout=DOWNLOAD_TIMEOUT,
+            ssl=True,
+            allow_redirects=False,
+            auto_decompress=False,
         ) as response:
             response.raise_for_status()
-            await response.read()
+
+            if response.status != 200:
+                raise ClientError(
+                    f"Unexpected DWD directory HTTP status {response.status}"
+                )
+
+            await _async_read_limited(
+                response,
+                MAX_DIRECTORY_BYTES,
+            )
 
     async def async_list_remote_products(
         self,
@@ -337,6 +415,8 @@ class Fetcher:
         since: datetime,
     ) -> list[RemoteProduct]:
         """Return all products available on the DWD server since a given time."""
+
+        directory = _trusted_directory(product)
 
         since = _as_utc(
             since,
@@ -357,76 +437,55 @@ class Fetcher:
             ).total_seconds() < 60
         ):
 
-            listing = cached[1]
+            remote_products = cached[1]
 
         else:
 
             async with self._session.get(
-                product.directory_url(),
+                f"{directory}/",
+                headers={"Accept-Encoding": "identity"},
                 timeout=DOWNLOAD_TIMEOUT,
+                ssl=True,
+                allow_redirects=False,
+                auto_decompress=False,
             ) as response:
 
                 response.raise_for_status()
 
-                listing = await response.text()
+                if response.status != 200:
+                    raise ClientError(
+                        f"Unexpected DWD directory HTTP status {response.status}"
+                    )
 
-            self._directory_cache[
-                product.key
-            ] = (
-                now,
-                listing,
-            )
+                listing = await _async_read_limited(response, MAX_DIRECTORY_BYTES)
 
-        remote_products: list[
-            RemoteProduct
-        ] = []
+            remote_products = await asyncio.to_thread(self._parse_directory, product, listing)
+            self._directory_cache[product.key] = (now, remote_products)
 
-        for filename in DirectoryParser.parse(
-            listing,
-        ):
+        latest = datetime.now(UTC) + RUN_CLOCK_TOLERANCE
+        return [item for item in remote_products if since <= item.timestamp <= latest]
 
-            if filename == product.latest_filename:
-                continue
-
-            if not filename.endswith(
+    def _parse_directory(self, product: Product, listing: bytes) -> tuple[RemoteProduct, ...]:
+        """Validate and sort a bounded listing once, outside the event loop."""
+        remote_products: dict[datetime, RemoteProduct] = {}
+        invalid = 0
+        filenames = DirectoryParser.parse(listing.decode("utf-8", errors="replace"))
+        for filename in dict.fromkeys(filenames):
+            if filename == product.latest_filename or not filename.endswith(
                 f".{product.file_extension}",
             ):
                 continue
-
             try:
-                timestamp = self._parse_remote_timestamp(
-                    product,
-                    filename,
-                )
-
+                timestamp = self._parse_remote_timestamp(product, filename)
             except ValueError:
-
-                _LOGGER.warning(
-                    "Ignoring unexpected %s filename: %s",
-                    product.key,
-                    filename,
-                )
-
+                invalid += 1
                 continue
+            remote_products[timestamp] = RemoteProduct(product, timestamp, filename)
 
-            if timestamp < since:
-                continue
+        if invalid:
+            _LOGGER.warning("Ignoring %s unexpected %s filenames", invalid, product.key)
 
-            remote_products.append(
-                RemoteProduct(
-                    product=product,
-                    filename=filename,
-                    timestamp=timestamp,
-                ),
-            )
-
-        remote_products.sort(
-            key=lambda remote_product: (
-                remote_product.timestamp,
-            ),
-        )
-
-        return remote_products
+        return tuple(sorted(remote_products.values(), key=lambda item: item.timestamp))
 
     async def async_download_remote(
         self,

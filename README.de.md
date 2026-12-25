@@ -2,7 +2,7 @@
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
-[![Benutzerdefiniertes HACS-Repository](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
 [![Aktuelles Release](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
 [![Letzter Commit](https://img.shields.io/github/last-commit/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/commits/main/)
 [![Home Assistant ab 2024.12.0](https://img.shields.io/badge/Home%20Assistant-2024.12.0%2B-18BCF2?logo=homeassistant&logoColor=white)](hacs.json)
@@ -14,7 +14,7 @@
 <!-- ha-marketplace:exclude-end -->
 [![Einrichtung in Home Assistant starten](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
-Wann kommt der nächste Niederschlag und wie viel ist in den letzten 24 Stunden gefallen? DWD Regenradar beantwortet beides für einen Standort deiner Wahl in Home Assistant. Die unabhängige Integration nutzt die offenen Radardaten des Deutschen Wetterdienstes (DWD). Ein Standort entspricht einer Rasterzelle von etwa 1 × 1 km. Mehrere Standorte teilen sich die Downloads. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+Wann kommt der nächste Niederschlag und wie viel ist in den letzten 24 Stunden gefallen? DWD Regenradar beantwortet beides für einen Standort deiner Wahl in Home Assistant. Die unabhängige Integration nutzt die offenen Radardaten des Deutschen Wetterdienstes (DWD). Ein Standort entspricht einer Rasterzelle von etwa 1 × 1 km. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
 
 ## Typische Anwendungen
 
@@ -26,11 +26,12 @@ Radarvorhersagen können Unsicherheiten und Datenlücken enthalten. Die Niedersc
 
 ## Installation und Einrichtung
 
-Du brauchst Home Assistant ab **2024.12.0**, Internetzugang zum DWD und einen Standort im DWD-Radargebiet.
+Du brauchst Home Assistant ab **2024.12.0** und einen Standort im DWD-Radargebiet. Für aktuelle Radardaten benötigt Home Assistant eine Internetverbindung zum DWD.
 
-1. Öffne das Repository in HACS oder Marketplace und lade **DWD Rain Radar** herunter. Ab Home Assistant 2026.11 steht dafür der integrierte Marketplace zur Verfügung; ältere Versionen benötigen HACS. Beim manuellen Hinzufügen verwende `https://github.com/Turavien/dwd_rainradar` und den Typ Integration.
+1. Suche ab Home Assistant 2026.11 unter **Einstellungen → Marketplace** nach **DWD Rain Radar**. In älteren Versionen findest du die Integration in **HACS**. Lade sie herunter.
 2. Starte Home Assistant neu. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen** und suche nach **DWD Regenradar**.
-3. Vergib einen Namen, wähle den Standort auf der Karte oder gib seine Koordinaten ein. Wähle anschließend die gewünschten Sensorgruppen. Alle sechs sind vorausgewählt.
+3. Vergib einen Namen und wähle den Standort auf der Karte oder gib seine Koordinaten ein. Scheitert die Verbindung zum DWD, kannst du **Einrichtung offline fortsetzen** auswählen.
+4. Wähle die gewünschten Sensorgruppen. Alle sechs sind vorausgewählt.
 
 Über **Konfigurieren** (⚙) am Standort kannst du Sensorgruppen an- oder abwählen. Home Assistant entfernt die Entitäten abgewählter Gruppen. Über **Neu konfigurieren** änderst du den Namen oder die Koordinaten.
 
@@ -48,7 +49,7 @@ Du brauchst Home Assistant ab **2024.12.0**, Internetzugang zum DWD und einen St
 | RADOLAN RW | Gemessene Niederschlagsmenge in **mm** für die letzte verfügbare Stunde und für Zeiträume bis 48 Stunden. Alle Zeiträume enden mit der jüngsten Messung. |
 | RADVOR RS | Erwartete Menge in **mm** für die ersten ein oder zwei Stunden ab dem DWD-Analysezeitpunkt. Ein Teil der ersten Stunde ist bei Veröffentlichung bereits verstrichen. |
 | RADVOR RV | Erwartete Intensität in **mm/h** für das aktuelle Fünf-Minuten-Intervall und für +5, +10 und +15 Minuten. Höchstwert und Ausblick beziehen sich auf die verbleibende Vorhersage, maximal zwei Stunden ab Analysezeitpunkt. |
-| HymecNG | Analyse der **Niederschlagsart** in Bodennähe, etwa Sprühregen, Schnee oder Hagel. Sie ist unabhängig von der RV-Vorhersage. |
+| HymecNG | Analyse der **Niederschlagsart** in Bodennähe, etwa Sprühregen, Schnee oder Hagel. Bei der Anzeige berücksichtigt die Integration in bestimmten Fällen auch die aktuelle RV-Vorhersage. |
 
 **Nächster Niederschlag in** zählt die Minuten bis zum ersten nassen Intervall und zeigt bei laufendem Niederschlag `0`. **Ausblick** zeigt, ob Niederschlag gerade fällt oder später erwartet wird. Das ist auch dann möglich, wenn wegen einer Datenlücke der genaue Beginn offen ist. **Kein Niederschlag erwartet** erscheint nur, wenn der verbleibende Vorhersagezeitraum lückenlos trocken ist.
 
@@ -99,7 +100,7 @@ Du brauchst Home Assistant ab **2024.12.0**, Internetzugang zum DWD und einen St
 
 ## Dashboard und Automationen
 
-Aktiviere für beide Beispiele die Gruppe **Niederschlagsereignis**. Kopiere die tatsächlichen Entitäts-IDs deines Standorts aus **Einstellungen → Geräte & Dienste → Entitäten** und ersetze die Beispiel-IDs im YAML.
+Aktiviere für beide Beispiele die Gruppe **Niederschlagsereignis**. Die Beispiele verwenden den Standort **Home**. Falls deine Entitäts-IDs abweichen, findest du sie unter **Einstellungen → Geräte & Dienste → Entitäten**. Passe sie dann im YAML an.
 
 ### Eine Zeile für den nächsten Niederschlag
 
@@ -109,8 +110,8 @@ Füge im Dashboard eine Karte vom Typ **Manuell** hinzu und setze das gesamte YA
 type: markdown
 title: Niederschlag
 content: |-
-  {% set outlook = states('sensor.beispiel_ausblick') %}
-  {% set timer = 'sensor.beispiel_nachster_niederschlag_in' %}
+  {% set outlook = states('sensor.home_ausblick') %}
+  {% set timer = 'sensor.home_nachster_niederschlag_in' %}
   {% if outlook == 'active' %}
     Jetzt
   {% elif outlook == 'none_expected' %}
@@ -135,7 +136,7 @@ alias: DWD Regenradar – Vorwarnung
 triggers:
   - trigger: template
     value_template: >-
-      {% set minutes = states('sensor.beispiel_nachster_niederschlag_in') | float(0) %}
+      {% set minutes = states('sensor.home_nachster_niederschlag_in') | float(0) %}
       {{ 0 < minutes <= 15 }}
 actions:
   - action: persistent_notification.create
@@ -161,18 +162,32 @@ message: >-
 
 ## Aktualisierung und Fehlerbehebung
 
-Die Sensoren werden alle 30 Sekunden neu ausgewertet. DWD veröffentlicht RV, RS und HymecNG üblicherweise alle fünf Minuten und RW alle zehn Minuten. Die Integration berücksichtigt die Veröffentlichungsverzögerung und teilt die Abrufe unter den Standorten.
+Alle 30 Sekunden wertet die Integration die vorhandenen Daten neu aus. Der DWD veröffentlicht RV, RS und HymecNG üblicherweise alle fünf Minuten und RW alle zehn Minuten. Die Integration berücksichtigt die Veröffentlichungsverzögerung. Sie lädt nur die Produkte, die mindestens ein Standort benötigt. Für die Niederschlagsart nutzt sie neben HymecNG auch RV. Fehlende Stunden im RW-Archiv lädt sie nur dann im Hintergrund nach, wenn mindestens ein Standort rollierende Mengen verwendet.
 
-* **Einrichtung schlägt fehl.** Prüfe, ob der Standort im DWD-Radargebiet liegt und Home Assistant `opendata.dwd.de` erreichen kann.
-* **Eine Sensorgruppe fehlt oder ist nicht verfügbar.** Prüfe zunächst die Optionen des Standorts. Daten, die bei RW älter als 39 Minuten oder bei RS, RV und HymecNG älter als 13 Minuten sind, gelten als veraltet. Die betroffenen Sensoren werden *nicht verfügbar*. Über den Integrationseintrag kannst du Diagnosedaten mit Produktalter und Fehlern herunterladen. Standortname und Koordinaten werden darin ausgespart.
-* **Die 24- oder 48-Stunden-Menge ist unbekannt.** Fehlende Stunden lädt die Integration im Hintergrund nach. Ein Zeitfenster erhält erst dann einen Wert, wenn alle benötigten Stunden vorliegen. Eine unbekannte Menge kann also auch bei trockenem Wetter auftreten.
-* **Niederschlagsart und Intensität scheinen sich zu widersprechen.** HymecNG und RV werten unterschiedliche Daten aus. Liegt der HymecNG-Wert unter der Nachweisgrenze und ist das aktuelle RV-Intervall trocken, zeigt der Sensor bei noch gültigen RV-Daten *keine Niederschlagsart*. In den übrigen Fällen unterhalb der Nachweisgrenze zeigt er *Unter der Nachweisgrenze*. *Kein Niederschlag* ist eine ausdrückliche Klassifizierung von HymecNG.
-* **Home Assistant meldet einen Archivkonflikt.** Unter **Einstellungen → System → Reparaturen** findest du die betroffenen Pfade und Hinweise zur Übernahme der lokal gespeicherten Radardaten.
+### Wenn Daten fehlen
 
-Zum Entfernen lösche den Standort über das Menü seines Integrationseintrags. Nach dem Entfernen des letzten Standorts kannst du das Verzeichnis mit den lokal gespeicherten Radardaten `.cache/dwd_rainradar` im Home-Assistant-Konfigurationsverzeichnis bei Bedarf löschen.
+* **Der Standort startet nicht.** Prüfe, ob er im DWD-Radargebiet liegt und Home Assistant `opendata.dwd.de` erreichen kann. Beim Start kann die Integration aktuelle Daten aus dem lokalen Archiv verwenden. Liefert keine der gewählten Gruppen verwertbare Daten, versucht Home Assistant es automatisch erneut. Du musst den Standort dafür nicht neu anlegen.
+* **Eine Entität fehlt.** Prüfe unter **Konfigurieren**, ob die zugehörige Sensorgruppe ausgewählt ist.
+* **Nicht verfügbar** bedeutet beispielsweise, dass die Radardaten zu alt sind. Für RW liegt die Grenze bei 39 Minuten, für RS, RV und HymecNG bei 13 Minuten. Sensoren mit aktuellen Daten können weiter Werte liefern.
+* **Unbekannt** kann auch bei aktuellen Radardaten erscheinen. Fehlt etwa eine Stunde für die 24-Stunden-Menge, bleibt die Summe unbekannt, bis alle benötigten Stunden vorliegen. Eine Datenlücke zählt nicht als 0 mm. Erfahrungsgemäß können besonders an den Rändern des DWD-Radargebiets gelegentlich Datenlücken auftreten.
+
+### Wenn Niederschlagsart und Intensität voneinander abweichen
+
+HymecNG analysiert die Niederschlagsart in Bodennähe. RV liefert die vorhergesagte Intensität für das aktuelle Fünf-Minuten-Intervall. Beide können voneinander abweichen.
+
+* **Nicht klassifiziert** erscheint unter anderem, wenn HymecNG *Kein Niederschlag* meldet, aktuelle RV-Daten aber Niederschlag anzeigen, etwa 0,02 mm/h. Die Niederschlagsart lässt sich daraus nicht ableiten.
+* **Nicht bestimmbar** erscheint, wenn das Signal bei HymecNG unter der Nachweisgrenze liegt. Zeigen aktuelle RV-Daten für das laufende Intervall keinen Niederschlag an, erscheint stattdessen **keine Niederschlagsart**.
+
+### Diagnose und lokales Archiv
+
+Über den Integrationseintrag kannst du Diagnosedaten mit Produktalter und Fehlerangaben herunterladen. Die Integration gibt darin weder Standortnamen noch Koordinaten aus. Prüfe die gesamte Datei, bevor du sie öffentlich teilst.
+
+Bei einem **Archivkonflikt** zeigt Home Assistant unter **Einstellungen → System → Reparaturen** die betroffenen Pfade an. Sichere die Dateien außerhalb der Archivverzeichnisse, bevor du den dortigen Hinweisen folgst.
+
+Du kannst einen Standort über das Menü seines Integrationseintrags löschen. Nach dem Entfernen des letzten Standorts kannst du das Verzeichnis mit den lokal gespeicherten Radardaten `.cache/dwd_rainradar` im Home-Assistant-Konfigurationsverzeichnis bei Bedarf löschen.
 
 ## Herkunft und Lizenz
 
 Datenquelle ist der Deutsche Wetterdienst. Das Projekt entstand aus **DWD Precipitation** von Hoffmann77. Turavien hat die daraus übernommenen Dateien und diese README seit 2026 wesentlich überarbeitet. Es gilt die Apache-Lizenz 2.0. Der MIT-Hinweis für frühere wradlib-Bestandteile ist im Repository enthalten. [Ursprungsprojekt](https://github.com/Hoffmann77/ha-dwd-precipitation) · [Apache-Lizenz](LICENSE) · [wradlib-Lizenzhinweis](custom_components/dwd_rainradar/radar/LICENSE.txt)
 
-[Fehler melden oder Vorschlag einreichen](https://github.com/Turavien/dwd_rainradar/issues) · [DWD-Testdaten und Laufzeitmessungen](tests/fixtures/dwd/README.md)
+[Fehler melden oder Vorschlag einreichen](https://github.com/Turavien/dwd_rainradar/issues) · [Sicherheitslücke vertraulich melden](https://github.com/Turavien/dwd_rainradar/security/advisories/new) · [Sicherheitshinweise](SECURITY.md) · [DWD-Testdaten und Laufzeitmessungen](tests/fixtures/dwd/README.md)

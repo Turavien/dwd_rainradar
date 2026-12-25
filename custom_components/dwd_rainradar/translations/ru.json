@@ -7,7 +7,8 @@
         "description": "Укажите точку и её название.",
         "data": {
           "name": "Название",
-          "coordinates": "Координаты"
+          "coordinates": "Координаты",
+          "continue_offline": "Продолжить настройку без подключения"
         },
         "data_description": {
           "name": "Название точки для отображения в Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Не удалось перенести архив радарных данных: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Для выбранных групп нет актуальных данных радара. Home Assistant автоматически повторит попытку."
     }
   },
   "entity": {
@@ -153,7 +157,7 @@
           "graupel": "Снежная крупа",
           "small_hail": "Мелкий град",
           "large_hail": "Крупный град",
-          "no_precipitation_detected": "Ниже порога обнаружения",
+          "no_precipitation_detected": "Невозможно определить",
           "no_precipitation_type": "Вид осадков не определён"
         }
       },

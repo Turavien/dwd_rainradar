@@ -7,7 +7,8 @@
         "description": "Standort und Name konfigurieren",
         "data": {
           "name": "Name",
-          "coordinates": "Koordinaten"
+          "coordinates": "Koordinaten",
+          "continue_offline": "Einrichtung offline fortsetzen"
         },
         "data_description": {
           "name": "Name, unter dem der Standort in Home Assistant angezeigt wird.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Das Radararchiv konnte nicht verschoben werden: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Für die ausgewählten Gruppen sind keine aktuellen Radardaten verfügbar. Home Assistant versucht es automatisch erneut."
     }
   },
   "entity": {
@@ -153,7 +157,7 @@
           "graupel": "Graupel",
           "small_hail": "Kleiner Hagel",
           "large_hail": "Großer Hagel",
-          "no_precipitation_detected": "Unter der Nachweisgrenze",
+          "no_precipitation_detected": "Nicht bestimmbar",
           "no_precipitation_type": "keine Niederschlagsart"
         }
       },

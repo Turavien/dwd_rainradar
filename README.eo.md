@@ -2,7 +2,7 @@
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
-[![Propra deponejo por HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
 [![Plej nova eldono](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
 [![Lasta enmeto](https://img.shields.io/github/last-commit/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/commits/main/)
 [![Minimuma versio de Home Assistant 2024.12.0](https://img.shields.io/badge/Home%20Assistant-2024.12.0%2B-18BCF2?logo=homeassistant&logoColor=white)](hacs.json)
@@ -14,7 +14,7 @@
 <!-- ha-marketplace:exclude-end -->
 [![Agordi en Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
-Kiam komencos fali precipitaĵoj ĉe vi? Kiom falis dum la pasintaj 24 horoj? DWD Rain Radar respondas al ambaŭ demandoj en Home Assistant. Ĉi tiu sendependa integraĵo uzas malfermajn radarajn datumojn de Deutscher Wetterdienst (DWD), la germana nacia meteologia servo. Ĉiu loko respondas al krada ĉelo de proksimume 1 × 1 km. Pluraj lokoj uzas la samajn elŝutitajn datumojn. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+Kiam komencos fali precipitaĵoj ĉe vi? Kiom falis dum la pasintaj 24 horoj? DWD Rain Radar respondas al ambaŭ demandoj en Home Assistant. Ĉi tiu sendependa integraĵo uzas malfermajn radarajn datumojn de Deutscher Wetterdienst (DWD), la germana nacia meteologia servo. Ĉiu loko respondas al krada ĉelo de proksimume 1 × 1 km. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
 
 ## Tipaj uzoj
 
@@ -26,11 +26,12 @@ Radaraj prognozoj povas enhavi necertecojn kaj datumajn mankojn. La precipitaĵt
 
 ## Instalado kaj agordado
 
-Vi bezonas Home Assistant **2024.12.0** aŭ pli novan version, retaliron al DWD kaj lokon en la kovra areo de ĝiaj radaroj. Kelkaj menueroj aperas en la angla eĉ kiam vi elektis Esperanton.
+Vi bezonas Home Assistant **2024.12.0** aŭ pli novan version kaj lokon en la radara kovra areo de DWD. Por aktualaj datumoj necesas retaliro al DWD. Kelkaj menueroj aperas en la angla eĉ kiam vi elektis Esperanton.
 
-1. Malfermu la deponejon en HACS aŭ Marketplace kaj elŝutu **DWD Rain Radar**. Ekde Home Assistant 2026.11 disponeblas la enkonstruita Marketplace; pli malnovaj versioj bezonas HACS. Por mana aldono uzu `https://github.com/Turavien/dwd_rainradar` kaj elektu la kategorion Integration.
+1. Serĉu **DWD Rain Radar** ĉe **Agordoj → Marketplace** ekde Home Assistant 2026.11 aŭ en **HACS** ĉe pli malnovaj versioj. Elŝutu la integraĵon.
 2. Restartigu Home Assistant. Iru al **Agordoj → Devices & services → Add integration** kaj serĉu **DWD Rain Radar**. En versio 2024.12.0 la menuo **Agordoj** nomiĝas **Settings**.
-3. Donu nomon al la loko kaj elektu ĝin sur la mapo aŭ enigu ĝiajn koordinatojn. Poste elektu la deziratajn grupojn de sensiloj. Komence ĉiuj ses estas elektitaj.
+3. Donu nomon al la loko kaj elektu ĝin sur la mapo aŭ enigu ĝiajn koordinatojn. Se la konekto al DWD malsukcesas, elektu **Daŭrigi agordon senrete**.
+4. Poste elektu la deziratajn grupojn de sensiloj. Komence ĉiuj ses estas elektitaj.
 
 Por ŝanĝi la grupojn, elektu **Configure** (⚙) ĉe la loko. Home Assistant forigas la entojn de la grupoj, kies elekton vi nuligas. Por ŝanĝi la nomon aŭ la koordinatojn, elektu **Reconfigure**.
 
@@ -48,7 +49,7 @@ Por ŝanĝi la grupojn, elektu **Configure** (⚙) ĉe la loko. Home Assistant f
 | RADOLAN RW | Mezurita kvanto de precipitaĵoj en mm dum la plej freŝa horo kun datumoj kaj dum periodoj ĝis 48 horoj. Ĉiuj periodoj finiĝas je la plej freŝa mezuro. |
 | RADVOR RS | Prognozita kvanto en mm dum la unua horo aŭ la unuaj du horoj post la analiza tempo de DWD. Kiam DWD publikigas la prognozon, parto de la unua horo jam pasis. |
 | RADVOR RV | Prognozita intenseco en mm/h por la nuna kvinminuta intervalo kaj por la intervaloj post 5, 10 kaj 15 minutoj. La maksimumo kaj la prognozo pri la apero de precipitaĵoj rilatas al la cetera prognozperiodo, ĝis du horoj post la analiza tempo. |
-| HymecNG | Analizo de la speco de precipitaĵo apud la tersurfaco, ekzemple nebulpluvo, neĝo aŭ hajlo. Ĝi estas sendependa de la prognozo de RV. |
+| HymecNG | Analizo de la speco de precipitaĵo apud la tersurfaco, ekzemple nebulpluvo, neĝo aŭ hajlo. La montrata tipo foje dependas ankaŭ de la aktuala prognozo de RV. |
 
 **Tempo ĝis la sekvaj precipitaĵoj** montras la minutojn ĝis la unua intervalo kun precipitaĵoj. Dum jam falas precipitaĵoj, ĝi montras `0`. La sensilo **Precipitaĵoj nun kaj poste** povas indiki venontajn precipitaĵojn eĉ kiam mankas datumoj por determini la precizan komencon. **Neniuj precipitaĵoj atendataj** aperas nur se la datumoj indikas sekan veteron por ĉiu intervalo ĝis la fino de la prognozo.
 
@@ -99,7 +100,7 @@ Por ŝanĝi la grupojn, elektu **Configure** (⚙) ĉe la loko. Home Assistant f
 
 ## Regpanelo kaj aŭtomatigoj
 
-Por ambaŭ ekzemploj, ŝaltu la grupon de precipitaĵaj eventoj. Kopiu la identigilojn de la entoj por via loko el **Agordoj → Devices & services → Entities** kaj anstataŭigu la ekzemplajn identigilojn en la YAML-kodo.
+Por ambaŭ ekzemploj, ŝaltu la grupon de precipitaĵaj eventoj. La ekzemploj uzas la lokon **Home**. Se viaj identigiloj malsamas, trovu ilin ĉe **Agordoj → Devices & services → Entities** kaj adaptu la YAML-kodon.
 
 ### La sekvaj precipitaĵoj en unu linio
 
@@ -109,8 +110,8 @@ Aldonu karton de tipo **Manual** al via regpanelo kaj algluu la tutan YAML-kodon
 type: markdown
 title: Precipitaĵoj
 content: |-
-  {% set outlook = states('sensor.example_outlook') %}
-  {% set timer = 'sensor.example_next_precipitation_in' %}
+  {% set outlook = states('sensor.home_outlook') %}
+  {% set timer = 'sensor.home_next_precipitation_in' %}
   {% if outlook == 'active' %}
     Nun
   {% elif outlook == 'none_expected' %}
@@ -135,7 +136,7 @@ alias: DWD Rain Radar – Antaŭaverto pri precipitaĵoj
 triggers:
   - trigger: template
     value_template: >-
-      {% set minutes = states('sensor.example_next_precipitation_in') | float(0) %}
+      {% set minutes = states('sensor.home_next_precipitation_in') | float(0) %}
       {{ 0 < minutes <= 15 }}
 actions:
   - action: persistent_notification.create
@@ -161,13 +162,24 @@ Antaŭ ol akvumi la ĝardenon, kontrolu **Kvanto dum la pasintaj 24 h**. Ekzempl
 
 ## Ĝisdatigoj kaj solvado de problemoj
 
-La sensilvaloroj estas rekalkulataj ĉiujn 30 sekundojn. DWD kutime publikigas RV, RS kaj HymecNG ĉiujn kvin minutojn kaj RW ĉiujn dek minutojn. La integraĵo konsideras la publikigan prokraston. Ĉe ĉiu ĝisdatigo ĉiuj lokoj uzas la samajn elŝutitajn datumojn de ĉiu radarprodukto.
+La sensilvaloroj estas rekalkulataj ĉiujn 30 sekundojn. DWD kutime publikigas RV, RS kaj HymecNG ĉiujn kvin minutojn kaj RW ĉiujn dek minutojn. La integraĵo konsideras la publikigan prokraston. La integraĵo elŝutas nur produktojn bezonatajn de almenaŭ unu loko. Por la tipo de precipitaĵo ĝi uzas ankaŭ RV. Ĝi retrovas mankantajn horojn de RW nur se iu loko uzas glitantajn sumojn.
 
-* **La agordado malsukcesas.** Kontrolu la radarkovradon kaj la retaliron al `opendata.dwd.de`.
-* **Sensilgrupo mankas aŭ estas nedisponebla.** Kontrolu la agordojn de la loko. Se datumoj aĝas pli ol 39 minutojn por RW aŭ pli ol 13 minutojn por RS, RV aŭ HymecNG, la koncernaj sensiloj fariĝas nedisponeblaj. Elŝutu la diagnozajn datumojn ĉe la integraĵo por vidi la aĝon de la produktoj kaj eventualajn erarojn. La loknomo kaj koordinatoj estas ellasitaj.
-* **La kvanto dum 24 aŭ 48 horoj estas nekonata.** La integraĵo fone elŝutas la mankantajn horajn datumojn. La sumo aperas nur kiam estas datumoj por ĉiu horo de la periodo, ankaŭ dum seka vetero.
-* **La speco kaj la intenseco ŝajnas malkongrui.** HymecNG kaj RV uzas apartajn datumojn. Se la mezuro de HymecNG estas sub la detekta sojlo kaj la nuna intervalo de RV havas freŝajn datumojn sen precipitaĵoj, la sensilo montras **Neniu speco detektita**. Por aliaj mezuroj sub la sojlo aperas **Sub la detekta sojlo**. **Neniuj precipitaĵoj** estas aparta, eksplicita klasifiko de HymecNG.
-* **Konflikto inter dosierujoj de radaraj datumoj.** Sub **Agordoj → System → Repairs** vi trovos la koncernajn dosiervojojn kaj instrukciojn por migrigi la datumojn.
+### Kiam datumoj mankas
+
+* **La agordado malsukcesas.** Kontrolu la radarkovradon kaj la retaliron al `opendata.dwd.de`. Ĉe ekfunkciigo Home Assistant povas uzi freŝajn lokajn datumojn. Se neniu elektita grupo havas uzeblajn datumojn, ĝi aŭtomate reprovas. Ne necesas rekrei la lokon.
+* **Sensilgrupo mankas aŭ estas nedisponebla.** Kontrolu la agordojn de la loko. Se datumoj aĝas pli ol 39 minutojn por RW aŭ pli ol 13 minutojn por RS, RV aŭ HymecNG, la koncernaj sensiloj fariĝas nedisponeblaj.
+* **La kvanto dum 24 aŭ 48 horoj estas nekonata.** La integraĵo fone elŝutas la mankantajn horajn datumojn. La sumo aperas nur kiam estas datumoj por ĉiu horo de la periodo, ankaŭ dum seka vetero. Mankanta valoro ne kalkuliĝas kiel 0 mm. Laŭ nia sperto datumoj foje mankas precipe ĉe la rando de la radara kovro de DWD.
+
+### Kiam tipo kaj intenseco ne kongruas
+
+* **Neklasifikita** povas aperi se HymecNG indikas **Neniuj precipitaĵoj** sed freŝaj datumoj de RV prognozas precipitaĵon dum la nuna kvinminuta intervalo, ekzemple 0,02 mm/h. La intenseco sola ne sufiĉas por determini la tipon.
+* Kiam la signalo estas sub la detekta sojlo de HymecNG, aperas **Nedeterminebla**. Se freŝaj datumoj de RV montras, ke ne estas precipitaĵo en la nuna intervalo, aperas **Neniu speco detektita** anstataŭe.
+
+### Diagnozo kaj loka arkivo
+
+Elŝutu la diagnozajn datumojn ĉe la integraĵo por vidi la aĝon de la produktoj kaj eventualajn erarojn. La loknomo kaj koordinatoj estas ellasitaj. Kontrolu la tutan diagnozan dosieron antaŭ publika diskonigo. Antaŭ ol solvi konflikton, konservu sekurkopiojn de la koncernaj dosieroj ekster la arkivaj dosierujoj.
+
+**Konflikto inter dosierujoj de radaraj datumoj.** Sub **Agordoj → System → Repairs** vi trovos la koncernajn dosiervojojn kaj instrukciojn por migrigi la datumojn.
 
 Forigu lokon per la menuo de ĝia integraĵa ero. Kiam vi forigis la lastan lokon, vi povas forigi la dosierujon de lokaj radaraj datumoj `.cache/dwd_rainradar` el la agorda dosierujo de Home Assistant.
 
@@ -175,4 +187,4 @@ Forigu lokon per la menuo de ĝia integraĵa ero. Kiam vi forigis la lastan loko
 
 La datumojn disponigas Deutscher Wetterdienst (DWD). La projekto devenas de **DWD Precipitation** de Hoffmann77. Ekde 2026 Turavien amplekse modifis la derivitajn dosierojn kaj ĉi tiun README. La projekto estas distribuata laŭ la permesilo Apache 2.0. La deponejo konservas la MIT-avizon por pli fruaj komponantoj de wradlib. [Origina projekto](https://github.com/Hoffmann77/ha-dwd-precipitation) · [Permesilo Apache 2.0](LICENSE) · [Avizo pri wradlib](custom_components/dwd_rainradar/radar/LICENSE.txt)
 
-[Raporti problemon aŭ proponi plibonigon](https://github.com/Turavien/dwd_rainradar/issues) · [Testdatumoj de DWD kaj mezurado de rendimento](tests/fixtures/dwd/README.md)
+[Raporti problemon aŭ proponi plibonigon](https://github.com/Turavien/dwd_rainradar/issues) · [Raporti sekurecan breĉon private](https://github.com/Turavien/dwd_rainradar/security/advisories/new) · [Sekureca politiko](SECURITY.md) · [Testdatumoj de DWD kaj mezurado de rendimento](tests/fixtures/dwd/README.md)

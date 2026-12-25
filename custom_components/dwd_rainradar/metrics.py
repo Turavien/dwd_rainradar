@@ -8,7 +8,17 @@ from datetime import UTC, datetime
 from time import perf_counter
 import logging
 
-from aiohttp import ClientError
+from aiohttp import ClientError, ClientResponseError
+
+
+def error_summary(error: Exception) -> str:
+    """Describe an operation failure without exception text, URLs or local paths."""
+    name = type(error).__name__
+    if isinstance(error, ClientResponseError):
+        return f"{name} HTTP {error.status}"
+    if isinstance(error, OSError) and error.errno is not None:
+        return f"{name} errno={error.errno}"
+    return name
 
 
 def update_failure_level(error: Exception) -> int:

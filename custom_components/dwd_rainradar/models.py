@@ -69,6 +69,9 @@ class FetchResult:
 
     remote_checked: bool = True
 
+    # A verified archive binding can exist even without HTTP validators.
+    revision_bound: bool = False
+
 
 @dataclass(frozen=True, slots=True)
 class DecodedProduct:

@@ -236,9 +236,9 @@ async def test_user_flow_connection_error_and_retry(
     assert mock_dwd_connection.await_count == 2
 
 
-@pytest.mark.no_fail_on_log_exception
 async def test_user_flow_unknown_error(
     hass: HomeAssistant,
+    caplog,
     mock_dwd_connection: AsyncMock,
 ) -> None:
     """Test an unexpected connection-check error."""
@@ -262,6 +262,8 @@ async def test_user_flow_unknown_error(
     assert result["errors"] == {
         "base": "unknown",
     }
+    assert "Unexpected test error" not in caplog.text
+    assert "RuntimeError" in caplog.text
 
 
 async def test_options_flow_success(
@@ -539,3 +541,93 @@ async def test_missing_selector_translation_uses_group_key(hass, monkeypatch):
     labels = {item["value"]: item["label"] for item in options}
     assert labels["current"] == "Intensitäten"
     assert labels[SENSOR_GROUP_TYPE] == SENSOR_GROUP_TYPE
+
+
+async def test_user_offline_choice(hass, mock_setup_entry, mock_dwd_connection):
+    """Only a failed probe offers the one-time choice to continue."""
+    mock_dwd_connection.side_effect = TimeoutError
+    flow = hass.config_entries.flow
+    result = await flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert "continue_offline" not in result["data_schema"].schema
+    result = await flow.async_configure(result["flow_id"], user_input=USER_INPUT)
+    assert result["errors"] == {"base": "cannot_connect"}
+    schema = result["data_schema"]
+    assert "continue_offline" in schema.schema, "offline choice missing"
+    assert schema(USER_INPUT)["continue_offline"] is False
+    result = await flow.async_configure(
+        result["flow_id"], user_input={**USER_INPUT, "continue_offline": True},
+    )
+    assert result["step_id"] == "sensor_groups"
+    result = await flow.async_configure(
+        result["flow_id"], user_input={CONF_SENSOR_GROUPS: [SENSOR_GROUP_CURRENT]},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == ENTRY_DATA
+    assert result["options"] == {CONF_SENSOR_GROUPS: [SENSOR_GROUP_CURRENT]}
+    mock_dwd_connection.assert_awaited_once()
+    await hass.async_block_till_done()
+    mock_setup_entry.assert_awaited_once()
+    with patch("custom_components.dwd_rainradar.async_unload_entry", return_value=True):
+        assert await hass.config_entries.async_unload(result["result"].entry_id)
+
+
+@pytest.mark.parametrize("minor,selected", [(6, [SENSOR_GROUP_EVENT]), (7, [])])
+async def test_group_retention_reconfigure(hass, minor, selected):
+    """Preserve a legacy selection when renaming a migrated or current site."""
+    from custom_components.dwd_rainradar import async_migrate_entry
+    from custom_components.dwd_rainradar.entity_groups import enabled_sensor_groups
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=1, minor_version=minor, title=TEST_NAME,
+        data={**ENTRY_DATA, CONF_SENSOR_GROUPS: selected}, options={"other": 123},
+    )
+    entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry)
+    assert entry.minor_version == 7
+    assert enabled_sensor_groups(entry) == selected
+    form = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        form["flow_id"], user_input={**USER_INPUT, "name": "Renamed"},
+    )
+    assert result["reason"] == "reconfigure_successful"
+    assert enabled_sensor_groups(entry) == selected, "selection lost on rename"
+    assert entry.options == {"other": 123, CONF_SENSOR_GROUPS: selected}
+    assert entry.data == {**ENTRY_DATA, "name": "Renamed"}
+
+
+async def test_group_retention_options(hass):
+    """Editing groups must preserve unrelated options."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=1, minor_version=7, title=TEST_NAME,
+        data=ENTRY_DATA, options={CONF_SENSOR_GROUPS: [SENSOR_GROUP_EVENT], "other": 123},
+    )
+    entry.add_to_hass(hass)
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input={CONF_SENSOR_GROUPS: [SENSOR_GROUP_CURRENT]},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options.get("other") == 123, "unrelated option lost"
+    assert entry.options[CONF_SENSOR_GROUPS] == [SENSOR_GROUP_CURRENT]
+
+
+async def test_reconfigure_explicit_empty_selection_wins(hass):
+    """Moving a site must respect an explicit opt-out over older group data."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=1, minor_version=7, title=TEST_NAME,
+        data={**ENTRY_DATA, CONF_SENSOR_GROUPS: [SENSOR_GROUP_EVENT]},
+        options={CONF_SENSOR_GROUPS: [], "other": 123},
+    )
+    entry.add_to_hass(hass)
+    form = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        form["flow_id"], user_input={"name": "Moved", CONF_COORDS: {"latitude": 48.137, "longitude": 11.575}},
+    )
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["grid_cell"] == (936, 669)
+    assert CONF_SENSOR_GROUPS not in entry.data
+    assert entry.options == {CONF_SENSOR_GROUPS: [], "other": 123}

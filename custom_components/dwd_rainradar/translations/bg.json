@@ -7,7 +7,8 @@
         "description": "Въведете местоположението и името му.",
         "data": {
           "name": "Име",
-          "coordinates": "Координати"
+          "coordinates": "Координати",
+          "continue_offline": "Продължаване на настройката офлайн"
         },
         "data_description": {
           "name": "Името, с което местоположението се показва в Home Assistant.",
@@ -84,6 +85,9 @@
   "exceptions": {
     "archive_migration_failed": {
       "message": "Радарният архив не можа да бъде преместен: {reason}"
+    },
+    "radar_unavailable": {
+      "message": "Няма актуални радарни данни за избраните групи. Home Assistant ще опита отново автоматично."
     }
   },
   "entity": {
@@ -153,7 +157,7 @@
           "graupel": "Снежна крупа",
           "small_hail": "Дребна градушка",
           "large_hail": "Едра градушка",
-          "no_precipitation_detected": "Под прага на откриване",
+          "no_precipitation_detected": "Не може да се определи",
           "no_precipitation_type": "Не е установен вид валеж"
         }
       },

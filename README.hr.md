@@ -2,7 +2,7 @@
 
 [🇬🇧](README.md "English") [🇩🇪](README.de.md "Deutsch") [🇸🇦](README.ar.md "العربية") [🇧🇬](README.bg.md "Български") [🇨🇿](README.cs.md "Čeština") [🇩🇰](README.da.md "Dansk") [🇬🇷](README.el.md "Ελληνικά") [<img src="images/esperanto.svg" width="21" height="14" alt="Esperanto">](README.eo.md "Esperanto") [🇪🇸](README.es.md "Español") [🇫🇷](README.fr.md "Français") [🇭🇷](README.hr.md "Hrvatski") [🇭🇺](README.hu.md "Magyar") [🇮🇹](README.it.md "Italiano") [🇳🇴](README.nb.md "Norsk bokmål") [🇳🇱](README.nl.md "Nederlands") [🇵🇱](README.pl.md "Polski") [🇵🇹](README.pt.md "Português (Portugal)") [🇷🇴](README.ro.md "Română") [🇷🇺](README.ru.md "Русский") [🇸🇪](README.sv.md "Svenska") [🇹🇷](README.tr.md "Türkçe") [🇺🇦](README.uk.md "Українська")
 
-[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default)
 [![Najnovije izdanje](https://img.shields.io/github/v/release/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/releases/latest)
 [![Posljednji commit](https://img.shields.io/github/last-commit/Turavien/dwd_rainradar)](https://github.com/Turavien/dwd_rainradar/commits/main/)
 [![Home Assistant ≥ 2024.12.0](https://img.shields.io/badge/Home%20Assistant-2024.12.0%2B-18BCF2?logo=homeassistant&logoColor=white)](hacs.json)
@@ -14,7 +14,7 @@
 <!-- ha-marketplace:exclude-end -->
 [![Pokreni postavljanje](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=dwd_rainradar)
 
-Kada se očekuje oborina i koliko je oborine palo u posljednja 24 sata? DWD Rain Radar odgovara na oba pitanja u sustavu Home Assistant. Ova neovisna integracija koristi otvorene radarske podatke njemačke nacionalne meteorološke službe Deutscher Wetterdienst (DWD). Svakoj lokaciji odgovara ćelija mreže veličine oko 1 × 1 km. Sve lokacije dijele preuzete podatke. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
+Kada se očekuje oborina i koliko je oborine palo u posljednja 24 sata? DWD Rain Radar odgovara na oba pitanja u sustavu Home Assistant. Ova neovisna integracija koristi otvorene radarske podatke njemačke nacionalne meteorološke službe Deutscher Wetterdienst (DWD). Svakoj lokaciji odgovara ćelija mreže veličine oko 1 × 1 km. [DWD Open Data](https://opendata.dwd.de/weather/radar/)
 
 ## Uobičajene primjene
 
@@ -26,11 +26,12 @@ Radarske prognoze mogu sadržavati nesigurnosti i praznine u podacima. Vrsta obo
 
 ## Instalacija i postavljanje
 
-Potreban je Home Assistant **2024.12.0** ili noviji, pristup DWD-u putem interneta i lokacija u području pokrivenosti radara.
+Potreban je Home Assistant **2024.12.0** ili noviji i lokacija u području pokrivenosti radara DWD-a. Za aktualne podatke potreban je pristup DWD-u putem interneta.
 
-1. Otvorite repozitorij u HACS-u ili Marketplaceu i preuzmite **DWD Rain Radar**. Od verzije Home Assistant 2026.11 dostupan je ugrađeni Marketplace, a starije verzije zahtijevaju HACS. Za ručno dodavanje koristite `https://github.com/Turavien/dwd_rainradar` i odaberite vrstu „Integracija”.
+1. Od verzije Home Assistant 2026.11 potražite **DWD Rain Radar** u izborniku **Postavke → Marketplace**, a u starijim verzijama u **HACS**-u. Preuzmite integraciju.
 2. Ponovno pokrenite Home Assistant. Otvorite **Postavke → Uređaji i usluge → Dodajte integraciju** i potražite **DWD Rain Radar**. U verziji 2024.12.0 stavka **Postavke** prikazana je kao **Settings**.
-3. Imenujte lokaciju i odaberite je na karti ili unesite koordinate. Unaprijed je odabrano svih šest skupina senzora.
+3. Imenujte lokaciju i odaberite je na karti ili unesite koordinate. Ako povezivanje s DWD-om ne uspije, odaberite **Nastavi postavljanje izvan mreže**.
+4. Odaberite željene skupine senzora. Unaprijed je odabrano svih šest skupina senzora.
 
 Za promjenu skupina senzora odaberite **Konfiguriraj** (⚙) uz lokaciju. Home Assistant uklanja entitete skupina čiji odabir poništite. Za promjenu naziva ili koordinata u izborniku odaberite **Ponovno konfiguriraj**.
 
@@ -48,7 +49,7 @@ Za promjenu skupina senzora odaberite **Konfiguriraj** (⚙) uz lokaciju. Home A
 | RADOLAN RW | Izmjerena količina oborine u mm tijekom posljednjeg sata za koji postoje podaci te za razdoblja do 48 sati. Sva razdoblja završavaju u trenutku posljednjeg mjerenja. |
 | RADVOR RS | Očekivana količina u mm tijekom prvog sata ili prva dva sata od trenutka analize. U trenutku objave dio prvog sata već je prošao. |
 | RADVOR RV | Očekivani intenzitet u mm/h za tekući petominutni interval te za 5, 10 i 15 minuta unaprijed. Maksimum i izgledi obuhvaćaju ostatak prognoze, najviše dva sata od analize. |
-| HymecNG | Analiza vrste oborine pri tlu, primjerice rosulje, snijega ili tuče. Neovisna je o prognozi RV. |
+| HymecNG | Analiza vrste oborine pri tlu, primjerice rosulje, snijega ili tuče. Prikazana vrsta oborine ponekad ovisi i o trenutačnoj prognozi RV. |
 
 **Vrijeme do sljedeće oborine** odbrojava minute do prvog intervala s oborinom, a tijekom oborine pokazuje 0. Senzor **Izgledi za oborinu** pokazuje pada li oborina sada ili se očekuje poslije, čak i kad točno vrijeme početka nije poznato. Za stanje **Ne očekuje se oborina** potrebni su neprekinuti podaci bez oborine do kraja prognoze.
 
@@ -99,7 +100,7 @@ Za promjenu skupina senzora odaberite **Konfiguriraj** (⚙) uz lokaciju. Home A
 
 ## Nadzorna ploča i automatizacije
 
-Uključite skupinu događaja oborine. Kopirajte identifikatore entiteta lokacije iz odjeljka **Postavke → Uređaji i usluge → Entiteti** i zamijenite ogledne identifikatore u primjerima YAML-a.
+Uključite skupinu događaja oborine. Primjeri koriste lokaciju **Home**. Ako su vaši identifikatori drukčiji, pronađite ih u odjeljku **Postavke → Uređaji i usluge → Entiteti** i prilagodite YAML.
 
 ### Sljedeća oborina u jednom retku
 
@@ -109,8 +110,8 @@ Na nadzornoj ploči odaberite vrstu kartice **Ručno** i zalijepite cijeli YAML.
 type: markdown
 title: Oborina
 content: |-
-  {% set outlook = states('sensor.example_outlook') %}
-  {% set timer = 'sensor.example_next_precipitation_in' %}
+  {% set outlook = states('sensor.home_outlook') %}
+  {% set timer = 'sensor.home_next_precipitation_in' %}
   {% if outlook == 'active' %}
     Sada
   {% elif outlook == 'none_expected' %}
@@ -135,7 +136,7 @@ alias: DWD Rain Radar – Obavijest o oborini
 triggers:
   - trigger: template
     value_template: >-
-      {% set minutes = states('sensor.example_next_precipitation_in') | float(0) %}
+      {% set minutes = states('sensor.home_next_precipitation_in') | float(0) %}
       {{ 0 < minutes <= 15 }}
 actions:
   - action: persistent_notification.create
@@ -161,13 +162,24 @@ Prije navodnjavanja provjerite **Količina oborine u proteklih 24 h**. Primjeric
 
 ## Ažuriranje i rješavanje problema
 
-Senzori se obrađuju svakih 30 sekundi. DWD obično objavljuje RV, RS i HymecNG svakih pet minuta, a RW svakih deset. Integracija uzima u obzir kašnjenje objave. Pri svakom ažuriranju sve lokacije dijele preuzete podatke za svaki radarski proizvod.
+Senzori se obrađuju svakih 30 sekundi. DWD obično objavljuje RV, RS i HymecNG svakih pet minuta, a RW svakih deset. Integracija uzima u obzir kašnjenje objave. Preuzimaju se samo proizvodi potrebni barem jednoj lokaciji. Za vrstu oborine koristi se i RV. Sati koji nedostaju u podacima RW dopunjuju se samo ako neka lokacija koristi pomične zbrojeve.
 
-* **Postavljanje ne uspijeva.** Provjerite pokrivenost radarom i pristup adresi `opendata.dwd.de`.
-* **Skupina nedostaje ili je nedostupna.** Provjerite opcije. Podaci stariji od 39 min za RW ili 13 min za RS, RV i HymecNG smatraju se zastarjelima. Pogođeni senzori postaju nedostupni. Preuzmite dijagnostičke podatke integracije za starost podataka i pogreške. Naziv i koordinate lokacije su izostavljeni.
-* **Nepoznata količina za 24 ili 48 h.** Podaci za sate koji nedostaju preuzimaju se u pozadini. Ukupna količina prikazuje se tek kad su dostupni podaci za svaki sat razdoblja, čak i po suhom vremenu.
-* **Vrsta i intenzitet ne podudaraju se.** HymecNG i RV upotrebljavaju različite podatke. Ako je očitanje HymecNG-a ispod praga, a aktualni i valjani interval RV-a suh, prikazuje se **Nema vrste oborine**. U ostalim slučajevima ispod praga prikazuje se **Ispod praga detekcije**. Stanje **Bez oborine** izričita je klasifikacija proizvoda HymecNG.
-* **Sukob u arhivi.** Otvorite **Postavke → Sustav → Popravci** za popis zahvaćenih putanja i upute za premještanje mape s podacima.
+### Kada nedostaju podaci
+
+* **Postavljanje ne uspijeva.** Provjerite pokrivenost radarom i pristup adresi `opendata.dwd.de`. Pri pokretanju Home Assistant može upotrijebiti svježe lokalne podatke. Ako nijedna odabrana skupina nema upotrebljive podatke, automatski će pokušati ponovno. Ne morate ponovno dodavati lokaciju.
+* **Skupina nedostaje ili je nedostupna.** Provjerite opcije. Podaci stariji od 39 min za RW ili 13 min za RS, RV i HymecNG smatraju se zastarjelima. Pogođeni senzori postaju nedostupni.
+* **Nepoznata količina za 24 ili 48 h.** Podaci za sate koji nedostaju preuzimaju se u pozadini. Ukupna količina prikazuje se tek kad su dostupni podaci za svaki sat razdoblja, čak i po suhom vremenu. Podatak koji nedostaje ne računa se kao 0 mm. Prema iskustvu, povremene praznine u podacima javljaju se osobito na rubovima područja pokrivenog radarima DWD-a.
+
+### Kada se vrsta i intenzitet oborine ne slažu
+
+* **Nerazvrstano** se može prikazati ako HymecNG javlja **Bez oborine**, a svježi podaci RV predviđaju oborinu u trenutačnom petominutnom intervalu, primjerice 0,02 mm/h. Sam intenzitet ne određuje vrstu oborine.
+* Kada je signal ispod praga detekcije sustava HymecNG, prikazuje se **Nije moguće odrediti**. Ako svježi podaci RV pokazuju da u trenutačnom intervalu nema oborine, umjesto toga prikazuje se **Nema vrste oborine**.
+
+### Dijagnostika i lokalna arhiva
+
+Preuzmite dijagnostičke podatke integracije za starost podataka i pogreške. Naziv i koordinate lokacije su izostavljeni. Prije objave pregledajte cijelu dijagnostičku datoteku. Prije rješavanja sukoba spremite sigurnosne kopije zahvaćenih datoteka izvan mapa arhive.
+
+**Sukob u arhivi.** Otvorite **Postavke → Sustav → Popravci** za popis zahvaćenih putanja i upute za premještanje mape s podacima.
 
 Uklonite lokaciju iz izbornika stavke integracije. Nakon uklanjanja posljednje lokacije možete izbrisati mapu s radarskim podacima `.cache/dwd_rainradar` iz konfiguracijskog direktorija sustava Home Assistant.
 
@@ -175,4 +187,4 @@ Uklonite lokaciju iz izbornika stavke integracije. Nakon uklanjanja posljednje l
 
 Podaci potječu od službe Deutscher Wetterdienst (DWD). Projekt se temelji na projektu **DWD Precipitation** autora Hoffmann77. Turavien je od 2026. znatno izmijenio izvedene datoteke i ovaj README. Projekt se distribuira pod licencijom Apache 2.0. Zadržana je obavijest o licenciji MIT za ranije komponente wradlib. [Izvorni projekt](https://github.com/Hoffmann77/ha-dwd-precipitation) · [Apache 2.0](LICENSE) · [Obavijest za wradlib](custom_components/dwd_rainradar/radar/LICENSE.txt)
 
-[Prijavite problem ili predložite poboljšanje](https://github.com/Turavien/dwd_rainradar/issues) · [Testni podaci i mjerenja performansi](tests/fixtures/dwd/README.md)
+[Prijavite problem ili predložite poboljšanje](https://github.com/Turavien/dwd_rainradar/issues) · [Privatno prijavite ranjivost](https://github.com/Turavien/dwd_rainradar/security/advisories/new) · [Sigurnosna pravila](SECURITY.md) · [Testni podaci i mjerenja performansi](tests/fixtures/dwd/README.md)

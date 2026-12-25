@@ -33,6 +33,7 @@ def _coordinator(
         "grid_cell": GRID_CELL,
     }
 
+    entry.options = {"sensor_groups": ["rolling"]}
     engine = MagicMock()
 
     coordinator = UpdateCoordinator(
@@ -70,7 +71,7 @@ def test_coordinator_configuration(
     assert coordinator.always_update is True
 
     engine.register_grid_cell.assert_called_once_with(
-        GRID_CELL,
+        GRID_CELL, frozenset({"rw", "rolling"}),
     )
 
     engine.register_update_callback.assert_called_once_with(
@@ -159,7 +160,7 @@ def test_unregister_engine(
     )
 
     engine.unregister_grid_cell.assert_called_once_with(
-        GRID_CELL,
+        GRID_CELL, frozenset({"rw", "rolling"}),
     )
 
 
@@ -187,3 +188,31 @@ def test_diagnostics_delegate_to_engine(
     engine.get_diagnostics.assert_called_once_with(
         coordinator.data,
     )
+
+
+def test_all_group_combinations(hass):
+    """Cover all 64 group selections, including a legacy entry without options."""
+    from itertools import combinations
+
+    from custom_components.dwd_rainradar.const import DEFAULT_SENSOR_GROUPS
+
+    expected = {
+        "current": {"rv"}, "event": {"rv"}, "forecast": {"rs"},
+        "history": {"rw"}, "rolling": {"rw", "rolling"}, "precipitation_type": {"rv"},
+    }
+    assert set(expected) == set(DEFAULT_SENSOR_GROUPS)
+    for count in range(len(expected) + 1):
+        for groups in combinations(expected, count):
+            engine = MagicMock()
+            entry = MagicMock()
+            entry.data = {"grid_cell": GRID_CELL, "sensor_groups": list(groups)}
+            entry.options = {}
+            coordinator = UpdateCoordinator(hass, entry, engine)
+            demand = frozenset().union(*(expected[group] for group in groups))
+            engine.register_grid_cell.assert_called_once_with(GRID_CELL, demand)
+            assert engine.hymec.subscribe.called == ("precipitation_type" in groups)
+            assert engine.register_update_callback.called == ("rolling" in groups)
+            coordinator.unregister_engine()
+            engine.unregister_grid_cell.assert_called_once_with(GRID_CELL, demand)
+            assert engine.hymec.unsubscribe.called == ("precipitation_type" in groups)
+            assert engine.unregister_update_callback.called == ("rolling" in groups)
