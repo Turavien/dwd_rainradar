@@ -274,7 +274,7 @@ async def test_options_flow_success(
     entry = MockConfigEntry(
         domain=DOMAIN,
         version=1,
-        minor_version=5,
+        minor_version=7,
         title=TEST_NAME,
         data=ENTRY_DATA,
         options={
@@ -328,7 +328,7 @@ async def test_reconfigure_flow_success(
     entry = MockConfigEntry(
         domain=DOMAIN,
         version=1,
-        minor_version=5,
+        minor_version=7,
         title=TEST_NAME,
         data=ENTRY_DATA,
         options={
@@ -384,7 +384,7 @@ async def test_reconfigure_flow_invalid_name(
     entry = MockConfigEntry(
         domain=DOMAIN,
         version=1,
-        minor_version=5,
+        minor_version=7,
         title=TEST_NAME,
         data=ENTRY_DATA,
         options={
@@ -431,7 +431,7 @@ async def test_reconfigure_flow_duplicate_location(
     entry = MockConfigEntry(
         domain=DOMAIN,
         version=1,
-        minor_version=5,
+        minor_version=7,
         title=TEST_NAME,
         data=ENTRY_DATA,
         options={
@@ -443,7 +443,7 @@ async def test_reconfigure_flow_duplicate_location(
     other_entry = MockConfigEntry(
         domain=DOMAIN,
         version=1,
-        minor_version=5,
+        minor_version=7,
         title="Munich",
         data={
             "name": "Munich",
